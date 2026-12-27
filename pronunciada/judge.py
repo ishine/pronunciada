@@ -51,9 +51,9 @@ STRICTER = {"word": {"core": 2.15, "en": 2.55, "zh": 2.1, "pt": 1.4, "ru": 1.4, 
             "tone": {"core": 3.0, "extended": 3.0}}       # Mandarin (results/judge.md, Tones)
 # the same for a prompt of one word, set on single recorded words in six languages (Common Voice)
 ONE_WORD = -0.75
-# with the network for single words: about as many right words fail as in 1.6.0 on kept-out practice recordings of each
-# language (at most one more; Italian and Korean have too few and take the middle of the others)
-SINGLE_ONE_WORD = {"en": -0.9, "de": -1.4, "es": -1.4, "fr": -0.6, "pt": -0.6, "ru": -1.2, "ja": -0.3, "it": -1.2, "ko": -1.2}
+# with the network for single words: about as many right words fail as before (1.6.0 and after) on kept-out recordings of each
+# language; Italian and Korean have too few and lean on the middle of the others
+SINGLE_ONE_WORD = {"en": -1.85, "de": 0.0, "es": -0.7, "fr": 0.1, "pt": -1.2, "ru": -0.75, "ja": 0.0, "it": -0.6, "ko": -1.6}
 OWN_ONE_WORD = -3.0           # languages with a network of their own: set on 171 recorded Arabic words (Common Voice)
 # inner layers, and the size each is divided by to bring them to a common range
 LAYERS = (("enc0", 1.05), ("enc1", 0.62), ("enc5", 0.094))
