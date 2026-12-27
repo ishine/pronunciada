@@ -5,14 +5,15 @@ speech model's 20 ms rows around the sound (three inner layers, the sound probab
 loudness), so it sees how a sound was said and not only which symbol won. It was trained on native
 recordings with the right text and with texts where one sound, tone, stress or word is wrong, on
 single words, and on rated learners. Two networks trained apart are averaged in one file,
-data/judge/judge.onnx (3.8 MB). In nine of the first ten languages (not Mandarin) a prompt of one
+data/judge/judge.onnx (2.2 MB). In nine of the first ten languages (not Mandarin) a prompt of one
 word reads single.onnx (2.2 MB). The added languages read files of their own (OWN, 2.2 MB each), the same
 networks taught on with more speech of theirs.
 
-The probabilities of words, sounds and Mandarin tones are the mean of the calibrators' and the
-judge's in log-odds, and so are the 0-1 sentence grades in English and Mandarin. The two make
-different mistakes, and the mean beats both. The 0-1 grades of single sounds and words stay the
-calibrators' own: the judge's made them worse on L2-ARCTIC and EpaDB. PRONUNCIADA_JUDGE=0 turns
+The probabilities of words, sounds and Mandarin tones are a mean of the calibrators' and the
+judge's in log-odds in which the judge has three parts of four (WEIGHT), and the 0-1 sentence grades
+in English and Mandarin are the plain mean of the two. They make different mistakes, and the mean
+beats both. The 0-1 grades of single sounds and words are averaged with it in English only
+(PART_GRADES). PRONUNCIADA_JUDGE=0 turns
 it off.
 """
 from __future__ import annotations
