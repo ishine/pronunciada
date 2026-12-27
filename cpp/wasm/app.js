@@ -11,6 +11,8 @@
 // does the same (scripts/text_targets_server.py), used only when text/ is absent. With neither,
 // there is no typing box.
 const MODEL_URL = 'models/pronunciada.onnx?v=1';
+const DATA = '1.6.0'; // the package version the language files were made with: a browser never mixes builds
+const languageUrl = (lang) => `models/pronunciada-${lang}.bin?v=${DATA}`;
 const TEXT_WORKER = 'text-worker.js';
 const TEXT_MANIFEST = 'text/manifest.json';
 const TARGETS_URL = '';
@@ -145,8 +147,20 @@ async function forget(url) {
   }
 }
 
+// files kept from an earlier build of this page are of no use any more and take up to 150 MB
+async function prune(langs) {
+  try {
+    const cache = await caches.open(CACHE);
+    const now = new Set([MODEL_URL, ...langs.map(languageUrl)].map((u) => new URL(u, location.href).href));
+    for (const kept of await cache.keys()) if (!now.has(kept.url)) await cache.delete(kept);
+  } catch (e) {
+    // no Cache Storage: nothing was kept
+  }
+}
+
 async function start() {
   state.data = await (await fetch('sentences.json')).json();
+  await prune(state.data.languages.map((L) => L.lang));
   const langs = el('langs');
   for (const L of state.data.languages) {
     const option = new Option(L.name, L.lang);
@@ -228,7 +242,7 @@ el('load').onclick = prepare;
 async function loadScorer(lang) {
   if (state.scorerLang === lang) return;
   const L = language();
-  const bundleUrl = `models/pronunciada-${lang}.bin?v=1.6.0`; // the query keeps a browser from reusing a language file of an earlier build
+  const bundleUrl = languageUrl(lang);
   const [model] = await Promise.all([
     fetchCached(MODEL_URL, 'the model', state.data.model_bytes),
     loadRuntime(),
