@@ -46,8 +46,9 @@ _OWN_LINE = ("ar", "bg", "ca", "cs", "el", "fi", "fil", "he", "hi", "hr", "hu", 
 # English, all kept out of the judge's training. For 1.6.0 the word line of the ten was set again, to flag as many right
 # native words as 1.5.0 did (results/judge.md). The languages read by spelling rules: set on their dev recordings.
 STRICTER = {"word": {"core": 2.15, "en": 2.55, "zh": 2.1, "pt": 1.4, "ru": 1.4, "ko": 1.4, "extended": 1.0, "sw": 0.5,
-                     "da": -0.5, **dict.fromkeys(_OWN_LINE, 0.0)},
-            "sound": {"core": 1.75, "extended": 1.5, "da": 0.0, **dict.fromkeys(_OWN_LINE, 0.0)},
+                     **dict.fromkeys(_OWN_LINE, 0.0), "da": -0.9, "pl": -0.8, "ms": -0.5, "el": -0.3},
+            "sound": {"core": 1.75, "extended": 1.5, "da": 0.0, **dict.fromkeys(_OWN_LINE, 0.0),
+                      **dict.fromkeys(("bg", "el", "ms", "nb", "pl", "sv", "tr"), -0.6)},
             "tone": {"core": 3.0, "extended": 3.0}}       # Mandarin (results/judge.md, Tones)
 # the same for a prompt of one word, set on single recorded words in six languages (Common Voice)
 ONE_WORD = -0.75
