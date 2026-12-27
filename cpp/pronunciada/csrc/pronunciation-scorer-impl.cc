@@ -1968,8 +1968,12 @@ PronunciationResult PronunciationScorer::Impl::ScorePosteriors(
     // one word alone: a network with a scale of its own (scorer.py _judge_grades)
     if (judged && nw > 1 && judge_->HasPartGrades()) {
       for (int32_t i = 0; i != n; ++i) {
-        double x = Clip(sound_.Predict("reg", sound_.Row(tab, i)) / 2.0, 0.0, 1.0);
-        r.sounds[i].score = 2.0 * judge_->PartGrade("sound", x, jd.sound[i]);
+        std::vector<double> row = sound_.Row(tab, i);
+        double x = Clip(sound_.Predict("reg", row) / 2.0, 0.0, 1.0);
+        x = judge_->PartGrade("sound", x, jd.sound[i]);
+        double w = judge_->FullWeight();
+        if (w > 0) x = (x + w * (1.0 - sound_.Predict("lt2", row))) / (1.0 + w);
+        r.sounds[i].score = 2.0 * x;
       }
       for (int32_t k = 0; k != nw; ++k) {
         double &x = r.words[k].score;

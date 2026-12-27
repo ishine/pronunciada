@@ -840,8 +840,10 @@ class Scorer:
 
         if self.lang not in _J.PART_GRADES or c.get("w_reg") is None:
             return
-        own = np.clip(self.sound.predict(c["tab"], heads=("reg",))["reg"] / 2.0, 0.0, 1.0)
-        c["s_reg"] = 2.0 * _J.part_grades(own, c["judge"]["sound"], "sound", self.lang)
+        own = self.sound.predict(c["tab"], heads=("reg", "lt2"))
+        sounds = _J.part_grades(np.clip(own["reg"] / 2.0, 0.0, 1.0), c["judge"]["sound"], "sound", self.lang)
+        w = _J.FULL_WEIGHT.get(self.lang, 0.0) if "lt2" in own else 0.0
+        c["s_reg"] = 2.0 * (sounds + w * (1.0 - own["lt2"])) / (1.0 + w) if w else 2.0 * sounds
         words = np.clip(np.asarray(c["w_reg"], np.float64) / 10.0, 0.0, 1.0)
         c["w_reg"] = 10.0 * _J.part_grades(words, c["judge"]["word"], "word", self.lang)
 

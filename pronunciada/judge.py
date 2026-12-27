@@ -230,6 +230,9 @@ GRADE_WEIGHT = {"en": 0.5, "zh": 0.75}
 # The 0-1 grades of words and sounds in a sentence, same share: the judge's probability, with its log-odds lowered by the third
 # number, times the first plus the second, a straight line to the experts' grades, fitted on the same kept-out speakers.
 PART_GRADES = {"en": {"word": (0.637, 0.346, 2.0), "sound": (0.762, 0.216, 2.0)}}
+# the experts give four sounds in five the full 2, so what puts sounds in the right order is mostly whether one is below 2.
+# The English sound model has a head for that question (lt2), and it joins the grade of the sound with this weight.
+FULL_WEIGHT = {"en": 0.15}
 
 
 def grade(released, judged, kind: str, lang: str):

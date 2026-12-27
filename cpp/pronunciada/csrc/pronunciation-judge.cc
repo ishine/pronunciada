@@ -87,6 +87,7 @@ class Judge::Impl {
       std::string name = std::string("judge/part_grade/") + k;
       if (b.Has(name)) part_grades_[k] = b.Doubles(name);
     }
+    if (b.Has("judge/full_weight")) full_weight_ = b.Scalar("judge/full_weight");
   }
 
   bool Run(const float *lp, int32_t T, int32_t V, const Target &target,
@@ -236,6 +237,7 @@ class Judge::Impl {
   // kind -> factor and offset of the network's probability, and what is taken
   // off its log-odds first
   std::map<std::string, std::vector<double>> part_grades_;
+  double full_weight_ = 0.0;
 };
 
 Judge::Judge() : impl_(std::make_unique<Impl>()) {}
@@ -303,6 +305,8 @@ double Judge::Grade(const std::string &kind, double released, const Result &r) c
 }
 
 bool Judge::HasPartGrades() const { return !impl_->part_grades_.empty(); }
+
+double Judge::FullWeight() const { return impl_->full_weight_; }
 
 double Judge::PartGrade(const std::string &kind, double released, double judged) const {
   auto it = impl_->part_grades_.find(kind);

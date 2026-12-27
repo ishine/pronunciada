@@ -75,6 +75,9 @@ class Judge {
   double PartGrade(const std::string &kind, double released,
                    double judged) const;
   bool HasPartGrades() const;
+  // how much of a sound's grade comes from the sound model's own answer to
+  // "would the experts give this the full 2"; 0 without such an answer
+  double FullWeight() const;
 
   // Log-odds that a Mandarin character was right: its tone and its sounds.
   static double Character(double tone, const double *sounds, int32_t n);

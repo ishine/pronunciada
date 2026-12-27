@@ -305,6 +305,8 @@ def add_judge(b: Bundle, lang: str, tier: str, data: Path) -> None:
             b.array(f"judge/grade/{k}", np.asarray(v, np.float64))
     for k, v in J.PART_GRADES.get(lang, {}).items():
         b.array(f"judge/part_grade/{k}", np.asarray(v, np.float64))
+    if lang in J.FULL_WEIGHT:
+        b.scalar("judge/full_weight", J.FULL_WEIGHT[lang])
 
 
 def _attr_head(b: Bundle, prefix: str, name: str, heads=None) -> None:

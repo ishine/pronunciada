@@ -53,7 +53,7 @@ used only to pick between candidates. Datasets that only appear in benchmark tab
 |---|---|---|
 | `data/adapters/<lang>.npz` (4.4 MB) | `bench/pipeline/train_adapter.py` | FLEURS train (training, CTC), FLEURS validation (early stopping, selection). Targets come from the text front-ends, i.e. partly from the lexicons of §5; `it.npz`, `pt.npz`, `ru.npz` are therefore treated as CC BY-SA 4.0 (owner decision). |
 | `data/native/<lang>.json` | `bench/pipeline/native_stats.py` | FLEURS train / validation natives (statistics). |
-| `data/calib/sound_B.npz`, `sound_E.npz` | `bench/calib/train_sound.py`, `train_sound_emb.py` | speechocean762 train (training + calibration). |
+| `data/calib/sound_B.npz`, `sound_E.npz` | `bench/calib/train_sound.py`, `train_sound_below2.py`, `train_sound_emb.py` | speechocean762 train (training + calibration). |
 | `data/calib/sound_E_emb.npz` | `bench/calib/sound_emb.py` | FLEURS-en train (native prototypes). |
 | `data/calib/sound_E2.npz`, `sound_E2_ctx.npz` (English 0-2 sound score) | `bench/calib/train_sound_ctx.py` | speechocean762 train (training, calibration, context projections). |
 | `data/calib/sound_E2_rank.npz` (rank-order head of the English sound score) | `bench/calib/train_sound_rank.py` | speechocean762 train (training, calibration, weight). |

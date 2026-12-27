@@ -26,7 +26,7 @@ Baseline scored 14454 records over 11304 audio files, 17.15 h of audio (speechoc
 
 | group | test | n | metric | Pronunciada [95 % CI] | ZIPA gop [95 % CI] | ZIPA match [95 % CI] | Δ vs gop [95 % CI] | p | verdict |
 |---|---|---|---|---|---|---|---|---|---|
-| speechocean762 | individual sounds | 47369 | Pearson | 0.749 [0.680, 0.791] | 0.435 [0.389, 0.481] | 0.347 [0.314, 0.378] | +0.314 [+0.277, +0.339] | 0.002 | ahead (significant) |
+| speechocean762 | individual sounds | 47369 | Pearson | 0.744 [0.676, 0.787] | 0.435 [0.389, 0.481] | 0.347 [0.314, 0.378] | +0.310 [+0.274, +0.334] | 0.002 | ahead (significant) |
 | speechocean762 | words | 15967 | Pearson | 0.718 [0.649, 0.763] | 0.394 [0.336, 0.450] | 0.338 [0.291, 0.381] | +0.324 [+0.290, +0.353] | 0.002 | ahead (significant) |
 | speechocean762 | sentence accuracy | 2500 | Pearson | 0.814 [0.770, 0.847] | 0.583 [0.508, 0.640] | 0.601 [0.530, 0.655] | +0.232 [+0.185, +0.276] | 0.002 | ahead (significant) |
 | speechocean762 | sentence fluency | 2500 | Pearson | 0.844 [0.808, 0.871] | 0.561 [0.473, 0.638] | 0.584 [0.504, 0.640] | +0.283 [+0.203, +0.358] | 0.002 | ahead (significant) |
@@ -99,7 +99,7 @@ GOP scores are unbounded log-posteriors with a floor, so Pearson could understat
 
 | group | test | n | Pronunciada [95 % CI] | ZIPA gop [95 % CI] | ZIPA match [95 % CI] | Δ vs gop [95 % CI] | p | verdict |
 |---|---|---|---|---|---|---|---|---|
-| speechocean762 | individual sounds | 47369 | 0.476 [0.441, 0.510] | 0.309 [0.276, 0.339] | 0.317 [0.286, 0.346] | +0.167 [+0.154, +0.182] | 0.002 | ahead (significant) |
+| speechocean762 | individual sounds | 47369 | 0.500 [0.469, 0.533] | 0.309 [0.276, 0.339] | 0.317 [0.286, 0.346] | +0.192 [+0.179, +0.206] | 0.002 | ahead (significant) |
 | speechocean762 | words | 15967 | 0.443 [0.388, 0.494] | 0.350 [0.308, 0.390] | 0.339 [0.299, 0.376] | +0.093 [+0.075, +0.112] | 0.002 | ahead (significant) |
 | speechocean762 | sentence accuracy | 2500 | 0.755 [0.699, 0.800] | 0.606 [0.543, 0.658] | 0.614 [0.547, 0.666] | +0.149 [+0.118, +0.180] | 0.002 | ahead (significant) |
 | speechocean762 | sentence fluency | 2500 | 0.810 [0.759, 0.847] | 0.541 [0.455, 0.609] | 0.574 [0.488, 0.638] | +0.269 [+0.225, +0.321] | 0.002 | ahead (significant) |
