@@ -2731,7 +2731,7 @@
   "judge/added.onnx": {
    "path": "judge/added.onnx",
    "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0)",
+   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
    "basis": "results/extended_languages.md",
    "notes": "judge.onnx taught on with more FLEURS and Common Voice speech of Arabic, Danish, Hebrew, Romanian and Vietnamese; read for these languages only.",
    "share_alike_question": true
@@ -2739,7 +2739,7 @@
   "judge/added2.onnx": {
    "path": "judge/added2.onnx",
    "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0)",
+   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
    "basis": "results/extended_languages.md",
    "notes": "judge.onnx taught on with more FLEURS and Common Voice speech of Finnish, Hungarian and Indonesian, and more FLEURS speech of Malay; read for these languages only.",
    "share_alike_question": true
@@ -2747,7 +2747,7 @@
   "judge/added3.onnx": {
    "path": "judge/added3.onnx",
    "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0)",
+   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
    "basis": "results/extended_languages.md",
    "notes": "judge.onnx taught on with more FLEURS and Common Voice speech of Polish, Greek, Norwegian and Swedish; read for Polish and Greek only.",
    "share_alike_question": true
@@ -2755,7 +2755,7 @@
   "judge/added4.onnx": {
    "path": "judge/added4.onnx",
    "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0)",
+   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
    "basis": "results/extended_languages.md",
    "notes": "judge.onnx taught on with more FLEURS and Common Voice speech of Czech, Slovak, Ukrainian and Bulgarian; read for these languages only.",
    "share_alike_question": true
@@ -2763,7 +2763,7 @@
   "judge/added5.onnx": {
    "path": "judge/added5.onnx",
    "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0)",
+   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
    "basis": "results/extended_languages.md",
    "notes": "judge.onnx taught on with more FLEURS and Common Voice speech of Dutch, Hindi, Thai and Filipino (FLEURS only); read for these languages only.",
    "share_alike_question": true
@@ -2771,7 +2771,7 @@
   "judge/added6.onnx": {
    "path": "judge/added6.onnx",
    "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0)",
+   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
    "basis": "results/extended_languages.md",
    "notes": "judge.onnx taught on with more FLEURS and Common Voice speech of Catalan, Croatian (FLEURS only), Swahili and Turkish; read for Catalan, Croatian and Turkish only.",
    "share_alike_question": true
@@ -2779,7 +2779,7 @@
   "judge/added7.onnx": {
    "path": "judge/added7.onnx",
    "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0)",
+   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
    "basis": "results/extended_languages.md",
    "notes": "judge.onnx taught on with more FLEURS and Common Voice speech of Norwegian and Swedish, read with the NST word lists; read for these languages only.",
    "share_alike_question": true
@@ -2787,15 +2787,31 @@
   "judge/judge.onnx": {
    "path": "judge/judge.onnx",
    "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0)",
+   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
    "basis": "results/judge.md",
    "notes": "Trained on references from the shipped lexicons.",
+   "share_alike_question": true
+  },
+  "judge/english.onnx": {
+   "path": "judge/english.onnx",
+   "licence": "Apache-2.0",
+   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
+   "basis": "results/judge.md",
+   "notes": "judge.onnx taught on with more English speech and the speechocean762 training recordings; read for English only.",
+   "share_alike_question": true
+  },
+  "judge/mandarin.onnx": {
+   "path": "judge/mandarin.onnx",
+   "licence": "Apache-2.0",
+   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
+   "basis": "results/judge.md",
+   "notes": "judge.onnx taught on with more Mandarin speech and the AISHELL-3 and OMPAL development recordings; read for Mandarin only.",
    "share_alike_question": true
   },
   "judge/single.onnx": {
    "path": "judge/single.onnx",
    "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), speechocean762 train (CC BY 4.0); started from judge.onnx",
+   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
    "basis": "results/judge.md",
    "notes": "judge.onnx taught on with single words; read for prompts of one word in nine languages. Trained on references from the shipped lexicons.",
    "share_alike_question": true

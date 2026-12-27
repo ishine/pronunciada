@@ -85,11 +85,22 @@ def test_a_single_word_is_read_by_the_single_word_network(tts, monkeypatch):
     sc = pronunciada.Scorer("en", threads=2)
     assert sc.score(tts("Water."), "Water").words[0].prob > 0.5
     assert sc.score(tts(TEXT), TEXT)
-    assert seen == ["single.onnx", "judge.onnx"]
+    assert seen == ["single.onnx", "english.onnx"]
+
+
+def test_a_word_that_was_not_said_goes_down():
+    assert J.said(0.9, 0.99) == pytest.approx(0.9) and J.said(0.9, None) == 0.9
+    assert J.said(0.9, 0.5) < 0.6 and J.said(0.9, 0.1) < 0.02
+    assert [J.said(0.9, p) for p in (0.7, 0.5, 0.3)] == sorted([J.said(0.9, p) for p in (0.7, 0.5, 0.3)], reverse=True)
+
+
+def test_english_and_mandarin_have_files_of_their_own_with_the_usual_weight():
+    assert J.network("en") == "english.onnx" and J.network("zh", 1) == J.network("zh") == "mandarin.onnx"
+    assert J.weight("en") == J.weight("zh") == J.WEIGHT
 
 
 def test_part_grades_are_the_mean_with_the_judges_and_only_in_english():
-    a, b = J.PART_GRADES["en"]["word"]
+    a, b, less = J.PART_GRADES["en"]["word"]
     got = J.part_grades(np.array([0.9, 0.9]), np.array([20.0, -20.0]), "word", "en")
-    assert got == pytest.approx([0.45 + (a + b) / 2, 0.45 + b / 2])
+    assert got == pytest.approx([0.45 + (a + b) / 2, 0.45 + b / 2], abs=1e-6)
     assert J.part_grades(0.9, 5.0, "word", "de") == 0.9

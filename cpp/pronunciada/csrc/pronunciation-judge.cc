@@ -73,7 +73,7 @@ class Judge::Impl {
     single_weight_ = single_ ? b.Scalar("judge/single_weight") : weight_;
     word_ = b.Scalar("judge/word_shift");
     one_word_ = b.Scalar("judge/one_word_shift");
-    skipped_ = b.Scalar("judge/skipped_shift");
+    absent_ = b.Doubles("judge/absent");
     sound_ = b.Scalar("judge/sound_shift");
     if (b.Has("judge/tone_shift")) tone_ = b.Scalar("judge/tone_shift");
     sentence_line_ = b.Scalar("judge/sentence_line");
@@ -227,13 +227,14 @@ class Judge::Impl {
   std::unique_ptr<Ort::Session> sess_;
   std::unique_ptr<Ort::Session> single_;  // reads prompts of one word; may be missing
   std::vector<std::string> layers_, columns_;
-  std::vector<double> scales_;
+  std::vector<double> scales_, absent_;
   double weight_ = 0.5, single_weight_ = 0.5, grade_weight_ = 0.5, sentence_line_ = 0.0;
-  double word_ = 0.0, one_word_ = 0.0, skipped_ = 0.0, sound_ = 0.0, tone_ = 0.0;
+  double word_ = 0.0, one_word_ = 0.0, sound_ = 0.0, tone_ = 0.0;
   // kind -> index in the output, mean and spread of the released grade, mean
   // and spread of the network's
   std::map<std::string, std::vector<double>> grades_;
-  // kind -> factor and offset of the network's probability
+  // kind -> factor and offset of the network's probability, and what is taken
+  // off its log-odds first
   std::map<std::string, std::vector<double>> part_grades_;
 };
 
@@ -267,8 +268,15 @@ double Judge::SoundShift() const { return impl_->sound_; }
 
 double Judge::ToneShift() const { return impl_->tone_; }
 
-double Judge::WordShift(int32_t num_words, bool omitted) const {
-  return (num_words == 1 ? impl_->one_word_ : impl_->word_) + (omitted ? impl_->skipped_ : 0.0);
+double Judge::WordShift(int32_t num_words) const {
+  return num_words == 1 ? impl_->one_word_ : impl_->word_;
+}
+
+double Judge::Said(double prob, double present) const {
+  double p = Clip(prob, 1e-6, 1 - 1e-6), q = Clip(present, 1e-6, 1 - 1e-6);
+  double z = std::log(p / (1 - p)) +
+             impl_->absent_.at(0) * std::min(std::log(q / (1 - q)) - impl_->absent_.at(1), 0.0);
+  return 1.0 / (1.0 + std::exp(-z));
 }
 
 double Judge::Mix(double prob, double judged, double shift) const {
@@ -300,7 +308,7 @@ double Judge::PartGrade(const std::string &kind, double released, double judged)
   auto it = impl_->part_grades_.find(kind);
   if (it == impl_->part_grades_.end()) return released;
   double w = impl_->grade_weight_;
-  double p = 1.0 / (1.0 + std::exp(-Clip(judged, -30.0, 30.0)));
+  double p = 1.0 / (1.0 + std::exp(-Clip(judged - it->second[2], -30.0, 30.0)));
   return Clip((1 - w) * released + w * (it->second[0] * p + it->second[1]), 0.0, 1.0);
 }
 

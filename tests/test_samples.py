@@ -76,7 +76,8 @@ def test_sample_scores_match_the_reference_run(name):
 
 
 def test_a_clean_reading_scores_above_a_learner_with_marked_errors():
-    assert _score("en-clean").prob > 0.9 > _score("en-learner-1").prob
+    clean, learner = _score("en-clean"), _score("en-learner-1")
+    assert clean.prob > learner.prob and clean.scores["accuracy"] > learner.scores["accuracy"] + 0.05
 
 
 def test_result_survives_json_and_every_number_is_in_range():

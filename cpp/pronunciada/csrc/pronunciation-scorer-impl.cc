@@ -1948,8 +1948,9 @@ PronunciationResult PronunciationScorer::Impl::ScorePosteriors(
       prob = ApplyShift(prob, uncertain_shift_);
     }
     if (judged) {
-      prob = judge_->MixWord(prob, jd.word[k] - judge_->WordShift(nw, w.omitted),
+      prob = judge_->MixWord(prob, jd.word[k] - judge_->WordShift(nw),
                              (s - 0.5) * (Minimum(wzs[k], wzl[k]) - wzl[k]), nw);
+      prob = judge_->Said(prob, w.present_prob);
     }
     w.prob = LowerBy(prob, other_word);
     if (w.omitted) ++n_omitted;

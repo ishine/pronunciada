@@ -52,7 +52,10 @@ class Judge {
   // What is taken off the log-odds of a sound, of a tone, and of a word.
   double SoundShift() const;
   double ToneShift() const;
-  double WordShift(int32_t num_words, bool omitted) const;
+  double WordShift(int32_t num_words) const;
+
+  // The probability of a word that may not have been said at all.
+  double Said(double prob, double present) const;
 
   // The two answers averaged in log-odds; shift: how far the judge's moves
   // with the strictness.
