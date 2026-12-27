@@ -20,7 +20,7 @@ pins. On other platforms unpack an ONNX Runtime release (1.23 or newer) and pass
 ## Files it needs
 
 ```bash
-python scripts/export_sherpa_onnx.py --out models --scoring  # model.q4.scoring.onnx (52 MB)
+python scripts/export_model.py --out models                 # pronunciada.onnx (20 MB): Ciada's speech model and the add-on
 python scripts/export_cpp_bundle.py --lang en --out models  # pronunciada-en.bin (14 MB)
 ```
 
@@ -33,7 +33,7 @@ python -c "import json; from pronunciada.core import phones_for; print(json.dump
 ## Score a recording
 
 ```bash
-build/pronunciada/csrc/pronunciada-score --model models/model.q4.scoring.onnx --bundle models/pronunciada-en.bin --wav clip.wav --target target.json
+build/pronunciada/csrc/pronunciada-score --model models/pronunciada.onnx --bundle models/pronunciada-en.bin --wav clip.wav --target target.json
 ```
 
 The WAV file must be 16 kHz mono (16-bit PCM or 32-bit float). The result is a JSON object: the
@@ -48,13 +48,13 @@ target in Python, ahead of time; the core does not read IPA text.
 ```bash
 python scripts/export_cpp_bundle.py --lang ipa --out models  # pronunciada-ipa.bin (2 MB)
 python -c "import json; from pronunciada.core import phones_from_ipa; print(json.dumps(phones_from_ipa('ˈa.mat', 'amat')))" > target.json
-build/pronunciada/csrc/pronunciada-score --model models/model.q4.onnx --bundle models/pronunciada-ipa.bin --wav clip.wav --target target.json
+build/pronunciada/csrc/pronunciada-score --model models/pronunciada.onnx --bundle models/pronunciada-ipa.bin --wav clip.wav --target target.json
 ```
 
 `ˈa.mat` is one way to say Latin *amat*; the transcription is yours to choose, and the scorer holds
 the recording to what you wrote. Look at the target's `warnings` when you make it: a symbol the
 speech model does not have is dropped and named there. The result has sound, word and sentence
-probabilities and times, and with `model.q4.scoring.onnx` the 0-10 word and sentence scores. It has
+probabilities and times and the 0-10 word and sentence scores. It has
 no stress, tone or length scores and no nativeness, as in Python. A target made for a core language
 is refused by this bundle, and an IPA target by a core language's bundle. The numbers are those of
 the Python package ([results/cpp_parity_ipa.md](../results/cpp_parity_ipa.md)); how good they are
@@ -83,7 +83,6 @@ node test/node.mjs <folder>               # folder with model.onnx, models/pronu
   `PronunciadaScore` returns a result whose `error` says what was wrong (NULL only when out of memory).
 - The check of the recording itself (noise, clipping, a quiet microphone: `audio_quality` in Python),
   the word times for playback (`timings`) and live scoring are not ported.
-- `model.q4.onnx` also loads. It gives sound and word scores without the second scoring network, tones and stress.
 - Refused with an error: a recording over 120 seconds (`PRONUNCIADA_MAX_AUDIO_S` changes it) or, in
   WebAssembly, over 60 seconds, a target
   of more than 4,000 sounds, a malformed target, a negative sample count, and a model and a language
@@ -96,7 +95,7 @@ node test/node.mjs <folder>               # folder with model.onnx, models/pronu
 ## Mandarin tones
 
 ```bash
-python scripts/export_sherpa_onnx.py --out models --scoring   # also writes model.q4.scoring.onnx
+python scripts/export_model.py --out models
 python scripts/export_cpp_bundle.py --lang zh --out models
 ```
 
@@ -128,7 +127,7 @@ iPhone 17 Pro Max are in [docs/CPP_PHONE_MEASUREMENT.md](../docs/CPP_PHONE_MEASU
 ## Timing
 
 ```bash
-build/pronunciada/csrc/pronunciada-score --model models/model.q4.scoring.onnx --bundle models/pronunciada-en.bin --list clips.tsv --benchmark --num-threads 4
+build/pronunciada/csrc/pronunciada-score --model models/pronunciada.onnx --bundle models/pronunciada-en.bin --list clips.tsv --benchmark --num-threads 4
 ```
 
 `clips.tsv` has one recording per line: `wav<TAB>target<TAB>out`. Numbers and how to run this on a

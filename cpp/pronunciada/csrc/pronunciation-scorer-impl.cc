@@ -257,8 +257,8 @@ bool PronunciationScorer::Impl::Load(const PronunciationScorerConfig &config) {
         fprintf(stderr,
                 "pronunciada: the model file does not declare the internal "
                 "layer '%s' that the tone and stress models read; they run on "
-                "pitch alone. Use the scoring copy of the model "
-                "(model.q4.scoring.onnx).\n",
+                "pitch alone. Use the file written by "
+                "scripts/export_model.py.\n",
                 name.c_str());
         layers_.clear();
         break;
@@ -334,7 +334,7 @@ bool PronunciationScorer::Impl::Load(const PronunciationScorerConfig &config) {
         fprintf(stderr,
                 "pronunciada: the model file does not declare the internal layer "
                 "'%s'; the contrast and identity heads are skipped. Use the "
-                "scoring copy of the model (model.q4.scoring.onnx).\n",
+                "file written by scripts/export_model.py.\n",
                 name.c_str());
         heads_ = ContrastHeads();
         has_identity_ = false;
@@ -422,7 +422,7 @@ bool PronunciationScorer::Impl::Load(const PronunciationScorerConfig &config) {
         fprintf(stderr,
                 "pronunciada: the model file does not declare the internal "
                 "layer '%s'; the human-scale scores are skipped. Use the "
-                "scoring copy of the model (model.q4.scoring.onnx).\n",
+                "file written by scripts/export_model.py.\n",
                 name.c_str());
         delivery_ = false;
         break;
@@ -446,8 +446,8 @@ bool PronunciationScorer::Impl::Load(const PronunciationScorerConfig &config) {
       if (model_ && !model_->HasOutput(name)) {
         fprintf(stderr,
                 "pronunciada: the model file does not declare the internal "
-                "layer '%s'; the second network is skipped. Use the scoring "
-                "copy of the model (model.q4.scoring.onnx).\n",
+                "layer '%s'; the second network is skipped. Use the file "
+                "written by scripts/export_model.py.\n",
                 name.c_str());
         judge_.reset();
         break;

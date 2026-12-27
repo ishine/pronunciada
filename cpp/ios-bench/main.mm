@@ -21,7 +21,7 @@ static NSString *RunOnce(NSString *list, int threads) {
   NSString *out = [NSTemporaryDirectory() stringByAppendingPathComponent:@"bench.json"];
   std::vector<std::string> a = {
       "pronunciada-score",
-      "--model", [[b pathForResource:@"model.q4" ofType:@"onnx"] UTF8String],
+      "--model", [[b pathForResource:@"pronunciada" ofType:@"onnx"] UTF8String],
       "--bundle", [[b pathForResource:@"pronunciada-en" ofType:@"bin"] UTF8String],
       "--list", [list UTF8String],
       "--benchmark", "--repeat", "1",

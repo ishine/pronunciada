@@ -15,9 +15,8 @@
 namespace pronunciada {
 
 struct PronunciationScorerConfig {
-  /// The speech model: model.q4.onnx (ZIPA small, Zipformer CTC). A language
-  /// that scores tones needs model.q4.scoring.onnx, the same weights with
-  /// two internal layers declared as outputs.
+  /// The speech model: pronunciada.onnx, Ciada's speech model and the add-on in
+  /// one file (scripts/export_model.py).
   std::string model;
 
   /// The language bundle written by scripts/export_cpp_bundle.py: one of the

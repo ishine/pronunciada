@@ -1,4 +1,4 @@
-// node test/node.mjs <folder with model.onnx, pronunciada-<lang>.bin and samples/<lang>.wav + .target.json> [langs...]
+// node test/node.mjs <folder with pronunciada.onnx, pronunciada-<lang>.bin and samples/<lang>.wav + .target.json> [langs...]
 import { readFileSync } from 'node:fs';
 import { createScorer, LANGUAGES } from '../index.mjs';
 
@@ -21,7 +21,7 @@ function wav16k(buf) {
 
 const dir = process.argv[2];
 const langs = process.argv.length > 3 ? process.argv.slice(3) : LANGUAGES;
-const model = new Uint8Array(readFileSync(`${dir}/model.onnx`));
+const model = new Uint8Array(readFileSync(`${dir}/pronunciada.onnx`));
 const out = {};
 for (const lang of langs) {
   const scorer = await createScorer({ lang, model, bundle: new Uint8Array(readFileSync(`${dir}/models/pronunciada-${lang}.bin`)) });

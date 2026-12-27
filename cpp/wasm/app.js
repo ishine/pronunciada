@@ -4,13 +4,13 @@
 // visitor types is turned into its expected sounds in the page too, by the
 // library's own text code running in a worker (text-worker.js).
 
-// Where the page gets what it does not carry itself. MODEL_URL: the 52 MB speech model (too large
+// Where the page gets what it does not carry itself. MODEL_URL: the 20 MB speech model (too large
 // for a page asset on some hosts; it may sit on another site, fetched with CORS and no
 // credentials). TEXT_WORKER: the worker that turns a typed sentence into its expected sounds on the
 // device; it needs the text/ folder (scripts/make_text_bundle.py). TARGETS_URL: a text server that
 // does the same (scripts/text_targets_server.py), used only when text/ is absent. With neither,
 // there is no typing box.
-const MODEL_URL = 'models/model.onnx?v=2'; // 2: the same weights in a faster graph (1.5.0)
+const MODEL_URL = 'models/pronunciada.onnx?v=1';
 const TEXT_WORKER = 'text-worker.js';
 const TEXT_MANIFEST = 'text/manifest.json';
 const TARGETS_URL = '';

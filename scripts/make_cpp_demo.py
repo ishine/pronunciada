@@ -5,7 +5,7 @@
 Run after `cpp/build-wasm-simd.sh` (the module and the page) and after `scripts/cpp_parity.py --full`
 for the ten languages (their recordings, targets and native C++ results are reused). Writes, next to
 the page:
-    models/model.onnx               the speech model with the layers the scorer reads (model.q4.scoring.onnx)
+    models/pronunciada.onnx         the speech model (scripts/export_model.py)
     models/pronunciada-<lang>.bin   the ten language files (scripts/export_cpp_bundle.py)
     samples/<lang>.wav, .target.json  one recording per language (FLEURS train, CC BY 4.0) for
                                     "measure this device"
@@ -69,11 +69,13 @@ def main() -> None:
     ap.add_argument("--ort-web", type=Path,
                     default=Path("~/.cache/pronunciada/cpp-tools/ort-web/dl/package").expanduser(),
                     help="the unpacked npm package onnxruntime-web (1.31.1)")
+    ap.add_argument("--cache", type=Path, default=CACHE,
+                    help="folder with model/pronunciada.onnx, bundles/ and parity/<lang>-full/")
     a = ap.parse_args()
     d = a.dest
     (d / "models").mkdir(parents=True, exist_ok=True)
     (d / "samples").mkdir(exist_ok=True)
-    shutil.copy(CACHE / "model" / "model.q4.scoring.onnx", d / "models" / "model.onnx")
+    shutil.copy(a.cache / "model" / "pronunciada.onnx", d / "models" / "pronunciada.onnx")
     (d / "ort").mkdir(exist_ok=True)
     for f in ("ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"):
         shutil.copy(a.ort_web / "dist" / f, d / "ort" / f)
@@ -81,13 +83,13 @@ def main() -> None:
     (d / "ort" / "README.txt").write_text(
         f"onnxruntime-web {ver} (npm), MIT License, Copyright (c) Microsoft Corporation.\n"
         "Only the threaded WebAssembly runtime is copied here.\n", encoding="utf-8")
-    sizes = {"model": (d / "models" / "model.onnx").stat().st_size}
-    manifest = {"model": "models/model.onnx", "clips": {}}
+    sizes = {"model": (d / "models" / "pronunciada.onnx").stat().st_size}
+    manifest = {"model": "models/pronunciada.onnx", "clips": {}}
     sent = {"languages": []}
     for lang in LANGS:
-        shutil.copy(CACHE / "bundles" / f"pronunciada-{lang}.bin", d / "models" / f"pronunciada-{lang}.bin")
+        shutil.copy(a.cache / "bundles" / f"pronunciada-{lang}.bin", d / "models" / f"pronunciada-{lang}.bin")
         sizes[lang] = (d / "models" / f"pronunciada-{lang}.bin").stat().st_size
-        work = CACHE / "parity" / f"{lang}-full"
+        work = a.cache / "parity" / f"{lang}-full"
         rows = [ln.split("\t") for ln in (work / "list_e2e.tsv").read_text(encoding="utf-8").splitlines() if ln]
         wav0, tgt0 = rows[0][0], rows[0][1]
         write_pcm16(Path(wav0), d / "samples" / f"{lang}.wav")

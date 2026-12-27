@@ -79,7 +79,7 @@ struct ModelOutput {
   std::map<std::string, int32_t> layer_dim;
 };
 
-// The speech model (ZIPA Zipformer CTC, an ONNX file) with its features:
+// The speech model (Ciada's with the add-on, an ONNX file) with its features:
 // 16 kHz mono samples -> 80-bin fbank -> frame log-posteriors, one frame per
 // 20 ms, frame j starting at 0.02 j + 0.03 s.
 class AcousticModel {

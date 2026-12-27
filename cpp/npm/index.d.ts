@@ -6,7 +6,7 @@ export declare const FILES: string;
 export interface ScorerOptions {
   /** One of LANGUAGES. Required unless `bundle` is given as bytes. */
   lang?: string;
-  /** URL or bytes of the speech model (52 MB). Default: FILES + "model.onnx". */
+  /** URL or bytes of the speech model (20 MB). Default: FILES + "pronunciada.onnx". */
   model?: string | Uint8Array | ArrayBuffer;
   /** URL or bytes of the language file (4 to 18 MB). Default: FILES + "pronunciada-<lang>.bin". */
   bundle?: string | Uint8Array | ArrayBuffer;

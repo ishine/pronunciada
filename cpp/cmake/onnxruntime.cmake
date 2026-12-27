@@ -3,7 +3,7 @@
 #   -DONNXRUNTIME_DIR=<folder with include/ and lib/>   use an unpacked release
 #
 # Without it, the build downloads the prebuilt library sherpa-onnx pins for
-# the platform (csukuangfj/onnxruntime-libs, version 1.28.2). The 52 MB model
+# the platform (csukuangfj/onnxruntime-libs, version 1.28.2). The model
 # needs ONNX Runtime 1.23 or newer.
 include_guard(GLOBAL)
 

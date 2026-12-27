@@ -39,7 +39,7 @@ def main() -> None:
     work = C / "parity" / folder / cid
     out = f"{work}.cpp_lp.f32"
     tool = os.environ.get("PRONUNCIADA_CPP_TOOL", str(C / "build/pronunciada/csrc/pronunciada-score"))
-    subprocess.run([tool, "--model", str(C / "model/model.q4.scoring.onnx"), "--bundle",
+    subprocess.run([tool, "--model", str(C / "model/pronunciada.onnx"), "--bundle",
                     str(C / f"bundles/pronunciada-{lang}.bin"), "--wav", f"{work}.wav", "--dump-posteriors", out],
                    check=True)
     wav, _ = sf.read(f"{work}.wav", dtype="float32")

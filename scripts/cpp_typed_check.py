@@ -69,7 +69,7 @@ def prepare(a) -> None:
     from pronunciada.audio import load_audio
     from pronunciada.prosody import f0 as F0
 
-    manifest = {"model": "models/model.onnx", "clips": {}}
+    manifest = {"model": "models/pronunciada.onnx", "clips": {}}
     ref = {}
     for lang in LANGS:
         sc, sc_direct = scorers(lang)

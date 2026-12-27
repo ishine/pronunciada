@@ -2,7 +2,7 @@
 """Score a recording with the Pronunciada C API, through ctypes (no Python package needed).
 
     python score.py --lib build/pronunciada/c-api/libpronunciada-c-api.dylib \
-        --model model.q4.onnx --bundle pronunciada-en.bin --wav clip.wav --target target.json
+        --model pronunciada.onnx --bundle pronunciada-en.bin --wav clip.wav --target target.json
 
 Build the shared library with -DBUILD_SHARED_LIBS=ON. The WAV file must be 16 kHz mono 16-bit PCM.
 """
