@@ -1,18 +1,57 @@
 # The second scoring network
 
 Until 1.4.1 every sound was judged from one row of numbers: how well the expected sound fits the recording, how well
-its neighbors do, how long it is. `data/judge/judge.onnx` (3.9 MB) also reads the speech model's 20 ms rows around
-the sound, with pitch and loudness. Its answer is averaged with the earlier one in log-odds, half and half, for words,
-sounds and Mandarin tones, and for the sentence grades in English and Mandarin. The 0 to 1 grades of single words and sounds
-are unchanged.
+its neighbors do, how long it is. The scoring network also reads the speech model's 20 ms rows around the sound, with pitch and
+loudness. Its answer is mixed with the earlier one in log-odds. Since the change to Ciada it counts for three quarters
+(half before) for words, sounds and Mandarin tones, and for nine tenths in the added languages. It also counts in the 0 to 1 grades
+of words and sounds in English and of sentences in English and Mandarin.
 
-Since 1.6.0 Mandarin has a file of its own, `mandarin.onnx` (7.6 MB), and 24 of the 25 added languages use networks of their
-own ([extended_languages.md](extended_languages.md)). `judge.onnx` serves the other nine of the first ten, and Swahili. In those nine a prompt of one word reads `single.onnx`
-(2.2 MB, [Single words](#single-words)).
+| file (2.2 MB each) | read for |
+|---|---|
+| `english.onnx` | English |
+| `mandarin.onnx` | Mandarin |
+| `judge.onnx` | the other eight of the first ten languages, and Swahili |
+| `single.onnx` | prompts of one word in the first ten languages except Mandarin ([Single words](#single-words)) |
+| `added.onnx` to `added7.onnx` | the added languages, two to five each ([extended_languages.md](extended_languages.md)) |
 
-It was trained on native recordings in 35 languages, with the right text and with texts that have one mistake planted,
+They were trained on native recordings in 35 languages, with the right text and with texts that have one mistake planted,
 and on rated learners: the training half of speechocean762 and the development half of OMPAL. One in five speakers or
-sentences was kept out to choose settings on. `PRONUNCIADA_JUDGE=0` turns it off.
+sentences was kept out to choose settings on. `PRONUNCIADA_JUDGE=0` turns the network off.
+
+## Taught again on the rows of the add-on
+
+The scoring networks read the inner rows of the speech model, so with Ciada and the add-on in its place
+([addon.md](addon.md)) they were all taught again. Everything in this section was measured and chosen on practice recordings.
+
+English and Mandarin have files of their own because the rated learners are in those two languages. `judge.onnx` was taught on with
+them, and the result was kept where speakers that no network had heard were graded better. Correlation with the raters, or area for
+wrong Mandarin sounds and tones:
+
+| kept-out speakers | `judge.onnx` | own file |
+|---|---|---|
+| English: sounds / words / sentence accuracy / total (26 speakers of speechocean762's training half) | .787 / .804 / .851 / .868 | .797 / .811 / .858 / .873 |
+| Mandarin: wrong sounds / wrong tones, area (6 speakers of OMPAL's development half) | .887 / .901 | .925 / .924 |
+| Mandarin: sentence accuracy (the same) | .659 | .759 |
+
+**Words that were not said.** The network was never taught what a word left out looks like and rated four in ten of them as fine. A word
+now goes down by twice what the evidence that it was said at all falls short of. With one word that nobody said put into the
+text of practice sentences, 80 % of those words fail (69 % before), and as many right ones as before.
+
+**Pass lines.** They were set again so that as many right words, sounds and tones of native speakers fall under 0.5 as in the
+version before (the 52 MB model), on 2,789 recordings in ten languages. At that rate, 1.18 % of right words:
+
+| | before | now |
+|---|---|---|
+| a word swapped for a similar one fails | 85.9 % | 86.3 % |
+| a word swapped for another one fails | 99.7 % | 99.2 % |
+| a wrong Mandarin tone fails | 39.0 % | 39.9 % |
+
+By language the similar words go from 92.7 to 90.0 % in English, 95.6 to 91.9 % in Spanish and 90.7 to 87.9 % in French, and up in Italian,
+Portuguese, Russian and Korean (74.7 to 79.9 %).
+
+**Prompts of one word**, 1,285 recordings in nine languages by speakers no network had heard, averages over the languages. With as many right words failed (3.3 %)
+80.3 % of the wrong ones fail, 76.2 % before. Added sounds go from 80.8 to 87.4 %, missing ones from 58.3 to 66.1 %, changed ones from 67.5 to 70.0 %.
+In English changed sounds are caught less often than before (48 %, 56 % before).
 
 ## 1.6.0: taught on with more native speech
 

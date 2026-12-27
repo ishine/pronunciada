@@ -46,7 +46,7 @@ Pronunciada listens with [Ciada](https://github.com/moglearn/ciada), our forced 
 
 | Folder | Contents |
 | --- | --- |
-| `addon.onnx` | The add-on (9.7 MB). It reads the output of Ciada's speech model and works out how each sound was said. |
+| `addon.onnx` | The add-on (10 MB). It reads the output of Ciada's speech model and works out how each sound was said. |
 | `adapters/` | One output adapter per language. It corrects the speech model's systematic confusions for that language. |
 | `calib/` | Gradient-boosted calibrators that turn the acoustic evidence into acceptance probabilities for phonemes, words and sentences. |
 | `prosody/` | Mandarin tone and word stress models (ONNX). |
@@ -144,7 +144,7 @@ A dictionary and the sound rules of each language turn the text into the sounds 
 <summary><b>Our breakthroughs</b></summary>
 <br>
 
-1. **One speech model does two jobs.** Ciada was made to place sounds in time. A 9.7 MB add-on reads the same output to tell how each sound was said, and Ciada's own weights stay as they are. One pair of files serves every language.
+1. **One speech model does two jobs.** Ciada was made to place sounds in time. A 10 MB add-on reads the same output to tell how each sound was said, and Ciada's own weights stay as they are. One pair of files serves every language.
 2. **The text side runs on rules.** A dictionary and the sound rules of each language say which sounds a sentence calls for and which alternatives a native speaker may use. No neural network is involved, so every expected sound can be traced to a dictionary entry or a rule.
 3. **Every sound gets three explanations.** The standard method only asks how well the expected sound fits. Pronunciada also asks whether another sound fits better and whether the sound is missing. On the overall test of real learner speech, ZIPA with the standard method scores 0.621 and Pronunciada 0.840.
 4. **Known mistakes are planted in native speech.** Recordings of learners marked by experts exist for only a few languages. For the other languages a native recording is scored against a text with one word changed, so the place of the mistake is known. That made it possible to fit and test the languages nobody has marked.

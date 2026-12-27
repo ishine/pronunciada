@@ -5,7 +5,7 @@ Each release has full notes, with the measurements behind every change, on the
 
 ## Unreleased
 
-- Pronunciada now listens with [Ciada](https://github.com/moglearn/ciada). Ciada's speech model, unchanged, and a 9.7 MB add-on
+- Pronunciada now listens with [Ciada](https://github.com/moglearn/ciada). Ciada's speech model, unchanged, and a 10 MB add-on
   that comes with the package replace the 52 MB model, and the word and sound times are Ciada's. Nothing is downloaded at run
   time any more. `PRONUNCIADA_PRECISION` and `PRONUNCIADA_CACHE` have no effect, and `precision="fp32"` or `"fp16"` is an
   error that says so (`results/addon.md`).

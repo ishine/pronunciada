@@ -37,7 +37,7 @@ published figures were all measured with them unset.
 ## The models
 
 Everything comes with the installation, and nothing is downloaded at run time. [Ciada](https://github.com/moglearn/ciada),
-a dependency, brings the speech model that hears the recording. Pronunciada adds a 9.7 MB network that reads what Ciada
+a dependency, brings the speech model that hears the recording. Pronunciada adds a 10 MB network that reads what Ciada
 heard and tells close sounds apart (`pronunciada/data/addon.onnx`), and its scoring networks. A program that uses both
 libraries loads the speech model once for each.
 

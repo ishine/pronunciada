@@ -4,17 +4,16 @@ The calibrators of `scorer.py` work from one row of evidence per sound. The judg
 speech model's 20 ms rows around the sound (three inner layers, the sound probabilities, pitch and
 loudness), so it sees how a sound was said and not only which symbol won. It was trained on native
 recordings with the right text and with texts where one sound, tone, stress or word is wrong, on
-single words, and on rated learners. Two networks trained apart are averaged in one file,
-data/judge/judge.onnx (2.2 MB). In nine of the first ten languages (not Mandarin) a prompt of one
-word reads single.onnx (2.2 MB). The added languages read files of their own (OWN, 2.2 MB each), the same
-networks taught on with more speech of theirs.
+single words, and on rated learners. Two networks trained apart are averaged in each file (2.2 MB),
+all in data/judge. English and Mandarin read files of their own, the added languages share seven
+(FILES), and judge.onnx is for the rest. A prompt of one word in the first ten languages, Mandarin
+aside, reads single.onnx.
 
 The probabilities of words, sounds and Mandarin tones are a mean of the calibrators' and the
-judge's in log-odds in which the judge has three parts of four (WEIGHT), and the 0-1 sentence grades
-in English and Mandarin are the plain mean of the two. They make different mistakes, and the mean
-beats both. The 0-1 grades of single sounds and words are averaged with it in English only
-(PART_GRADES). PRONUNCIADA_JUDGE=0 turns
-it off.
+judge's in log-odds in which the judge has three parts of four (WEIGHT), nine of ten in the added
+languages. The 0-1 grades of sentences in English and Mandarin, and of sounds and words in English,
+are averaged with it too (GRADES, PART_GRADES). The two make different mistakes, and the mean beats both.
+PRONUNCIADA_JUDGE=0 turns it off.
 """
 from __future__ import annotations
 
@@ -54,7 +53,7 @@ _OWN_LINE = ("ar", "bg", "ca", "cs", "el", "fi", "fil", "he", "hi", "hr", "hu", 
 # native words as 1.5.0 did (results/judge.md). The languages read by spelling rules: set on their dev recordings.
 STRICTER = {"word": {"core": 0.9, "en": 2.0, "zh": 1.05, "ja": 0.75, "es": -0.4, "fr": 0.4, "de": 1.3, "it": 1.5, "pt": 0.75,
                      "ru": 0.5, "ko": 1.3, "extended": 1.0, "sw": -0.5,
-                     **dict.fromkeys(_OWN_LINE, 0.0), "da": -0.9, "pl": -0.8, "ms": -0.5, "el": -0.3},
+                     **dict.fromkeys(_OWN_LINE, 0.0), "da": -1.85, "pl": -0.8, "ms": -0.5, "el": -0.3},
             "sound": {"core": 0.85, "en": 1.95, "zh": 1.4, "ja": 1.05, "es": -0.45, "fr": 0.65, "de": 1.0, "it": -0.1, "pt": 1.05,
                       "ru": 1.4, "ko": 0.55, "extended": 1.5, "sw": 0.5, "da": 0.0, **dict.fromkeys(_OWN_LINE, 0.0),
                       **dict.fromkeys(("bg", "el", "ms", "nb", "pl", "sv", "tr"), -0.6)},
@@ -64,7 +63,9 @@ ONE_WORD = -0.75
 # with the network for single words: about as many right words fail as before (1.6.0 and after) on kept-out recordings of each
 # language; Italian and Korean have too few and lean on the middle of the others
 SINGLE_ONE_WORD = {"en": -1.65, "de": -0.5, "es": -0.3, "fr": -0.35, "pt": -1.3, "ru": -0.85, "ja": -0.1, "it": -0.6, "ko": -0.8}
-OWN_ONE_WORD = -3.0           # languages with a network of their own: set on 171 recorded Arabic words (Common Voice)
+# languages with a network of their own: as many right words fail as before on 1,151 recorded words in eleven of them
+# (Common Voice)
+OWN_ONE_WORD = -4.25
 # inner layers, and the size each is divided by to bring them to a common range
 LAYERS = (("enc0", 1.05), ("enc1", 0.62), ("enc5", 0.094))
 COLUMNS = ("llr_sub", "llr_del", "n_frames", "peak_post", "llr_sub_per_frame", "can_mean", "can_max", "comp_mean",

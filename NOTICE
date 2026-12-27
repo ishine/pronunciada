@@ -11,7 +11,7 @@ Speech models
   multilingual phone recognition", github.com/lingjzhu/zipa. The "-ns-" ZIPA variants are
   CC BY-NC-SA and are not used.
   Speech the add-on was trained on: FLEURS (Google, CC BY 4.0), LibriSpeech and Multilingual LibriSpeech
-  (CC BY 4.0), Common Voice (Mozilla, CC0), VoxPopuli (CC0; recordings of the European Parliament),
+  (CC BY 4.0), Common Voice (Mozilla, CC0) and VoxPopuli (CC0; recordings of the European Parliament), both also with foreign accents,
   Zeroth-Korean (CC BY 4.0), AISHELL-1 and AISHELL-3 (Apache-2.0), speechocean762 train (CC BY 4.0), Russian
   LibriSpeech and LibriVox (public domain), with background sound from MUSAN (CC BY 4.0).
 

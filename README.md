@@ -152,7 +152,7 @@ Reuse the same `Scorer` across recordings. [`prob`](docs/SCORES.md) estimates th
 
 ## How it works
 
-**All languages share one [20 MB speech model](results/addon.md), built on [Ciada](https://github.com/moglearn/ciada).** Ciada is our forced aligner. Its model is used unchanged and gives the time of every word and sound. A 9.7 MB add-on reads what Ciada heard and works out how each sound was said. The add-on was taught by [ZIPA](https://github.com/lingjzhu/zipa), a larger open model. In the ten core languages a [66–722 KB adapter](pronunciada/data/adapters/) then adjusts its predictions.
+**All languages share one [20 MB speech model](results/addon.md), built on [Ciada](https://github.com/moglearn/ciada).** Ciada is our forced aligner. Its model is used unchanged and gives the time of every word and sound. A 10 MB add-on reads what Ciada heard and works out how each sound was said. The add-on was taught by [ZIPA](https://github.com/lingjzhu/zipa), a larger open model. In the ten core languages a [66–722 KB adapter](pronunciada/data/adapters/) then adjusts its predictions.
 
 ![How it works. Audio goes to Ciada's speech model, which is used unchanged, then through Pronunciada's add-on, lattice scoring and calibration to the scores. The text goes through a lexicon into the lattice scoring, and prosody heads read from the add-on into the calibration.](docs/assets/pipeline-line-4.jpg)
 

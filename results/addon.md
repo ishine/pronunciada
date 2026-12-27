@@ -2,7 +2,7 @@
 
 Until 1.6.0 Pronunciada listened with a 52 MB copy of [ZIPA](https://github.com/lingjzhu/zipa), which it downloaded at
 first use. It now listens with [Ciada](https://github.com/moglearn/ciada), the forced aligner that also gives it the
-times of words and sounds, and a 9.7 MB add-on of its own. Nothing is downloaded after `pip install`.
+times of words and sounds, and a 10 MB add-on of its own. Nothing is downloaded after `pip install`.
 
 ## How it works
 
@@ -18,7 +18,7 @@ values that the tone, stress, length and contrast models read.
 | | 1.6.0 | now |
 |---|---|---|
 | speech model | ZIPA in 4 and 8 bits | Ciada, and the add-on |
-| size | 52 MB, downloaded | 10.2 MB in Ciada, 9.7 MB in the package |
+| size | 52 MB, downloaded | 10.2 MB in Ciada, 10 MB in the package |
 | word and sound times | from ZIPA's rows, refined | from Ciada's aligner |
 | ONNX Runtime needed | 1.23 | 1.23 |
 
