@@ -11,10 +11,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "site" / "samples"
 
 
-def _have_model() -> bool:
-    return True
-
-
 def test_file_matches_the_code():
     P = SL._load()                                                          # noqa: SLF001
     assert P is not None
@@ -45,7 +41,7 @@ def test_switch(monkeypatch):
     assert SL.params("en") is None
 
 
-@pytest.mark.skipif(not SAMPLES.is_dir() or not _have_model(), reason="needs the sample clips and the cached 52 MB model")
+@pytest.mark.skipif(not SAMPLES.is_dir(), reason="needs the sample clips")
 def test_only_the_sounds_of_a_one_word_prompt_change():
     from pronunciada import Scorer
     from pronunciada.audio import load_audio

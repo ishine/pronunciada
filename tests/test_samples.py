@@ -1,8 +1,6 @@
 """The product end to end on the committed sample recordings (site/samples): audio in, scores out.
 
-These clips are real recordings, so the tests need no speech synthesiser and run on any system that
-has the 52 MB model. Without the model in the cache they are skipped; with
-PRONUNCIADA_REQUIRE_MODEL=1 (the CI job that caches the model) they run and fetch it if needed.
+These clips are real recordings, so the tests need no speech synthesiser and run on any system.
 
 tests/data/samples_expected.json holds the values of a reference run; rewrite it with
 PRONUNCIADA_UPDATE_SNAPSHOTS=1 after a deliberate scoring change."""
@@ -21,14 +19,8 @@ TOL = 0.06            # the 8-bit products round differently on another CPU, thr
 NAMES = sorted(p.stem for p in SAMPLES.glob("*.json"))
 
 
-def _have_model() -> bool:
-    if os.environ.get("PRONUNCIADA_REQUIRE_MODEL") == "1":
-        return True
-    return True
-
-
-pytestmark = pytest.mark.skipif(not SAMPLES.is_dir() or not _have_model(),
-                                reason="needs the sample clips and the cached 52 MB model")
+pytestmark = pytest.mark.skipif(not SAMPLES.is_dir(),
+                                reason="needs the sample clips")
 _SCORERS: dict = {}
 
 

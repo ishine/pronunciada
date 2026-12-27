@@ -23,7 +23,7 @@ are not ported):
 |---|---|---|
 | features | 80-bin fbank, kaldi-native-fbank, the options of `pronunciada/audio.py` | `audio.fbank` |
 | edge padding | silence added around a tightly cut clip before the model, removed after | `audio.edge_pad`, `Scorer._posteriors` |
-| speech model | ONNX Runtime on `model.q4.onnx` (52 MB) | `acoustic.AcousticModel` |
+| speech model | ONNX Runtime on `pronunciada.onnx` (20 MB: Ciada's speech model and the add-on, joined by `scripts/export_model.py`) | `acoustic.AcousticModel` |
 | adapter | the language's small correction of the model's output | `adapter.Adapter` |
 | alignment | lattice of the expected sounds, forward-backward evidence, best path | `reference/lattice.py`, `reference/align.py` |
 | feature table | per-sound, per-word and per-sentence inputs | `reference/features.py`, `features.sentence_table` |
@@ -170,8 +170,8 @@ largest seen). Python moves by the same amount against itself.
 ## 2. Why this cut
 
 "Posteriors only" came first because it is the largest piece that needs nothing new from
-sherpa-onnx's model loading: `model.q4.onnx`
-already loads there as an offline Zipformer CTC model. Everything after the speech model is plain
+sherpa-onnx's model loading: the speech model of that time (`model.q4.onnx`)
+already loaded there as an offline Zipformer CTC model. Everything after the speech model is plain
 arithmetic on its output, about two thousand lines with no dependency. English needs the least
 code. Mandarin comes second because the tone model is what Mandarin learners need most and it is
 the part sherpa-onnx's users will ask about.
@@ -220,7 +220,7 @@ memory buffer as well as a path (Android assets, WebAssembly).
 
 ```c
 typedef struct PronunciadaScorerConfig {
-  const char *model;        /* model.q4.onnx (step 2: model.q4.scoring.onnx) */
+  const char *model;        /* pronunciada.onnx */
   const char *bundle;       /* pronunciada-<lang>.bin */
   int32_t num_threads;      /* 0 = ONNX Runtime default */
   const char *provider;     /* "cpu" */
@@ -405,8 +405,9 @@ this model.
 ## 8. Browser and phone: where they stand
 
 **Browser.** `cpp/build-wasm-simd.sh` builds the WebAssembly module (Emscripten 4.0.23 and the
-static WebAssembly build of ONNX Runtime 1.28.2 that sherpa-onnx pins). The 52 MB model runs in it
-unchanged and gives the native numbers (`results/cpp_wasm_check.md`). `scripts/make_cpp_demo.py`
+static WebAssembly build of ONNX Runtime 1.28.2 that sherpa-onnx pins). The model runs in it
+unchanged. It computes in 8-bit steps, so single scores differ from the native ones by up to a few hundredths and by
+0.002 on average (`results/cpp_wasm_check.md`). `scripts/make_cpp_demo.py`
 assembles a local page for all languages (`cpp/wasm/index.html`, `app.js`): pick a language,
 read one of three sentences whose expected sounds were computed beforehand, record with the
 microphone, see the sentence, word and sound probabilities; "Measure this device" scores the

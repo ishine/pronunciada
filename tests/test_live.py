@@ -11,10 +11,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "site" / "samples"
 
 
-def _have_model() -> bool:
-    return True
-
-
 def _table(frames, V=6):
     """An emission table (tokens, blank, any speech) from a list of token ids, None = silence."""
     tab = np.full((len(frames), V + 2), -12.0)
@@ -45,8 +41,8 @@ def test_track_on_silence_reaches_nothing():
     assert first == {}
 
 
-pytestmark_model = pytest.mark.skipif(not SAMPLES.is_dir() or not _have_model(),
-                                      reason="needs the sample clips and the cached 52 MB model")
+pytestmark_model = pytest.mark.skipif(not SAMPLES.is_dir(),
+                                      reason="needs the sample clips")
 
 
 @pytest.fixture(scope="module")

@@ -31,7 +31,7 @@ from ._overrides import env_number
 from .types import PhoneResult, Reference, SentenceResult, SyllableResult, WordResult
 
 MIN_AUDIO_S = 0.25
-# Memory grows faster than the recording: about 1 GB at 10 s, 3 GB at 60 s, 7 GB at 180 s. A longer
+# Memory grows faster than the recording (the lattice): about 0.4 GB at 10 s, 0.9 at 60 s, 2.4 at 120 s. A longer
 # recording is refused before the model runs. PRONUNCIADA_MAX_AUDIO_S sets another limit; 0 = none.
 MAX_AUDIO_S = 120.0
 SILENCE_PEAK = 1e-4
