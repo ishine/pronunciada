@@ -1,11 +1,11 @@
 """Public scoring API.
 
-    scorer = pronunciada.Scorer("en")                    # loads ZIPA, adapter, calibrators once
+    scorer = pronunciada.Scorer("en")                    # loads the models once
     res = scorer.score("clip.wav", "The quick brown fox")      # -> SentenceResult
     res2 = scorer.rescore(res, strictness=1.0)       # no model re-run
     pronunciada.score(audio, text, "en")                 # convenience, caches Scorer objects
 
-Pipeline: audio -> fbank -> ZIPA (ONNX) -> per-language output adapter -> text front-end ->
+Pipeline: audio -> fbank -> Ciada and the add-on (ONNX) -> per-language output adapter -> text front-end ->
 lattice evidence (pronunciada.align.score_reference) -> features (pronunciada.features) -> calibrators
 (pronunciada.calibrate: sound -> word -> sentence) -> optional tone / stress (pronunciada.prosody) ->
 SentenceResult. The sound probabilities shown come from the language's shipped sound model

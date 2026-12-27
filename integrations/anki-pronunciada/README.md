@@ -15,8 +15,6 @@ Languages: German, English, Spanish, French, Italian, Japanese, Korean, Portugue
    ```bash
    pip install pronunciada
    ```
-
-   The first check downloads its 52 MB model.
 2. Install this add-on in Anki (Tools, Add-ons).
 3. In Tools, Add-ons, select the add-on and open Config. Set `language`, or a language per deck in
    `languages`, for example `{"Japanese": "ja", "Spanish": "es"}`. Set `field` to the name of the

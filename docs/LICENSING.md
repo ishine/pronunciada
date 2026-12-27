@@ -8,7 +8,8 @@ for the owner are in [Open questions](#open-questions).
 Short version:
 
 - Code (`pronunciada/`, `bench/`, `scripts/`, `tests/`): Apache-2.0 ([LICENSE](../LICENSE)).
-- Acoustic model: downloaded at first use, not in the repository, CC BY 4.0.
+- Speech model: Ciada's, a dependency (Apache-2.0), and `data/addon.onnx` on top of it (Apache-2.0). Both
+  were trained to imitate ZIPA (CC BY 4.0, credited).
 - Bundled data: everything in `pronunciada/data/` is project-made (Apache-2.0) **except** the
   lexicons in `pronunciada/data/lex/`, which keep their source licenses (BSD-2-Clause-style,
   MIT, and CC BY-SA for it / pt / ru), and the it / pt / ru output adapters, treated as CC BY-SA
@@ -38,8 +39,8 @@ Short version:
 
 | model | where | license | attribution | notes |
 |---|---|---|---|---|
-| ZIPA `anyspeech/zipa-small-crctc-500k` (64 M parameters; `model.onnx` 248 MB; loaded with `precision="fp32"`) | downloaded on first use from huggingface.co into `~/.cache/pronunciada/models/` | CC BY 4.0 (model card checked 2026-11-17) | Zhu et al., "ZIPA: A family of efficient models for multilingual phone recognition", github.com/lingjzhu/zipa | `pronunciada/data/zipa_tokens.txt` is the model's token list (same license). `acoustic.add_graph_outputs` exposes internal layers as extra ONNX outputs in memory; the downloaded file is not redistributed. The `-ns-` ZIPA variants are CC BY-NC-SA and are never used. |
-| `model.q4-fast.onnx` (52 MB), a modified copy of ZIPA's `model.onnx`: matrix-multiplication weights stored in 4 or 8 bits, other weights in float16, six identical tables merged (`bench/opt/wquant.py`, recipe `wq-u52`), and since 1.5.0 its operations rewritten to run faster (`bench/opt/fastgraph.py`) | the default model since 1.1.5, downloaded on first use from huggingface.co/kimitonatsu/pronunciada (one fixed commit, checked against its SHA-256) | CC BY 4.0, as the original | same attribution as ZIPA; the changes are described next to the file and in `results/small_model_2026-11-29.md` and `results/speed_2026-12-24.md` | the only model file this project redistributes; CC BY 4.0 allows modified copies with attribution and a statement of changes |
+| Ciada's speech model (`speech.onnx`, 10.2 MB) | the `ciada` package, a dependency | Apache-2.0 | Ciada, github.com/moglearn/ciada; trained to imitate ZIPA (below) | used unchanged |
+| `data/addon.onnx` (9.7 MB) | in the package | Apache-2.0 | trained to imitate ZIPA: Zhu et al., "ZIPA: A family of efficient models for multilingual phone recognition", github.com/lingjzhu/zipa, `anyspeech/zipa-small-crctc-500k`, CC BY 4.0 | reads the output of Ciada's speech model. Trained on FLEURS, LibriSpeech, Multilingual LibriSpeech, Zeroth-Korean, speechocean762 train (CC BY 4.0), Common Voice, VoxPopuli (CC0), AISHELL-1 and AISHELL-3 (Apache-2.0), Russian LibriSpeech and LibriVox (public domain), background sound from MUSAN (CC BY 4.0). No share-alike data. `pronunciada/data/zipa_tokens.txt` is ZIPA's token list (CC BY 4.0) |
 | Models trained for this project (everything in `pronunciada/data/` outside `lex/`) | in the package | Apache-2.0 (project), subject to §2–§3 | — | trained on the data listed in §2 |
 
 ## 2. Shipped data files and what they were fitted on
@@ -98,9 +99,7 @@ used only to pick between candidates. Datasets that only appear in benchmark tab
 | `data/cjk/zh_neutral.txt`, `zh_tw_tones.txt` | hand-written | project (Apache-2.0). |
 | `data/carrier/fr.npz` (264 kB) | cut by hand-run script (issue #10) | **redistributed audio, CC BY 4.0**: the first 1.4-1.7 s of six FLEURS fr_fr train recordings (ids 10008051639162028459, 10017966023505387813, 10051137832541924170, 1008092883380037493, 10084366264099396147, 10111525558417401029), cut at a word end, level-normalised, int16. Played to the speech model before a lone short French word; the six were chosen by a fixed rule (the first recordings of the train archive whose opening words score as clean native speech, 1.4-1.7 s) before they were tried; using all six together rather than one was decided on FLEURS fr validation (isolated words cut from sentences: selection). |
 | `data/carrier/{en,de,es,it,ru,ja,zh}.npz` (about 290 kB each) | `bench/shortword/carriers.py build` | **redistributed audio, CC BY 4.0**: the first 1.4-1.7 s of six FLEURS train recordings per language (ids in `data/carrier/ATTRIBUTION.txt`), cut at a word end, level-normalised, int16; chosen by the French rule (the first recordings by id whose opening words score as clean native speech) before they were tried. Used only with `PRONUNCIADA_CARRIER=1`. Which languages ship was decided on FLEURS validation (isolated words cut from sentences: selection; `results/shortword_carriers.md`). |
-| `data/timing/transitions.onnx` | research code, not in the repository | LibriSpeech, AISHELL-3, FLEURS train, NB Tale (CC0) and the CC BY 4.0 part of 27 DoReCo languages (training; credits in [results/timings.md](../results/timings.md#training-data-and-credits)). Read by `timings` only. |
 | `data/judge/judge.onnx` | research code, not in the repository | FLEURS train, Common Voice, AISHELL-3 train, the speechocean762 training half and the OMPAL development half ([results/judge.md](../results/judge.md)). |
-| `data/judge/mandarin.onnx` | research code, not in the repository | The networks of `judge.onnx`, and those of version 1.5.0 for the sentence grades; the same recordings. Read for Mandarin only. |
 | `data/judge/single.onnx` | research code, not in the repository | `judge.onnx` taught on with single words: Common Voice recordings of one word, and words cut out of FLEURS train and speechocean762 training sentences. Read for prompts of one word in nine languages ([results/judge.md](../results/judge.md#single-words)). |
 | `data/judge/added.onnx`, `added2.onnx` to `added7.onnx` | research code, not in the repository | `judge.onnx` taught on with more FLEURS train and Common Voice recordings of 24 added languages, two to five per file ([results/extended_languages.md](../results/extended_languages.md)). |
 | `data/lex/*` | `scripts/build_da_lexicon.py`, `build_he_lexicon.py`, `pronunciada/text/_eu_build.py`, `bench/calib/ru_stress_lex.py`, `ru_round8.py` | see §5. |
@@ -207,7 +206,6 @@ Runtime (core, `pip install pronunciada`):
 |---|---|---|
 | numpy | BSD-3-Clause | |
 | onnxruntime | MIT | |
-| kaldi-native-fbank | Apache-2.0 | |
 | soundfile | BSD-3-Clause | wheels bundle libsndfile (LGPL-2.1), dynamically loaded |
 
 Runtime extras (layer 2 of the text front-ends, docs/TEXT_LAYERS.md): `[zh]` pypinyin (MIT),
@@ -228,10 +226,10 @@ ffmpeg (system binary, offline decoding).
 
 ## Attribution text (for an "About" screen or documentation)
 
-> Pronunciada uses the ZIPA phone recognition model by Zhu et al. (CC BY 4.0). Trained and
-> calibrated with FLEURS (Google, CC BY 4.0; it also ships short FLEURS recordings in eight
+> Pronunciada listens with Ciada and an add-on, both taught by the ZIPA phone recognition model of
+> Zhu et al. (CC BY 4.0). Trained and calibrated with FLEURS (Google, CC BY 4.0; it also ships short FLEURS recordings in eight
 > languages), speechocean762 (CC BY 4.0), OMPAL (Hsieh et al., CC BY 4.0), Zeroth-Korean (CC BY 4.0),
-> LibriSpeech (CC BY 4.0), DoReCo (CC BY 4.0 corpora), Common Voice (Mozilla, CC0), NB Tale (National
+> LibriSpeech and Multilingual LibriSpeech (CC BY 4.0), VoxPopuli (CC0, European Parliament), MUSAN (CC BY 4.0), DoReCo (CC BY 4.0 corpora), Common Voice (Mozilla, CC0), NB Tale (National
 > Library of Norway, CC0), AISHELL-1 and AISHELL-3 (Apache-2.0). Pronunciation dictionaries: CMUdict (Carnegie Mellon
 > University), ipa-dict (MIT), and Wiktionary data via WikiPron (CC BY-SA; Wiktionary contributors).
 

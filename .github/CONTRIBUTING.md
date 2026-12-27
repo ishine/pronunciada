@@ -16,8 +16,6 @@ pip install -e ".[all,dev]"
 pytest -q
 ```
 
-The first run downloads the speech model (about 52 MB) to `~/.cache/pronunciada`.
-
 ## Types of contribution
 
 **Bug reports.** Include the language, the reference text, the output and the output you expected.
@@ -51,7 +49,7 @@ the number of recordings and speakers, and a paired interval over speakers.
   pull request is a scoring change with the measurements above.
 - Do not add recordings or third-party data to the repository. Point to the source and its
   license instead, and add it to `docs/LICENSING.md`.
-- Avoid new runtime dependencies. The library depends on numpy, ONNX Runtime, kaldi-native-fbank and soundfile.
+- Avoid new runtime dependencies. The library depends on Ciada, numpy, ONNX Runtime and soundfile.
 - Leave out working files: planning notes, chat logs, scratch scripts and large result dumps.
   If a result table is worth keeping, add it under `results/` with a short write-up.
 

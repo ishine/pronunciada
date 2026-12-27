@@ -2,7 +2,7 @@
 
 Pronunciation scoring for [LiveKit Agents](https://github.com/livekit/agents), with [Pronunciada](https://github.com/moglearn/pronunciada).
 
-Your agent asks the user to say a sentence. `TurnScorer` keeps the audio of the user's turn and tells you how well each word and each sound was pronounced. It runs on the machine the agent runs on, with a 52 MB model and no API key, in 30 languages, among them English, Mandarin, Japanese, Spanish, French, German, Italian, Portuguese, Russian and Korean ([full list](https://github.com/moglearn/pronunciada/blob/main/docs/LANGUAGES.md)).
+Your agent asks the user to say a sentence. `TurnScorer` keeps the audio of the user's turn and tells you how well each word and each sound was pronounced. It runs on the machine the agent runs on, with 20 MB of speech models and no API key, in 30 languages, among them English, Mandarin, Japanese, Spanish, French, German, Italian, Portuguese, Russian and Korean ([full list](https://github.com/moglearn/pronunciada/blob/main/docs/LANGUAGES.md)).
 
 ## Installation
 
@@ -45,7 +45,7 @@ class Tutor(Agent):
 
 `score` returns a `pronunciada.SentenceResult`. `result.prob` is the sentence, `result.words[i].prob` a word and `result.words[i].phones[j].prob` a sound: each is the probability, from 0 to 1, that a human rater would accept it. The fields are described in the [Pronunciada README](https://github.com/moglearn/pronunciada#readme).
 
-Scoring runs in a worker thread and takes about 50 ms for a three-second turn on a laptop. The model is downloaded the first time a turn is scored.
+Scoring runs in a worker thread and takes about 50 ms for a three-second turn on a laptop. Nothing is downloaded at run time.
 
 ## Options
 

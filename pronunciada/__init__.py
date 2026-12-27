@@ -1,4 +1,4 @@
-"""pronunciada: on-device multilingual pronunciation scoring built on ZIPA.
+"""pronunciada: on-device multilingual pronunciation scoring built on Ciada.
 
     import pronunciada
     scorer = pronunciada.Scorer("en")

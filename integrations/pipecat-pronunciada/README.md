@@ -2,7 +2,7 @@
 
 Pronunciation scoring for [Pipecat](https://github.com/pipecat-ai/pipecat) voice agents, with [Pronunciada](https://github.com/moglearn/pronunciada).
 
-Your bot asks the user to say a sentence. This processor listens to the user's turn and tells you how well each word and each sound was pronounced. It runs on the machine the bot runs on, with a 52 MB model and no API key, in 30 languages, among them English, Mandarin, Japanese, Spanish, French, German, Italian, Portuguese, Russian and Korean ([full list](https://github.com/moglearn/pronunciada/blob/main/docs/LANGUAGES.md)).
+Your bot asks the user to say a sentence. This processor listens to the user's turn and tells you how well each word and each sound was pronounced. It runs on the machine the bot runs on, with 20 MB of speech models and no API key, in 30 languages, among them English, Mandarin, Japanese, Spanish, French, German, Italian, Portuguese, Russian and Korean ([full list](https://github.com/moglearn/pronunciada/blob/main/docs/LANGUAGES.md)).
 
 It is made for language-tutor bots: read-after-me drills, shadowing, placement checks.
 
@@ -78,7 +78,7 @@ Each score is the probability, from 0 to 1, that a human rater would accept the 
 | `strictness` | `0.5` | 0 is lenient, 1 is strict. |
 | `scorer_options` | `None` | Further arguments for `pronunciada.score`. |
 
-Scoring runs in a worker thread, so the pipeline keeps moving. A three-second turn takes about 50 ms on a laptop. The model (52 MB) is downloaded the first time a turn is scored.
+Scoring runs in a worker thread, so the pipeline keeps moving. A three-second turn takes about 50 ms on a laptop. Nothing is downloaded at run time.
 
 ## Run the example
 

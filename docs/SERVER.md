@@ -86,33 +86,19 @@ port = srv.server_address[1]
 
 This is how `tests/test_entrypoints.py` runs it.
 
-## The model file, offline machines and containers
+## Offline machines and containers
 
-The package holds everything except the speech model (52 MB), which is downloaded once, on the first
-`Scorer(...)`, to `~/.cache/pronunciada/models/zipa-small-crctc-500k/model.q4-fast.onnx`. The download is
-checked against a recorded SHA-256 and retried twice; nothing else is fetched at run time.
+The installation holds everything, the speech model included. Nothing is downloaded at run time, and the server
+works without a network and on a read-only file system.
 
-- **A different folder:** set `PRONUNCIADA_CACHE`. On first use the scorer also saves its own
-  prepared copy of the model there. If it cannot write (a read-only image), it prepares that copy in
-  memory on each start; the scores are the same.
-- **No internet access (or a read-only home folder):** fetch the file on another machine and copy it
-  to the path above, or bake it into the image at build time:
-
-      RUN python -c "import pronunciada; pronunciada.Scorer('en')"
-
-- **When it fails**, `pronunciada.ModelDownloadError` names the address it tried and the path where
-  the file belongs.
-- **Several workers starting together** each download to their own temporary file, so they cannot
-  damage each other's copy.
 - **Errors:** a request that fails inside the server gets a short JSON error; the cause and a
-  traceback go to the server's own output. A model that is missing and cannot be downloaded is a 503.
+  traceback go to the server's own output.
 - **Slow clients:** a connection that sends nothing for 60 seconds is closed.
 
 ## Container image
 
 Each release from 1.4.0 on is also published as an image of this server with all
-languages and the speech model inside, for linux/amd64 and linux/arm64. Nothing is downloaded when it
-starts and it needs no network access.
+languages, for linux/amd64 and linux/arm64. It needs no network access.
 
 ```
 docker run --rm -p 127.0.0.1:8765:8765 ghcr.io/moglearn/pronunciada

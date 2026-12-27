@@ -32,7 +32,7 @@ sets: insertion (extra-sound evidence: Korean always; Japanese with its word ste
 whose identity rule reads it) and wild_slots (the explain-away pass, German).
 
 Where it stops, and why
-  * Before: audio decoding, resampling, fbank features (kaldi-native-fbank, C++), the backbone
+  * Before: audio decoding, resampling, fbank features (Ciada), the backbone
     (ONNX Runtime) and the adapter (a small float32 matrix product; its last bits depend on the
     BLAS used, so it is not reproduced here; pronunciada/adapter.py is 60 lines).
   * It stops at the universal sound model's per-sound log-odds and the word model's per-word

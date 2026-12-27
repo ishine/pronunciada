@@ -1,30 +1,25 @@
 # Design
 
-Pronunciation scoring for read-aloud prompts, built on the ZIPA universal phone recognizer
+Pronunciation scoring for read-aloud prompts, built on Ciada's speech model
 (ONNX). Input: audio, the text the learner was asked to read, and the language. Output:
 calibrated 0–1 acceptance probabilities per phoneme, per word and for the sentence, plus tone
 and stress results, all controlled by one `strictness` parameter.
 
 ## Verified facts about the model (measured on this machine)
 
-- Default model: `anyspeech/zipa-small-crctc-500k` (64 M params, **CC-BY-4.0**). `model.onnx` 248 MB,
-  `model.fp16.onnx` 126 MB (sizes in MiB). The package default since 1.1.5 a 52 MB copy of
-  `model.onnx` made by this project (4- and 8-bit weights; precision `q4`, ONNX Runtime 1.23+;
-  `results/small_model_2026-11-29.md`). Since 1.5.0 it is `model.q4-fast.onnx`, the same weights with the
-  operations rewritten to run faster (`results/speed_2026-12-24.md`); `precision="fp32"` loads the full file. The
-  71 MB `model.int8.onnx` was an option until 1.1.4 and was removed in 1.1.5. Cached at
-  `~/.cache/pronunciada/models/<name>/`.
-  The `-ns-` variants are CC-BY-**NC**-SA: research comparison only, never the default.
+- Speech model: Ciada's `speech.onnx` (10.2 MB), unchanged, from the `ciada` package, and `data/addon.onnx` (9.7 MB)
+  on top of it. The add-on reads Ciada's inner layers and its sound probabilities and returns sound probabilities and
+  the inner layers the scoring networks read. Both were taught to imitate
+  `anyspeech/zipa-small-crctc-500k` (64 M params, CC BY 4.0), so the token list, the frame rate and the conventions
+  below are ZIPA's ([results/addon.md](../results/addon.md)). Until 1.6.0 the speech model was a 52 MB copy of ZIPA itself.
 - Inputs `x` float32 `[N, T, 80]`, `x_lens` int64 `[N]`. Outputs `log_probs` `[N, T', 127]`
   (already log-softmax) and `log_probs_len`. Output rate ≈ 49 frames/s (20 ms).
 - Features: Kaldi fbank, 16 kHz, 80 mel bins, 25 ms / 10 ms, `dither=0`, `snip_edges=False`,
-  waveform in [-1, 1] float (lhotse `Fbank` defaults). `kaldi-native-fbank` reproduces it without torch.
+  waveform in [-1, 1] float (lhotse `Fbank` defaults). Ciada computes it in numpy.
 - Vocabulary: 127 tokens = `<blk>`(0) `<sos/eos>`(1) `<unk>`(2) `▁`(3) + single IPA characters and
   modifiers (`ʰ ʲ ʷ ʼ ː ˞ ˠ ˤ` and combining nasal/unreleased/voiceless/syllabic/dental/velarised/apical).
   **No tone and no stress symbols** – tones and stress need a separate pitch/energy path.
   Greedy output starts with `▁`; treat `▁` as blank-equivalent.
-- Speed of the backbone alone on an M3 Pro CPU (4 threads), measured in November 2026 before the q4 file
-  existed: 3.4 s clip → 35 ms fp32. Whole-scorer times are in `results/SCOREBOARD.md`.
 - Output is not very spiky (blank on ~35–40 % of frames), so frame timings are usable.
 
 ## Pipeline
@@ -32,7 +27,7 @@ and stress results, all controlled by one `strictness` parameter.
 ```
 text ──► text front-end (per language) ──► Reference: words › syllables › target sounds
                                              (+ expected tone / stress, + allowed variants)
-audio ─► fbank ─► ZIPA ONNX ─► frame log-posteriors lp[T,127]
+audio ─► fbank ─► Ciada + add-on ─► frame log-posteriors lp[T,127]
                                    │
         Reference + lp ──► lattice aligner ──► per-sound evidence + timings
         audio + timings ──► prosody path (pitch, energy, duration) ──► tone / stress evidence
@@ -46,7 +41,7 @@ pronunciada/types.py            data contract (architect; frozen)
 pronunciada/text/ipa.py, base.py  token conventions, registry (architect; frozen)
 pronunciada/text/<lang>.py      one front-end per language, exposes build() -> G2P
 pronunciada/audio.py            load / resample / fbank
-pronunciada/acoustic.py         ZIPA ONNX wrapper
+pronunciada/acoustic.py         Ciada's speech model and the add-on
 pronunciada/lattice.py          Reference -> token lattice
 pronunciada/align.py            lattice CTC forward / Viterbi, per-sound evidence
 pronunciada/variants.py         native-variant tables (learned), applied to a Reference
@@ -165,17 +160,10 @@ numbers and say so. Controlled errors are a proxy for real learner errors and ar
 
 ## Conventions for contributors
 
-- Python ≥ 3.10; runtime deps limited to numpy, onnxruntime, kaldi-native-fbank, soundfile
+- Python ≥ 3.10; runtime deps limited to ciada, numpy, onnxruntime, soundfile
   plus small permissively-licensed per-language text packages. Training-only deps (torch, sklearn,
   datasets …) stay out of the runtime path.
 - Large data and model files go under `~/.cache/pronunciada/` (override with `PRONUNCIADA_CACHE`), never in the repo.
-  The model cache keeps one backbone file per precision: the first load builds the copy that
-  declares the extra encoder outputs (`model[.q4].emb-enc0-…-final.onnx`, plus a small `.json`
-  sidecar with sizes and SHA-256), checks it against the download and then removes the download and
-  older copies (`pronunciada/acoustic.py`, `backbone_model_file`). `PRONUNCIADA_PREOPT=1` also saves
-  ONNX Runtime's optimized graph (faster later loads, a second model-sized file);
-  `PRONUNCIADA_KEEP_DOWNLOAD=1` keeps the download. A model folder reached through a symbolic link
-  is never cleaned.
 - Tests under `tests/`, runnable offline except those marked `@pytest.mark.network`.
 
 ## 7. What ships (round 18), where it differs from the plan above
