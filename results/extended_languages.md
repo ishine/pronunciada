@@ -2,7 +2,7 @@
 
 25 languages besides the first ten are read by spelling rules. Danish, Hebrew, Norwegian and Swedish also have a word list. This
 page says how well each one tells a right word from a wrong one. All 25 pass the test, five of them since 1.6.0. The latest
-numbers are in rounds 3 and 4.
+numbers of that test are in rounds 3 and 4, and the change to the add-on is under [With the add-on](#with-the-add-on).
 
 ## The test
 
@@ -21,6 +21,46 @@ Eight languages that missed in round 1 had their spelling rules improved on trai
 recordings round 1 had not used. Both rounds are shown. Part of the change comes from accepting
 more regional and fast-speech forms, which also takes some hard cases out of the test. For Filipino no recordings of
 the usual length were left, so round 2 used longer ones (13 to 20 s).
+
+## With the add-on
+
+Since 1.6.0 these languages listen with Ciada and the add-on ([addon.md](addon.md)), and their scoring networks were taught
+again on it. The tests on this page are used up, so the two versions are compared on the dev split, which the networks did
+not learn from but which was used for making choices. It is a comparison, not a new test. Both columns read the text with
+the same rules. *Caught* is the share of changed words that fail when both versions fail equally many right words, those
+that 1.6.0's networks fail at the usual pass line. *Flagged* is each version at its own pass line.
+
+| language | near sound, before | now | sound missing or added, before | now | right words flagged, before | now |
+|---|---|---|---|---|---|---|
+| Arabic `ar` | 69.7 % | 77.3 % | 58.6 % | 71.0 % | 0.4 % | 0.4 % |
+| Bulgarian `bg` | 72.8 % | 75.4 % | 71.7 % | 75.1 % | 0.5 % | 0.5 % |
+| Catalan `ca` | 90.3 % | 71.0 % | 84.1 % | 72.4 % | 0.3 % | 0.5 % |
+| Croatian `hr` | 80.2 % | 84.1 % | 79.8 % | 82.3 % | 1.0 % | 1.2 % |
+| Czech `cs` | 68.8 % | 72.1 % | 71.1 % | 78.4 % | 0.8 % | 0.8 % |
+| Danish `da` | 62.5 % | 66.8 % | 53.0 % | 53.1 % | 0.8 % | 1.3 % |
+| Dutch `nl` | 83.9 % | 72.8 % | 79.6 % | 77.5 % | 0.6 % | 0.7 % |
+| Filipino `fil` | 79.7 % | 82.6 % | 74.4 % | 80.2 % | 1.3 % | 1.6 % |
+| Finnish `fi` | 69.2 % | 75.7 % | 70.0 % | 76.3 % | 0.9 % | 0.7 % |
+| Greek `el` | 67.1 % | 72.9 % | 76.2 % | 79.9 % | 0.8 % | 0.9 % |
+| Hebrew `he` | 44.6 % | 50.7 % | 59.7 % | 65.5 % | 0.9 % | 1.1 % |
+| Hindi `hi` | 81.9 % | 86.2 % | 85.3 % | 87.5 % | 0.6 % | 0.5 % |
+| Hungarian `hu` | 72.9 % | 76.6 % | 69.4 % | 73.3 % | 1.0 % | 0.9 % |
+| Indonesian `id` | 73.3 % | 77.8 % | 82.6 % | 85.9 % | 0.9 % | 0.9 % |
+| Malay `ms` | 68.6 % | 71.0 % | 79.2 % | 82.7 % | 0.7 % | 0.6 % |
+| Norwegian `nb` | 75.3 % | 83.1 % | 62.4 % | 78.0 % | 1.1 % | 1.1 % |
+| Polish `pl` | 70.7 % | 68.7 % | 76.9 % | 73.5 % | 1.1 % | 1.1 % |
+| Romanian `ro` | 56.3 % | 62.8 % | 74.5 % | 74.5 % | 0.8 % | 1.0 % |
+| Slovak `sk` | 79.7 % | 83.6 % | 75.3 % | 80.8 % | 0.7 % | 0.6 % |
+| Swahili `sw` | 78.8 % | 71.2 % | 83.0 % | 83.5 % | 2.2 % | 2.7 % |
+| Swedish `sv` | 82.0 % | 87.1 % | 64.6 % | 76.7 % | 1.2 % | 1.3 % |
+| Thai `th` | 83.7 % | 89.5 % | 81.3 % | 86.2 % | 0.7 % | 0.8 % |
+| Turkish `tr` | 65.6 % | 70.6 % | 75.6 % | 82.0 % | 0.7 % | 0.7 % |
+| Ukrainian `uk` | 79.5 % | 79.7 % | 72.8 % | 78.0 % | 1.0 % | 0.9 % |
+| Vietnamese `vi` | 75.3 % | 84.9 % | 81.3 % | 90.2 % | 0.7 % | 0.8 % |
+| average | 73.3 % | 75.8 % | 73.7 % | 77.8 % | 0.9 % | 1.0 % |
+
+21 of the 25 catch more near sounds than before. Catalan loses most (90 to 71 %), then Dutch (84 to 73 %), Swahili (79 to
+71 %) and Polish (71 to 69 %). Networks for Dutch and Catalan alone, taught twice as long, were no better.
 
 ## Passed in 1.5.0
 

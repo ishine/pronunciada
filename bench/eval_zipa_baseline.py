@@ -55,7 +55,6 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from pronunciada.coach import coaching as _coaching
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = "zipa-small-crctc-500k"

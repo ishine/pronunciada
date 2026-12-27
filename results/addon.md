@@ -36,3 +36,48 @@ The second scoring network ([judge.md](judge.md)) reads the add-on's rows, so it
 with the same kinds of lessons as before: native recordings with their own text and with texts that have one mistake
 planted, single words, and the graded learners of speechocean762's training half. It also learned from the answers of the
 1.6.0 networks on the same recordings.
+
+## Against 1.6.0
+
+Every benchmark was scored again on 27 December 2026. 1.6.0 was scored on the same recordings, and both versions use the pass line they come with.
+
+Human graders and marked mistakes (higher is better):
+
+| test | measure | 1.6.0 | now |
+|---|---|---|---|
+| speechocean762, English | sounds, Pearson | 0.698 | 0.749 |
+| | words, Pearson | 0.672 | 0.718 |
+| | sentence accuracy, Pearson | 0.801 | 0.814 |
+| | sentence total, Pearson | 0.815 | 0.825 |
+| | sounds, Spearman | 0.502 | 0.476 |
+| OMPAL, Mandarin | sentence accuracy, Pearson | 0.696 | 0.707 |
+| | wrong characters, ROC AUC | 0.891 | 0.897 |
+| L2-ARCTIC, English | marked sounds, ROC AUC | 0.773 | 0.758 |
+| EpaDB, English | marked sounds, ROC AUC | 0.754 | 0.745 |
+
+Telling native speakers from learners by the sentence total (ROC AUC):
+
+| test | 1.6.0 | now |
+|---|---|---|
+| LeaP stories, English (4 native speakers) | 0.866 | 0.747 |
+| Speech Accent Archive, English | 0.862 | 0.832 |
+| Heroico, Spanish | 0.777 | 0.695 |
+| SPLLOC2, Spanish | 0.881 | 0.856 |
+| LeaP stories, German | 0.912 | 0.882 |
+| L2FOC, French | 0.916 | 0.916 |
+| L2FOC, Italian | 0.739 | 0.723 |
+| OMPAL, Mandarin | 0.956 | 0.950 |
+
+So the grades are closer to those of teachers, and the total says less about who is a native speaker. The average over six
+languages of [learner_benchmark.md](learner_benchmark.md) went from 84.0 to 82.5 %. On the 84 comparisons with Azure
+([SCOREBOARD.md](SCOREBOARD.md)) 64 are significant wins (66 in 1.6.0) and none is a significant loss. In English,
+recordings that Common Voice's voters accepted or rejected are told apart less well (0.698, 0.749 before).
+
+Native speakers reading the right text: in English 96.5 % of the sentences of the FLEURS test pass, 99.3 % before. This is
+a real loss that the practice recordings did not show. On FLEURS validation, where some small settings of both versions were
+fitted, 98.2 % pass and 97.7 % did before. The other nine languages are within 0.8 points of 1.6.0 on the test. The 25 languages read by spelling rules are in
+[extended_languages.md](extended_languages.md#with-the-add-on).
+
+These tests are not fresh. Some of their numbers had been seen during the work, and after that the English sound scores, the
+accent model, the scoring networks, the add-on itself, the rule for words that were not said and the pass lines were
+changed. Each of those choices was made on practice recordings, none on a test.
