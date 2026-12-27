@@ -5,9 +5,8 @@ speech model's 20 ms rows around the sound (three inner layers, the sound probab
 loudness), so it sees how a sound was said and not only which symbol won. It was trained on native
 recordings with the right text and with texts where one sound, tone, stress or word is wrong, on
 single words, and on rated learners. Two networks trained apart are averaged in one file,
-data/judge/judge.onnx (3.8 MB). Mandarin reads mandarin.onnx, the same networks with the sentence
-grades of version 1.5.0. In the other nine of the first ten languages a prompt of one word reads
-single.onnx (2.2 MB). The added languages read files of their own (OWN, 2.2 MB each), the same
+data/judge/judge.onnx (3.8 MB). In nine of the first ten languages (not Mandarin) a prompt of one
+word reads single.onnx (2.2 MB). The added languages read files of their own (OWN, 2.2 MB each), the same
 networks taught on with more speech of theirs.
 
 The probabilities of words, sounds and Mandarin tones are the mean of the calibrators' and the
@@ -35,10 +34,6 @@ OWN = {**dict.fromkeys(("ar", "da", "he", "ro", "vi"), "added.onnx"),
        **dict.fromkeys(("ca", "hr", "tr"), "added6.onnx"),
        **dict.fromkeys(("nb", "sv"), "added7.onnx")}
 OWN_WEIGHT = 0.9
-# The networks were taught to keep the sentence grades of version 1.5.0 while they learned more about words and sounds.
-# In English that held. In Mandarin the accuracy grade agreed slightly less with the teachers, so Mandarin's file also
-# holds the networks of 1.5.0 and takes the sentence grades from them (results/judge.md).
-SHARED = {"zh": "mandarin.onnx"}
 # A prompt of one word has a network of its own, the same one taught on with single words only: real one-word
 # recordings, words cut out of sentences, and learners' words with their experts' grades (results/judge.md, One word).
 SINGLE = dict.fromkeys(("en", "de", "es", "fr", "it", "pt", "ru", "ja", "ko"), 0.7)
@@ -83,7 +78,7 @@ def network(lang: str, words: int = 2) -> str:
     """The file in data/judge that judges a prompt of so many words in a language."""
     if words == 1 and lang in SINGLE:
         return "single.onnx"
-    return OWN.get(lang) or SHARED.get(lang, "judge.onnx")
+    return OWN.get(lang, "judge.onnx")
 
 
 def weight(lang: str, words: int = 2) -> float:
