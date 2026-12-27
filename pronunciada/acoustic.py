@@ -25,6 +25,8 @@ from .text.ipa import load_tokens
 
 NON_SPEECH = 4                  # ids 0..3: <blk> <sos/eos> <unk> ▁
 MIN_FBANK_FRAMES = 9            # the model needs >= 9 input rows to give one output row
+# The speech model takes 1000 rows (20 s) at a time. A longer recording is heard in windows of 10 s with 2 s more on each side.
+MAX_ROWS, WINDOW, CONTEXT = 1000, 500, 100
 SILENCE_FEAT = float(np.log(np.finfo(np.float32).eps))   # log-mel value of digital silence
 
 # Inner values by the name of the layer they stand for: (output of the add-on, first and last column, scale).
@@ -92,6 +94,17 @@ def sessions(threads: int | None = None):
         return _load(int(threads or 0))
 
 
+def windows(rows: int) -> list[tuple[int, int, int, int]]:
+    """How a recording of `rows` output rows is heard: (first and last row heard, first and last row kept) of each window.
+    The last window takes the rest when little is left."""
+    out, at = [], 0
+    while at < rows:
+        end = rows if rows - at <= WINDOW + CONTEXT else at + WINDOW
+        out.append((max(0, at - CONTEXT), min(rows, end + CONTEXT), at, end))
+        at = end
+    return out
+
+
 class AcousticModel:
     frames_per_input = 2            # mel rows per output row
     fbank_shift = 0.01
@@ -127,6 +140,18 @@ class AcousticModel:
 
     def _run(self, x: np.ndarray, layers=()):
         """(log-posteriors [T', 127], {layer: [T', C]}) of [T, 80] mel rows."""
+        rows = self.num_output_frames(len(x))
+        if rows <= MAX_ROWS:
+            return self._hear(x, layers)
+        lps, parts = [], []
+        for a, b, first, last in windows(rows):
+            lp, inner = self._hear(x[2 * a: 2 * b + 7], layers)
+            lps.append(lp[first - a: last - a])
+            parts.append({k: v[first - a: last - a] for k, v in inner.items()})
+        return np.concatenate(lps), {k: np.concatenate([p[k] for p in parts]) for k in layers}
+
+    def _hear(self, x: np.ndarray, layers=()):
+        """_run on at most MAX_ROWS output rows."""
         x = x[None].astype(np.float32)
         lp, inner = self.ciada.run(["log_probs", "layers"], {"x": x, "x_lens": np.array([x.shape[1]], np.int64)})
         names = ["log_probs"] + sorted({LAYERS[k][0] for k in layers})
