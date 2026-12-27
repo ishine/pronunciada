@@ -776,6 +776,8 @@ class Scorer:
             if cache["f0"] is None:
                 cache["f0"] = pitch()
             cache["judge"] = judged()
+            if cache["judge"] is not None and len(ref.words) > 1:    # one word alone: a network with a scale of its own
+                self._judge_grades(cache)
             timing["judge"] = (time.perf_counter() - t) * 1e3
             t = time.perf_counter()
         res = self._assemble(cache, self.strictness if strictness is None else strictness)
@@ -829,6 +831,19 @@ class Scorer:
         res = self._assemble(cache, strictness)
         res.timing_ms = {"rescore": round((time.perf_counter() - t) * 1e3, 3)}
         return res
+
+    def _judge_grades(self, c: dict) -> None:
+        """The grades of sounds (0-2) and words (0-10) averaged with the judge's, where it was taught them (English).
+        The sound grade starts from the sound model that also gives the probabilities: it was fitted on this speech
+        model's output, the ones that read the layers of the model before it were not."""
+        from . import judge as _J
+
+        if self.lang not in _J.PART_GRADES or c.get("w_reg") is None:
+            return
+        own = np.clip(self.sound.predict(c["tab"], heads=("reg",))["reg"] / 2.0, 0.0, 1.0)
+        c["s_reg"] = 2.0 * _J.part_grades(own, c["judge"]["sound"], "sound", self.lang)
+        words = np.clip(np.asarray(c["w_reg"], np.float64) / 10.0, 0.0, 1.0)
+        c["w_reg"] = 10.0 * _J.part_grades(words, c["judge"]["word"], "word", self.lang)
 
     def details(self, result: SentenceResult) -> dict:
         """Human-scale scores behind a result: per phone the 0-2 regression and both logits,
@@ -1069,9 +1084,6 @@ class Scorer:
             ps = _J.mix(ps, jd["sound"] - _J.stricter("sound", self.lang, self.tier),
                          (s - 0.5) * (np.minimum(c["s_zs"], c["s_zl"]) - c["s_zl"]), _J.weight(self.lang))
         s_score = None if c.get("s_reg") is None else np.clip(np.asarray(c["s_reg"], np.float64) / 2.0, 0.0, 1.0)
-        if jd is not None and len(ref.words) > 1:      # one word alone: a network with a scale of its own
-            s_score = None if s_score is None else _J.part_grades(s_score, jd["sound"], "sound", self.lang)
-            w_score = None if w_score is None else _J.part_grades(w_score, jd["word"], "word", self.lang)
         for i, p in enumerate(ref.phones):
             sl = ev.slots[i]
             st, en = float(f2t(sl.start_frame)), float(f2t(sl.end_frame))

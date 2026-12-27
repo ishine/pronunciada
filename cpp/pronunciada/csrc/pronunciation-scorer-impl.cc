@@ -1964,10 +1964,11 @@ PronunciationResult PronunciationScorer::Impl::ScorePosteriors(
     for (int32_t k = 0; k != nw; ++k) {
       r.words[k].score = IsFinite(wscore[k]) ? Clip(wscore[k], 0.0, 10.0) : wscore[k];
     }
-    if (judged && nw > 1) {  // one word alone: a network with a scale of its own
+    // one word alone: a network with a scale of its own (scorer.py _judge_grades)
+    if (judged && nw > 1 && judge_->HasPartGrades()) {
       for (int32_t i = 0; i != n; ++i) {
-        double &x = r.sounds[i].score;
-        if (IsFinite(x)) x = 2.0 * judge_->PartGrade("sound", x / 2.0, jd.sound[i]);
+        double x = Clip(sound_.Predict("reg", sound_.Row(tab, i)) / 2.0, 0.0, 1.0);
+        r.sounds[i].score = 2.0 * judge_->PartGrade("sound", x, jd.sound[i]);
       }
       for (int32_t k = 0; k != nw; ++k) {
         double &x = r.words[k].score;

@@ -294,6 +294,8 @@ double Judge::Grade(const std::string &kind, double released, const Result &r) c
   return Clip((1 - w) * released + w * (g[1] + g[2] * (j - g[3]) / g[4]), 0.0, 1.0);
 }
 
+bool Judge::HasPartGrades() const { return !impl_->part_grades_.empty(); }
+
 double Judge::PartGrade(const std::string &kind, double released, double judged) const {
   auto it = impl_->part_grades_.find(kind);
   if (it == impl_->part_grades_.end()) return released;

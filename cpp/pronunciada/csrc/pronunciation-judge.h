@@ -71,6 +71,7 @@ class Judge {
   // the network's; unchanged for a language it was not taught.
   double PartGrade(const std::string &kind, double released,
                    double judged) const;
+  bool HasPartGrades() const;
 
   // Log-odds that a Mandarin character was right: its tone and its sounds.
   static double Character(double tone, const double *sounds, int32_t n);
