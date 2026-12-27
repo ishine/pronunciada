@@ -2054,7 +2054,7 @@ PronunciationResult PronunciationScorer::Impl::ScorePosteriors(
       sum += judge_->Mix(t, std::log(t / (1 - t)), judge_->ToneShift());
       ++parts;
     }
-    r.prob = Judge::Sentence(r.prob, sum / parts);
+    r.prob = judge_->Sentence(r.prob, sum / parts);
   } else if (nw > 1 && (nw <= kShortPromptWords ||
                         static_cast<int32_t>(target.syllables.size()) <=
                             kShortPromptSyllables)) {

@@ -23,7 +23,7 @@ from importlib import resources
 
 import numpy as np
 
-WEIGHT = 0.5
+WEIGHT = 0.75
 # Languages with a network of their own: the same network, taught on with more native speech of the language
 # (results/extended_languages.md). It counts for more, because the calibrators know nothing about these languages.
 OWN = {**dict.fromkeys(("ar", "da", "he", "ro", "vi"), "added.onnx"),
@@ -45,11 +45,13 @@ _OWN_LINE = ("ar", "bg", "ca", "cs", "el", "fi", "fil", "he", "hi", "hr", "hu", 
 # judge (words 1 in 80, sounds 1 in 350). Core: set on native recordings of the ten languages and on rated learners of
 # English, all kept out of the judge's training. For 1.6.0 the word line of the ten was set again, to flag as many right
 # native words as 1.5.0 did (results/judge.md). The languages read by spelling rules: set on their dev recordings.
-STRICTER = {"word": {"core": 2.15, "en": 2.55, "zh": 2.1, "pt": 1.4, "ru": 1.4, "ko": 1.4, "extended": 1.0, "sw": 0.5,
+STRICTER = {"word": {"core": 0.9, "en": 1.3, "zh": 1.1, "ja": 1.0, "es": 0.2, "fr": 0.7, "de": 1.0, "it": 1.2, "pt": 0.8,
+                     "ru": 0.8, "ko": 0.7, "extended": 1.0, "sw": 0.5,
                      **dict.fromkeys(_OWN_LINE, 0.0), "da": -0.9, "pl": -0.8, "ms": -0.5, "el": -0.3},
-            "sound": {"core": 1.75, "extended": 1.5, "da": 0.0, **dict.fromkeys(_OWN_LINE, 0.0),
+            "sound": {"core": 0.8, "en": 1.3, "zh": 1.0, "ja": 1.0, "es": 0.0, "fr": 0.4, "de": 0.7, "it": 0.6, "pt": 0.9,
+                      "ru": 1.3, "ko": 1.1, "extended": 1.5, "da": 0.0, **dict.fromkeys(_OWN_LINE, 0.0),
                       **dict.fromkeys(("bg", "el", "ms", "nb", "pl", "sv", "tr"), -0.6)},
-            "tone": {"core": 3.0, "extended": 3.0}}       # Mandarin (results/judge.md, Tones)
+            "tone": {"core": 3.7, "extended": 3.7}}       # Mandarin (results/judge.md, Tones)
 # the same for a prompt of one word, set on single recorded words in six languages (Common Voice)
 ONE_WORD = -0.75
 # with the network for single words: about as many right words fail as before (1.6.0 and after) on kept-out recordings of each
@@ -154,7 +156,7 @@ def inputs(lp: np.ndarray, emb: dict, track, ref, dur: float) -> dict:
 
 # A sentence passes when its own log-odds and those of its average sound add up to more than this. Set on Common Voice
 # practice clips: as many good recordings pass as before (results/judge.md, Sentences).
-SENTENCE_LINE = 2.8
+SENTENCE_LINE = 2.4
 
 
 def sentence(prob: float, sounds, tones=(), less: float = 0.0) -> float:
@@ -202,17 +204,18 @@ def mix(prob, judged, shift=0.0, weight: float = WEIGHT):
 # Sentence grades (0-1): mean and spread of the released grade and of the judge's on the same training speakers,
 # who were kept out of the judge's own training. Only the two languages with human grades to learn from.
 GRADES = {
-    "en": {"accuracy": (0, 0.771, 0.175, 0.203, 1.422), "fluency": (1, 0.786, 0.157, 0.280, 1.390),
-           "prosodic": (2, 0.754, 0.150, 0.019, 1.313), "total": (3, 0.728, 0.173, -0.200, 1.455)},
-    "zh": {"accuracy": (4, 0.783, 0.104, 0.720, 0.922), "fluency": (1, 0.737, 0.093, 0.679, 0.730),
-           "prosodic": (2, 0.752, 0.071, 0.538, 0.699)}}
+    "en": {"accuracy": (0, 0.748, 0.161, 0.169, 1.371), "fluency": (1, 0.796, 0.127, 0.257, 1.342),
+           "prosodic": (2, 0.770, 0.111, 0.013, 1.250), "total": (3, 0.713, 0.152, -0.231, 1.414)},
+    "zh": {"accuracy": (4, 0.766, 0.109, 0.795, 0.780), "fluency": (1, 0.726, 0.121, 0.596, 0.915),
+           "prosodic": (2, 0.740, 0.085, 0.553, 0.741)}}
+GRADE_WEIGHT = 0.5
 
 
 def grade(released, judged, kind: str, lang: str):
     """The released 0-1 grade and the judge's, averaged after the judge's is brought to the same scale."""
     _, m, sd, mj, sj = GRADES[lang][kind]
-    return np.clip((1 - WEIGHT) * np.asarray(released, np.float64)
-                   + WEIGHT * (m + sd * (np.asarray(judged, np.float64) - mj) / sj), 0.0, 1.0)
+    return np.clip((1 - GRADE_WEIGHT) * np.asarray(released, np.float64)
+                   + GRADE_WEIGHT * (m + sd * (np.asarray(judged, np.float64) - mj) / sj), 0.0, 1.0)
 
 
 def sentence_grades(scores: dict, judged, lang: str) -> dict:

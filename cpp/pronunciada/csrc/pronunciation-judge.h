@@ -72,7 +72,7 @@ class Judge {
 
   // Probability of a sentence of two or more words from the sentence heads'
   // and the average sound's (judge.py sentence).
-  static double Sentence(double prob, double sound);
+  double Sentence(double prob, double sound) const;
 
  private:
   Judge();

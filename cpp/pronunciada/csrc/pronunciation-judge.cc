@@ -76,7 +76,9 @@ class Judge::Impl {
     skipped_ = b.Scalar("judge/skipped_shift");
     sound_ = b.Scalar("judge/sound_shift");
     if (b.Has("judge/tone_shift")) tone_ = b.Scalar("judge/tone_shift");
+    sentence_line_ = b.Scalar("judge/sentence_line");
     if (b.Has("judge/grades")) {
+      grade_weight_ = b.Scalar("judge/grade_weight");
       for (const std::string &k : b.Lines("judge/grades")) {
         grades_[k] = b.Doubles("judge/grade/" + k);
       }
@@ -222,7 +224,7 @@ class Judge::Impl {
   std::unique_ptr<Ort::Session> single_;  // reads prompts of one word; may be missing
   std::vector<std::string> layers_, columns_;
   std::vector<double> scales_;
-  double weight_ = 0.5, single_weight_ = 0.5;
+  double weight_ = 0.5, single_weight_ = 0.5, grade_weight_ = 0.5, sentence_line_ = 0.0;
   double word_ = 0.0, one_word_ = 0.0, skipped_ = 0.0, sound_ = 0.0, tone_ = 0.0;
   // kind -> index in the output, mean and spread of the released grade, mean
   // and spread of the network's
@@ -281,14 +283,13 @@ double Judge::Grade(const std::string &kind, double released, const Result &r) c
   auto it = impl_->grades_.find(kind);
   if (it == impl_->grades_.end()) return released;
   const std::vector<double> &g = it->second;
-  double w = impl_->weight_;
+  double w = impl_->grade_weight_;
   double j = r.sentence.at(static_cast<size_t>(g[0]));
   return Clip((1 - w) * released + w * (g[1] + g[2] * (j - g[3]) / g[4]), 0.0, 1.0);
 }
 
-double Judge::Sentence(double prob, double sound) {
-  constexpr double kLine = 2.8;  // judge.py SENTENCE_LINE
-  double z = -kLine;
+double Judge::Sentence(double prob, double sound) const {
+  double z = -impl_->sentence_line_;
   for (double p : {prob, sound}) {
     p = std::min(std::max(p, 1e-4), 1 - 1e-4);
     z += std::log(p / (1 - p));

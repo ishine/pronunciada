@@ -11,7 +11,8 @@ TEXT = "The quick brown fox jumps over the lazy dog"
 def test_mix_is_the_mean_in_log_odds():
     assert float(J.mix(0.5, 0.0)) == pytest.approx(0.5)
     assert float(J.mix(0.9, np.log(9))) == pytest.approx(0.9)
-    assert float(J.mix(0.9, -np.log(9))) == pytest.approx(0.5)
+    assert float(J.mix(0.9, -np.log(9), weight=0.5)) == pytest.approx(0.5)
+    assert float(J.mix(0.9, -np.log(9))) < 0.5                    # the network counts for more than the calibrators
     a = J.mix(np.array([0.0, 1.0]), np.array([-99.0, 99.0]))
     assert 0 < a[0] < 0.01 and 0.99 < a[1] < 1
 

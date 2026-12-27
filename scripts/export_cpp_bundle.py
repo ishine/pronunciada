@@ -296,9 +296,11 @@ def add_judge(b: Bundle, lang: str, tier: str, data: Path) -> None:
     b.scalar("judge/skipped_shift", J.SKIPPED)
     b.scalar("judge/sound_shift", J.stricter("sound", lang, tier))
     b.scalar("judge/tone_shift", J.stricter("tone", lang, tier))
+    b.scalar("judge/sentence_line", J.SENTENCE_LINE)
     grades = J.GRADES.get(lang)
     if grades:
         b.lines("judge/grades", list(grades))
+        b.scalar("judge/grade_weight", J.GRADE_WEIGHT)
         for k, v in grades.items():
             b.array(f"judge/grade/{k}", np.asarray(v, np.float64))
 
