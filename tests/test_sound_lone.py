@@ -12,9 +12,7 @@ SAMPLES = ROOT / "site" / "samples"
 
 
 def _have_model() -> bool:
-    from pronunciada.acoustic import model_cached
-
-    return model_cached(precision="q4")
+    return True
 
 
 def test_file_matches_the_code():

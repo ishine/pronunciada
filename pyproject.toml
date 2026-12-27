@@ -30,12 +30,13 @@ classifiers = [
 # Runtime core: every language's acoustic scoring, English and the European front-ends.
 # scipy is not imported anywhere under pronunciada/ (resampling: pronunciada/_resample.py, numpy only);
 # the tests compare against it and bench/ uses it, so it sits in the dev and bench extras.
-dependencies = ["numpy>=1.24", "onnxruntime>=1.23", "kaldi-native-fbank>=1.18", "soundfile>=0.12"]
+dependencies = ["ciada>=0.1.2,<0.2", "numpy>=1.24", "onnxruntime>=1.23", "soundfile>=0.12"]
 
 [project.optional-dependencies]
 # Text front-ends that need third-party packages (pinned versions: requirements/text-*.txt).
 zh = ["pypinyin>=0.55", "jieba>=0.42", "opencc-python-reimplemented>=0.1.7"]
 ja = ["pyopenjtalk-plus>=0.4.1"]
+timings = []                      # Ciada, which gives the times, is part of every install; the name is kept
 all = ["pronunciada[zh,ja]"]
 dev = ["pytest", "scipy>=1.10"]
 # Benchmarks and training only (bench/); never imported by pronunciada/ (see requirements-*.txt).

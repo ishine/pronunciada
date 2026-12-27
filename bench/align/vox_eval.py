@@ -2,7 +2,7 @@
 the manually corrected boundaries. Languages the refiner was never trained on."""
 import collections, json, os, sys, unicodedata, numpy as np
 import zalign, refine
-from pronunciada.acoustic import AcousticModel
+from bench.zipa_model import AcousticModel
 from pronunciada.audio import load_audio
 man, cache = sys.argv[1:3]; models = [tuple(x.split("=")) for x in os.environ["MODELS"].split(";")]
 os.makedirs(cache, exist_ok=True); am = None

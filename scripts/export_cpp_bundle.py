@@ -281,7 +281,7 @@ def build(lang: str) -> Bundle:
 
 def add_judge(b: Bundle, lang: str, tier: str, data: Path) -> None:
     """The second scoring network with the numbers that go with it (pronunciada/judge.py)."""
-    from pronunciada import acoustic as A
+    from bench import zipa_model as A
     from pronunciada import judge as J
 
     b.array("judge/onnx", np.frombuffer((data / "judge" / J.network(lang)).read_bytes(), np.uint8))
@@ -543,7 +543,7 @@ def add_scores(b: Bundle, lang: str, ck: str, cfg: dict, calib: Path) -> None:
     word's pooled layer, the nativeness model; for English the 0-2 sound score models with their
     per-sound layer inputs, the sentence trees with the delivery inputs and the sequence head.
     (English's coaching model sound_E is not written: no score reads it.)"""
-    from pronunciada import acoustic as A
+    from bench import zipa_model as A
 
     keys = list(A.ALL_LAYER_OUTPUTS)
     b.lines("layers/keys", keys)
@@ -628,7 +628,7 @@ def add_prosody(b: Bundle, lang: str, cfg: dict, data: Path) -> None:
     per-character score. The word-level contrast factor itself is written for every language
     that has one."""
     from pronunciada import _resample as RS
-    from pronunciada import acoustic as A
+    from bench import zipa_model as A
     from pronunciada import prosody as PR
     from pronunciada.prosody import features as PF
 

@@ -24,9 +24,7 @@ NAMES = sorted(p.stem for p in SAMPLES.glob("*.json"))
 def _have_model() -> bool:
     if os.environ.get("PRONUNCIADA_REQUIRE_MODEL") == "1":
         return True
-    from pronunciada.acoustic import model_cached
-
-    return model_cached(precision="q4")
+    return True
 
 
 pytestmark = pytest.mark.skipif(not SAMPLES.is_dir() or not _have_model(),

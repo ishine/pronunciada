@@ -2,7 +2,7 @@
 dictionary pronunciation, in IPA), so no text front-end of ours is needed for that language. Recordings where the
 teacher had an out-of-vocabulary word are left out."""
 import json, os, sys, unicodedata, numpy as np
-from pronunciada.acoustic import AcousticModel, load_tokens
+from bench.zipa_model import AcousticModel, load_tokens
 from pronunciada.audio import load_audio
 man, teacher, cache = sys.argv[1:4]
 os.makedirs(cache, exist_ok=True); TID = {t: i for i, t in enumerate(load_tokens())}

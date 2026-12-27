@@ -262,11 +262,7 @@ def test_scorer_formulas_match_production():
 
 
 def test_live_practice_clips_match_production():
-    """One practice clip per language not in the golden set, straight from the fp32 backbone."""
-    from pronunciada.acoustic import model_cached
-
-    if not model_cached():
-        pytest.skip("fp32 backbone not in the model cache")
+    """One practice clip per language not in the golden set, straight from the listening models."""
     try:
         from bench.opt.common import practice_clips
 
@@ -282,7 +278,7 @@ def test_live_practice_clips_match_production():
     from pronunciada.text import get_g2p
 
     toks = load_tokens()
-    am = AcousticModel(precision="fp32", threads=2)
+    am = AcousticModel(threads=2)
     for lang, c in clips.items():
         lpa = Adapter.load(lang)(am.posteriors(load_audio(c["audio"])))
         ref = get_g2p(lang)(c["text"])

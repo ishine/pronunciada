@@ -60,7 +60,7 @@ def main(argv=None) -> int:
     import numpy as np
 
     from bench.opt.common import practice_clips
-    from pronunciada.acoustic import AcousticModel
+    from bench.zipa_model import AcousticModel
     from pronunciada.audio import load_audio
 
     d = Path(a.dir).expanduser()

@@ -42,8 +42,7 @@ def _common(s) -> None:
 
 
 def _execution_options(s) -> None:
-    s.add_argument("--precision", default=None, choices=("q4", "fp32", "fp16"),
-                   help="model file: q4 = 52 MB (default), fp32 = the full 260 MB model, fp16 = half precision")
+    s.add_argument("--precision", default=None, choices=("q4",), help=argparse.SUPPRESS)      # there is one model; kept for older scripts
     s.add_argument("--threads", type=int, default=None, help="ONNX Runtime threads per model")
 
 

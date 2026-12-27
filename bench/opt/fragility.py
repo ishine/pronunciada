@@ -22,7 +22,7 @@ from .common import default_backbone, practice_clips
 
 
 def run(backbones: dict, langs, n: int, eps: float, threads: int = 2) -> dict:
-    from pronunciada.acoustic import AcousticModel
+    from bench.zipa_model import AcousticModel
     from pronunciada.audio import load_audio
 
     clips = [c for l in langs for c in practice_clips([l], n)]

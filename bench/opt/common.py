@@ -61,7 +61,7 @@ def default_backbone(precision: str) -> Path:
         return plain
     if str(REPO) not in sys.path:
         sys.path.insert(0, str(REPO))       # the build scripts run as plain scripts in the tools venv
-    from pronunciada.acoustic import ensure_model_file
+    from bench.zipa_model import ensure_model_file
 
     return Path(ensure_model_file(MODEL, PRECISION_FILES[precision], str(cache_root())))
 

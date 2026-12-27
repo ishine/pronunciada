@@ -40,7 +40,7 @@ def _bundle():
     if _BUNDLE is None:
         import pickle
 
-        from pronunciada.acoustic import cache_root
+        from bench.zipa_model import cache_root
 
         with open(p, "rb") as f:
             _BUNDLE = pickle.load(f)
@@ -71,7 +71,7 @@ def build_ref(lang: str, text: str):
 
 
 def ext_dir(system: str, dataset: str) -> Path:
-    from pronunciada.acoustic import cache_root
+    from bench.zipa_model import cache_root
 
     return Path(cache_root()) / "external" / system / dataset
 

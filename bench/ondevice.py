@@ -121,7 +121,7 @@ def weight_files(system: str) -> list[Path]:
     if system.startswith("pronunciada"):
         import pronunciada
 
-        from pronunciada import acoustic
+        from bench import zipa_model as acoustic
 
         prec = system.split("-")[1]
         data = Path(pronunciada.__file__).parent / "data"

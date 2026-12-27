@@ -115,7 +115,7 @@ def token_errors(ref_toks: list[str], hyp: list[str]) -> int:
 
 
 def greedy(lp) -> list[str]:
-    from pronunciada.acoustic import greedy_tokens
+    from bench.zipa_model import greedy_tokens
 
     return [t for t, _, _ in greedy_tokens(lp)]
 

@@ -141,9 +141,9 @@ def test_ipa_tier_scores_and_shares_one_model(clip):
     assert sc.rescore(res, 1.0).tier == "ipa"
     silent = sc.score(np.zeros(16000, np.float32), said)
     assert silent.prob < 0.05 and all(w.omitted for w in silent.words)
-    # every IPA scorer shares one acoustic model
+    # every scorer shares the listening models
     other = Scorer("und", threads=1)
-    assert other.am is sc.am and other.adapter is None and other.native is None
+    assert other.am.ciada is sc.am.ciada and other.am.addon is sc.am.addon and other.adapter is None and other.native is None
     # a core language scored from hand-written IPA uses that language's models
     t = pronunciada.phones_from_ipa(said, lang="fr")
     r = pronunciada.score_phones(clip, 16000, t, "fr", threads=1)

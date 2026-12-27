@@ -3,26 +3,26 @@
 Nothing here is read unless the variable is set; with all three unset every code path is the
 default one and the outputs are unchanged.
 
-  PRONUNCIADA_BACKBONE      path of an ONNX file used as the acoustic model (backbone) in place of
-                            $PRONUNCIADA_CACHE/models/<name>/<precision file>, whatever precision
-                            was asked for. The file's directory must be writable: the variant with
-                            extra encoder outputs is built next to it, as for the cached model.
+  PRONUNCIADA_ADDON         path of an ONNX file used in place of the add-on that turns Ciada's outputs
+                            into sound probabilities (pronunciada/acoustic.py). CIADA_MODELS=<folder>
+                            does the same for Ciada's own speech model.
   PRONUNCIADA_ADAPTER_DIR   directory searched first for the per-language adapter <lang>.npz; a
                             language without a file there uses the packaged adapter.
   PRONUNCIADA_ORT_OPTIONS   JSON object of onnxruntime.SessionOptions attributes applied to every
-                            ONNX Runtime session the scorer opens, after its own settings, e.g.
+                            smaller session the scorer opens, after its own settings, e.g.
                             {"graph_optimization_level": "ORT_ENABLE_ALL", "enable_mem_pattern": true,
                              "config": {"session.intra_op.allow_spinning": "0"},
-                             "sessions": ["backbone"]}
+                             "sessions": ["prosody"]}
                             Enum values are given by name. "config" entries go through
                             add_session_config_entry; "sessions" (optional) limits the options to
-                            some of "backbone", "sentence_head", "prosody".
+                            some of "sentence_head", "prosody".
 """
 from __future__ import annotations
 
 import json
 import os
 from pathlib import Path
+
 
 def env_number(name: str, kind=float):
     """The number in the environment variable `name`, or None when it is unset or empty. A value
@@ -40,18 +40,8 @@ def env_number(name: str, kind=float):
     return x
 
 
-SESSION_KINDS = ("backbone", "sentence_head", "prosody")
+SESSION_KINDS = ("sentence_head", "prosody")
 _ENUMS = {"graph_optimization_level": "GraphOptimizationLevel", "execution_mode": "ExecutionMode"}
-
-
-def backbone_file() -> str | None:
-    """The PRONUNCIADA_BACKBONE file, or None when unset."""
-    p = os.environ.get("PRONUNCIADA_BACKBONE")
-    if not p:
-        return None
-    if not os.path.isfile(p):
-        raise FileNotFoundError(f"PRONUNCIADA_BACKBONE: no such file: {p}")
-    return p
 
 
 def adapter_file(lang: str) -> Path | None:

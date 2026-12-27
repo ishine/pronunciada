@@ -3,22 +3,10 @@
  "note": "Licence and provenance of every file that would ship in the backbone export and in each language's scoring bundle (no lexicons, no front-end data). Paths are relative to pronunciada/data/. 'licence' is the licence the project declares (docs/LICENSING.md, data/lex/LICENSE.txt); 'share_alike_question' marks files fitted with labels or references from the CC BY-SA it / pt / ru lexicons, whose classification is an open owner decision (docs/LICENSING.md, open question 4). Per-language lists come from the code and an audit-hook trace of one practice clip per language (files that exist only); ONNX files opened by onnxruntime are added from the code. Not legal advice.",
  "backbone": [
   {
-   "file": "model.q4-fast.onnx",
-   "licence": "CC-BY-4.0",
-   "source": "huggingface.co/kimitonatsu/pronunciada (zipa-small-crctc-500k/model.q4-fast.onnx), a modified copy of huggingface.co/anyspeech/zipa-small-crctc-500k model.onnx",
-   "notes": "matrix-multiplication weights in 4 or 8 bits (MatMulNBits), other weights float16, six identical tables merged; bench/opt/wquant.py, recipe wq-u52; graph rewritten for speed, bench/opt/fastgraph.py; same attribution"
-  },
-  {
-   "file": "model.onnx",
-   "licence": "CC-BY-4.0",
-   "source": "huggingface.co/anyspeech/zipa-small-crctc-500k (model card metadata license: cc-by-4.0, read 2026-11-23)",
-   "notes": "the full fp32 model; Zhu et al., 'ZIPA: A family of efficient models for multilingual phone recognition', github.com/lingjzhu/zipa; attribution required; the -ns- variants (CC BY-NC-SA) are not used"
-  },
-  {
-   "file": "tokens.txt",
-   "licence": "CC-BY-4.0",
-   "source": "huggingface.co/anyspeech/zipa-small-crctc-500k (identical to pronunciada/data/zipa_tokens.txt)",
-   "notes": "same attribution"
+   "file": "ciada: speech.onnx",
+   "licence": "Apache-2.0",
+   "source": "the ciada package (https://github.com/moglearn/ciada), a dependency; its speech model was taught to imitate ZIPA (CC BY 4.0)",
+   "notes": "used unchanged"
   }
  ],
  "shared": [
@@ -3012,36 +3000,20 @@
    "notes": "",
    "share_alike_question": false
   },
-  "timing/refiner_knf.onnx": {
-   "path": "timing/refiner_knf.onnx",
-   "licence": "Apache-2.0",
-   "source": "LibriSpeech (CC BY 4.0), AISHELL-3 (Apache-2.0) and FLEURS (CC BY 4.0) train, with forced-aligner times as the teacher",
-   "basis": "bench/align; results/align_boundaries.md; results/timings.md",
-   "notes": "",
-   "share_alike_question": false
-  },
-  "timing/transitions.onnx": {
-   "path": "timing/transitions.onnx",
-   "licence": "Apache-2.0",
-   "source": "LibriSpeech (CC BY 4.0), AISHELL-3 (Apache-2.0) and FLEURS (CC BY 4.0) train, NB Tale (National Library of Norway, CC0), and the CC BY 4.0 recordings of 27 DoReCo languages",
-   "basis": "results/timings.md (Training data and credits)",
-   "notes": "Read by timings() only, not by scoring.",
-   "share_alike_question": false
-  },
-  "timing/transitions_tokens.npz": {
-   "path": "timing/transitions_tokens.npz",
-   "licence": "Apache-2.0",
-   "source": "project: articulatory description of the speech model's symbols (pronunciada/articulatory.py)",
-   "basis": "results/timings.md",
-   "notes": "",
-   "share_alike_question": false
-  },
   "zipa_tokens.txt": {
    "path": "zipa_tokens.txt",
    "licence": "CC-BY-4.0",
    "source": "token list of anyspeech/zipa-small-crctc-500k (CC BY 4.0)",
    "basis": "docs/LICENSING.md section 1",
    "notes": "same licence as the ZIPA model (Zhu et al.)",
+   "share_alike_question": false
+  },
+  "addon.onnx": {
+   "path": "addon.onnx",
+   "licence": "Apache-2.0",
+   "source": "taught to imitate the ZIPA model of version 1.6 (CC BY 4.0) on open speech: FLEURS, LibriSpeech, Multilingual LibriSpeech, Zeroth-Korean, speechocean762 train (CC BY 4.0), Common Voice, VoxPopuli (CC0), AISHELL-1 and AISHELL-3 (Apache-2.0), Russian LibriSpeech and LibriVox (public domain), with background sound from MUSAN (CC BY 4.0)",
+   "basis": "results/addon.md",
+   "notes": "Reads the outputs of Ciada's speech model (Apache-2.0). No share-alike data.",
    "share_alike_question": false
   }
  }

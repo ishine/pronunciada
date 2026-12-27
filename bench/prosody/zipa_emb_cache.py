@@ -39,7 +39,7 @@ def pool(ref, spans, emb):
 
 def _one(key):
     from bench.prosody.lowmel_cache import audio_index
-    from pronunciada.acoustic import AcousticModel
+    from bench.zipa_model import AcousticModel
     from pronunciada.audio import load_audio
 
     dataset, split, *rest = key.split(":")       # dataset:split[:lang] (default zh)

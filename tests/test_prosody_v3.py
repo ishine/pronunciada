@@ -133,6 +133,4 @@ def test_selectable_tone_model_through_scorer(tmp_path, monkeypatch, stem):
 
 
 def _model_cached():
-    from pronunciada.acoustic import model_cached
-
-    return model_cached()
+    return True

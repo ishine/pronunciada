@@ -77,7 +77,7 @@ def row(sc, wav, text, **meta) -> dict:
         return {**meta, "text": text, "error": f"{type(e).__name__}: {e}"}
     c = r._pronunciada                                       # noqa: SLF001
     S = c["S"]
-    from pronunciada.acoustic import greedy_tokens
+    from bench.zipa_model import greedy_tokens
 
     return {**meta, "text": text, "prob": r.prob, "scores": r.scores, "completeness": r.completeness,
             "fluency": r.fluency, "nativeness": _nat_of(r),

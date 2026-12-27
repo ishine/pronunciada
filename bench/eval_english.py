@@ -99,7 +99,7 @@ def det_block(y, s, clusters, thr=None):
 def run_api(workers, precision=None):
     from bench.calib.api_run import run
     from bench.data import load
-    from pronunciada.acoustic import resolve_precision
+    from bench.zipa_model import resolve_precision
 
     precision = resolve_precision(precision)        # the package default (q4 since 1.1.5)
 
@@ -467,7 +467,7 @@ def eval_speed(n=100):
             print(prec, th, out[f"{prec}_t{th}"]["median_ms"], flush=True)
     import os as _os
 
-    from pronunciada import acoustic
+    from bench import zipa_model as acoustic
 
     # the backbone file each precision loads (one file per precision in the model cache) and the size of
     # the download it was built from; MB = 10^6 bytes

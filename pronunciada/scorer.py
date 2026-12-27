@@ -36,8 +36,6 @@ MIN_AUDIO_S = 0.25
 MAX_AUDIO_S = 120.0
 SILENCE_PEAK = 1e-4
 GENERIC = "_generic"      # config.json key of the languages without data of their own
-_GENERIC_AM: dict = {}    # their acoustic model, shared (see Scorer.__init__)
-_GENERIC_AM_LOCK = threading.Lock()
 
 
 UTT_CTX = ("u_ss_mean", "u_ss_min", "u_ss_p10", "u_ss_below15", "u_ss_below10", "u_pstr_mean", "u_pstr_min",
@@ -89,17 +87,18 @@ class Activations(dict):
 
 
 class Scorer:
-    def __init__(self, lang: str, model: str = "zipa-small-crctc-500k", precision: str | None = None,
+    def __init__(self, lang: str, model: str | None = None, precision: str | None = None,
                  strictness: float = 0.5, threads: int | None = None, *,
                  calib_dir: str | None = None, sound_model: str | None = None,
                  prosody: bool = True, cache_size: int = 4, explain_away: bool | None = None,
                  delivery: bool | None = None,
                  audio_check: bool = True, length: bool = True, frontend: bool = True):
-        from .acoustic import AcousticModel
+        from .acoustic import AcousticModel, check_precision
         from .adapter import Adapter
         from .text.base import normalize_lang, tier as lang_tier
         from .variants import NativeStats
 
+        check_precision(precision)               # model and precision: kept for older callers, there is one model
         self.lang = normalize_lang(lang)
         # "core": the language's own adapter, native statistics and calibration. "extended" has
         # spelling rules and reads the universal models under the config key GENERIC; "ipa" has only the universal models (docs/LANGUAGES.md)
@@ -188,6 +187,7 @@ class Scorer:
         from . import judge as _J
 
         self.judge = self.tier != "ipa" and _J.enabled()
+        self.threads = threads                          # as asked for; None or 0: every core
         self._judge_threads = min(2, threads or 1)       # as the C++ core
         self._ahead = (threads or os.cpu_count() or 1) > 1   # pitch and the judge run beside the other steps
         extra_layers = {k.split(".")[0] for k in (self.sentence_proj or {}).get("layers", [])}
@@ -199,19 +199,7 @@ class Scorer:
             want_emb = sorted(extra_layers)      # round 19: stacks beyond the round-5 outputs
         if want_emb and delivery is True and os.environ.get("PRONUNCIADA_ALL_LAYERS") == "1":
             want_emb = "all"                     # training extraction: every encoder stack
-        if self.tier == "core":
-            self.am = AcousticModel(model, precision, threads, embeddings=want_emb)
-        else:
-            # every "ipa" scorer runs the same model with the same outputs: one copy in memory
-            # however many of them a process holds
-            from .acoustic import resolve_precision
-
-            key = (model, resolve_precision(precision), threads, repr(want_emb))
-            with _GENERIC_AM_LOCK:
-                am = _GENERIC_AM.get(key)
-                if am is None:
-                    am = _GENERIC_AM[key] = AcousticModel(model, precision, threads, embeddings=want_emb)
-            self.am = am
+        self.am = AcousticModel(threads, embeddings=want_emb)       # the models themselves are shared by all scorers
         self._word_layers = tuple(sorted(set(
             (["enc1"] if delivery is True else []) + list((self.word_score_proj or {}).get("layers", [])))))
         self.universal_name = cfg["universal_sound_model"]
@@ -824,8 +812,9 @@ class Scorer:
         short_word: a word shorter than this many seconds is played together with a neighboring word
         (default 0.12; 0 = never);
         check: also run the scorer's checks: `fits` (the recording fits the text) and, per word,
-        `found` = False for a word that was not said. With check=False every word gets a time and
-        `fits` is None; use it only for a recording known to be of the text (one model pass less)."""
+        `found` = False for a word that was not said. With check=False `fits` is None and every word
+        gets a time, except that Ciada still leaves out passages it does not hear in a recording over
+        30 seconds; use it only for a recording known to be of the text (one model pass less)."""
         from .timing import timings as _timings
 
         return _timings(self, audio, text, padding=padding, short_word=short_word, check=check)

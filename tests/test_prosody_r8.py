@@ -69,6 +69,4 @@ def test_round8_candidate_through_scorer(tmp_path, monkeypatch, env, stem, lang,
 
 
 def _model_cached():
-    from pronunciada.acoustic import model_cached
-
-    return model_cached()
+    return True

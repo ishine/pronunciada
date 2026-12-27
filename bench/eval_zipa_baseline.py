@@ -116,7 +116,7 @@ def gop_scores(lp: np.ndarray, phone_toks, words) -> dict:
 
 
 def greedy_ids(lp: np.ndarray) -> list[int]:
-    from pronunciada.acoustic import greedy_tokens
+    from bench.zipa_model import greedy_tokens
     from pronunciada.text.ipa import token_ids
 
     ids = token_ids()
@@ -166,7 +166,7 @@ _G2P: dict = {}
 
 
 def cache_dir(dataset: str) -> Path:
-    from pronunciada.acoustic import cache_root
+    from bench.zipa_model import cache_root
 
     return Path(cache_root()) / "zipa_baseline" / VERSION / dataset
 
@@ -179,7 +179,7 @@ def _init() -> None:
     for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
         os.environ[v] = "1"
     global _AM
-    from pronunciada.acoustic import AcousticModel
+    from bench.zipa_model import AcousticModel
 
     _AM = AcousticModel(MODEL, precision=PRECISION, threads=1)      # plain graph, no adapter
 
@@ -396,7 +396,7 @@ def _q(v) -> list[float]:
 
 def _default_precision() -> str:
     """Pronunciada's side is the package default (q4 since 1.1.5); the baseline itself stays raw fp32 ZIPA."""
-    from pronunciada.acoustic import resolve_precision
+    from bench.zipa_model import resolve_precision
 
     return resolve_precision(None)
 

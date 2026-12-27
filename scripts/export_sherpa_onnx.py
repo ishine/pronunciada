@@ -79,7 +79,7 @@ def metadata_entry(key: str, value: str) -> bytes:
 
 def read_metadata(path: Path) -> dict:
     """Top-level metadata_props of an ONNX file (skips over the graph without parsing it)."""
-    from pronunciada.acoustic import _read_varint
+    from bench.zipa_model import _read_varint
 
     out = {}
     size = path.stat().st_size
@@ -190,7 +190,7 @@ def main(argv=None) -> int:
     ap.add_argument("--scoring", action="store_true", help="also write the extra-output variants")
     ap.add_argument("--verify", action="store_true")
     a = ap.parse_args(argv)
-    from pronunciada.acoustic import ALL_LAYER_OUTPUTS, OWN_FILES, PRECISION_FILES, ensure_model_file, write_with_graph_outputs
+    from bench.zipa_model import ALL_LAYER_OUTPUTS, OWN_FILES, PRECISION_FILES, ensure_model_file, write_with_graph_outputs
 
     out = Path(a.out).expanduser()
     if ROOT in out.resolve().parents or out.resolve() == ROOT:

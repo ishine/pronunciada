@@ -80,7 +80,7 @@ def main(argv=None) -> None:
     from bench.opt.common import practice_clips
     from pronunciada import calibrate as C
     from pronunciada import features as F
-    from pronunciada.acoustic import AcousticModel
+    from bench.zipa_model import AcousticModel
     from pronunciada.adapter import Adapter
     from pronunciada.audio import load_audio
     from pronunciada.reference import align as RA

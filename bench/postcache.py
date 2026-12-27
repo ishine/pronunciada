@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from pronunciada.acoustic import AcousticModel, cache_root
+from bench.zipa_model import AcousticModel, cache_root
 from pronunciada.audio import load_audio
 
 _MODELS: dict[tuple[str, str], AcousticModel] = {}

@@ -23,7 +23,7 @@ def main(stem, n=150):
     from bench.prosody import tone2, tone3
     from bench.prosody.common import load_prepped
     from bench.prosody.prep import fleurs_validation
-    from pronunciada.acoustic import AcousticModel
+    from bench.zipa_model import AcousticModel
     from pronunciada.prosody import ProsodyScorer
 
     sc = ProsodyScorer("zh")

@@ -19,7 +19,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pronunciada.acoustic import PRECISION_FILES, AcousticModel, cache_root  # noqa: E402
+from bench.zipa_model import PRECISION_FILES, AcousticModel, cache_root  # noqa: E402
 from pronunciada.align import score_reference  # noqa: E402
 from pronunciada.audio import fbank, load_audio  # noqa: E402
 from pronunciada.text.ipa import segment  # noqa: E402

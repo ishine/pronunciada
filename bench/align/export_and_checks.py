@@ -3,7 +3,7 @@ import zalign, refine, feats
 from refiner import *
 from labels import *
 from pronunciada.audio import load_audio
-from pronunciada.acoustic import AcousticModel
+from bench.zipa_model import AcousticModel
 # 1. ONNX export
 for name in ("open", "hand"):
     m = refine.load(f"models/zipa_refiner_{name}.pt")

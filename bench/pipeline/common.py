@@ -150,7 +150,7 @@ def load_lp(dataset: str, rec: dict) -> np.ndarray | None:
 def near_silent(lp: np.ndarray, dur: float) -> bool:
     """True if the greedy decode has < 1 speech token per second (e.g. 177 FLEURS es_419 train
     clips are digital silence, peak |x| < 1e-4). Such clips are excluded from fitting / stats."""
-    from pronunciada.acoustic import greedy_tokens
+    from bench.zipa_model import greedy_tokens
 
     return len(greedy_tokens(lp)) < max(dur, 1.0)
 

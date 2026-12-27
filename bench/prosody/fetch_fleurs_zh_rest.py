@@ -18,7 +18,7 @@ from pathlib import Path
 import soundfile as sf
 
 from bench.data.common import data_dir, decode_audio, open_remote_parquet, read_jsonl, write_flac
-from pronunciada.acoustic import cache_root
+from bench.zipa_model import cache_root
 
 URL = "https://huggingface.co/api/datasets/google/fleurs/parquet/cmn_hans_cn/train/0.parquet"
 

@@ -5,7 +5,7 @@ def token_features():
     """[tokens, K] articulatory description of every ZIPA token (the same for any language): blank, vowel with
     height / backness / rounding, consonant with manner, voicing, place group and sibilance, modifier."""
     from pronunciada import articulatory as A
-    from pronunciada.acoustic import load_tokens
+    from bench.zipa_model import load_tokens
     T = load_tokens(); manners = sorted({v[1] for v in A._C.values()})
     H = ["close", "near-close", "close-mid", "mid", "open-mid", "near-open", "open"]; B = ["front", "near-front", "central", "near-back", "back"]
     G = {"bilabial": 0, "labiodental": 0, "labial-velar": 0, "labial-palatal": 0, "dental": 1, "alveolar": 1, "postalveolar": 1,

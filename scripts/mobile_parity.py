@@ -139,7 +139,7 @@ def main(argv=None) -> int:
         # readiness: fresh process, 5 clips, threads 1 / 2 / 4
         rr = {"bundle_bytes": man["total_bytes"]}
         for prec in a.precisions.split(","):
-            from pronunciada.acoustic import PRECISION_FILES
+            from bench.zipa_model import PRECISION_FILES
 
             bb = Path(a.backbone_cache).expanduser() / "models" / "zipa-small-crctc-500k"
             size = (bb / PRECISION_FILES[prec]).stat().st_size + (bb / "tokens.txt").stat().st_size

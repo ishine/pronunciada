@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from pronunciada.acoustic import cache_root
+from bench.zipa_model import cache_root
 
 DATA = Path(cache_root()) / "data"
 HF = "https://huggingface.co/datasets/AISHELL/AISHELL-1/resolve/main/data_aishell"

@@ -130,7 +130,15 @@ def _feature_cache():
     return os.path.join(root, "features", "speechocean762.parquet")
 
 
-@pytest.mark.skipif(not os.path.exists(_feature_cache()), reason="feature tables not built")
+def _table_is_current() -> bool:
+    """The table was built with the adapters in the package, not with those of an earlier listener."""
+    import pronunciada
+
+    f = os.path.join(os.path.dirname(pronunciada.__file__), "data", "adapters", "en.npz")
+    return os.path.exists(_feature_cache()) and os.path.getmtime(_feature_cache()) > os.path.getmtime(f)
+
+
+@pytest.mark.skipif(not _table_is_current(), reason="feature tables not built for these adapters")
 def test_parity_with_feature_table():
     """Runtime features recomputed from the cached posteriors equal the stored table rows, to the rounding of a
     posterior cache that was computed again (it is kept in half precision)."""
