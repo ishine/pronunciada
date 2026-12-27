@@ -78,6 +78,18 @@ a real loss that the practice recordings did not show. On FLEURS validation, whe
 fitted, 98.2 % pass and 97.7 % did before. The other nine languages are within 0.8 points of 1.6.0 on the test. The 25 languages read by spelling rules are in
 [extended_languages.md](extended_languages.md#with-the-add-on).
 
+Speed and size, the first 200 sentences of the speechocean762 test (3.4 seconds on average) on an Apple M3 Pro, audio decoding
+included. Three passes each, the two versions in turn, on 27 December 2026; the table has the middle one:
+
+| CPU threads | 1.6.0, median time | now | 1.6.0, times real time | now |
+|---:|---:|---:|---:|---:|
+| 1 | 73 ms | 69 ms | 45 | 47 |
+| 2 | 51 ms | 47 ms | 65 | 70 |
+| 4 | 42 ms | 38 ms | 78 | 88 |
+| 6 | 41 ms | 36 ms | 80 | 93 |
+
+Peak memory is 0.38 GB (0.40 GB before). The files on disk went from 131 to 106 MB, and Ciada is part of that.
+
 These tests are not fresh. Some of their numbers had been seen during the work, and after that the English sound scores, the
 accent model, the scoring networks, the add-on itself, the rule for words that were not said and the pass lines were
 changed. Each of those choices was made on practice recordings, none on a test.
