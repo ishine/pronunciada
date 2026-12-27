@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://pronunciada.dev/">
     <picture>
-      <source media="(max-width: 610px), (min-width: 768px) and (max-width: 872px)" srcset="docs/assets/readme-compact-35.jpg">
-      <img src="docs/assets/readme-cover-35.jpg" width="100%" alt="Pronunciada — On-device pronunciation scoring in 35 languages with a 52 MB model">
+      <source media="(max-width: 610px), (min-width: 768px) and (max-width: 872px)" srcset="docs/assets/readme-compact-20mb.jpg">
+      <img src="docs/assets/readme-cover-20mb.jpg" width="100%" alt="Pronunciada — On-device pronunciation scoring in 35 languages with a 20 MB model">
     </picture>
   </a>
 </p>
@@ -152,9 +152,9 @@ Reuse the same `Scorer` across recordings. [`prob`](docs/SCORES.md) estimates th
 
 ## How it works
 
-**All languages share one [52 MB speech model](results/small_model_2026-11-29.md).** [ZIPA](https://github.com/lingjzhu/zipa) predicts sounds from the recording alone. In the ten core languages a [66–722 KB adapter](pronunciada/data/adapters/) adjusts those predictions without retraining ZIPA.
+**All languages share one [20 MB speech model](results/addon.md), built on [Ciada](https://github.com/moglearn/ciada).** Ciada is our forced aligner. Its model is used unchanged and gives the time of every word and sound. A 9.7 MB add-on reads what Ciada heard and works out how each sound was said. The add-on was taught by [ZIPA](https://github.com/lingjzhu/zipa), a larger open model. In the ten core languages a [66–722 KB adapter](pronunciada/data/adapters/) then adjusts its predictions.
 
-![How it works. Audio goes to the ZIPA speech model, which is frozen, then through Pronunciada's adapter, lattice scoring and calibration to the scores. The text goes through a lexicon into the lattice scoring, and prosody heads read from ZIPA into the calibration.](docs/assets/pipeline-line-3.jpg)
+![How it works. Audio goes to Ciada's speech model, which is used unchanged, then through Pronunciada's add-on, lattice scoring and calibration to the scores. The text goes through a lexicon into the lattice scoring, and prosody heads read from the add-on into the calibration.](docs/assets/pipeline-line-4.jpg)
 
 Dictionaries and [language rules](pronunciada/text/) tell the [aligner](pronunciada/align.py) which variations to allow. In the example above, *was* can have a full or reduced vowel, but *float* needs the /l/. [Calibration](docs/SCORES.md) combines sound evidence with cues like stress and tone to estimate what a human rater would accept. A [second network](results/judge.md) (2 to 8 MB, depending on the language) looks at the recording around each sound again, and the two estimates are averaged.
 

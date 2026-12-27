@@ -182,11 +182,11 @@ def figure_pipeline() -> str:
 
     W, H = 920, 400
     y, yt, yb = 214, 128, 300
-    X = dict(audio=70, zipa=196, adapter=322, lattice=520, calib=694, scores=850)
+    X = dict(audio=70, ciada=196, addon=322, lattice=520, calib=694, scores=850)
     own, given = "#fff", "rgba(255,255,255,.62)"
     line = "stroke='rgba(255,255,255,.5)' stroke-width='1.2' fill='none'"
     s = [f"<path d='M{X['audio']} {y} H{X['scores']}' {line}/>",
-         f"<path d='M{X['zipa']} {y} V{yt + 14} Q{X['zipa']} {yt} {X['zipa'] + 14} {yt} H{X['calib'] - 14} Q{X['calib']} {yt} {X['calib']} {yt + 14} V{y}' {line}/>",
+         f"<path d='M{X['addon']} {y} V{yt + 14} Q{X['addon']} {yt} {X['addon'] + 14} {yt} H{X['calib'] - 14} Q{X['calib']} {yt} {X['calib']} {yt + 14} V{y}' {line}/>",
          f"<path d='M{X['audio']} {yb} H{X['lattice'] - 14} Q{X['lattice']} {yb} {X['lattice']} {yb - 14} V{y}' {line}/>"]
 
     def dot(x, yy, mine):
@@ -196,17 +196,17 @@ def figure_pipeline() -> str:
     def label(x, yy, text, mine, anchor="middle"):
         return f"<text x='{x}' y='{yy}' text-anchor='{anchor}' class='lb' fill='{own if mine else given}'>{text}</text>"
 
-    for key, name, mine in (("audio", "Audio", 0), ("zipa", "ZIPA", 0), ("adapter", "Adapter", 1), ("lattice", "Lattice scoring", 1),
+    for key, name, mine in (("audio", "Audio", 0), ("ciada", "Ciada", 0), ("addon", "Add-on", 1), ("lattice", "Lattice scoring", 1),
                             ("calib", "Calibration", 1), ("scores", "Scores", 0)):
         s.append(dot(X[key], y, mine))
         if key == "lattice":            # the line from the lexicon comes up into this dot: the name sits to its left
             s.append(label(X[key] - 14, y + 34, name, mine, "end"))
         else:
             s.append(label(X[key], y + 34, name, mine, "start" if key == "audio" else "end" if key == "scores" else "middle"))
-    mid = (X["zipa"] + X["calib"]) // 2
+    mid = (X["addon"] + X["calib"]) // 2
     s += [dot(mid, yt, 1), label(mid, yt - 16, "Prosody heads", 1), dot(X["audio"], yb, 0), label(X["audio"], yb + 34, "Text", 0, "start"),
-          dot(X["adapter"], yb, 1), label(X["adapter"], yb + 34, "Lexicon", 1),
-          f"<text x='{X['zipa']}' y='{y + 54}' text-anchor='middle' class='fz'>frozen</text>",
+          dot(X["addon"], yb, 1), label(X["addon"], yb + 34, "Lexicon", 1),
+          f"<text x='{X['ciada']}' y='{y + 54}' text-anchor='middle' class='fz'>unchanged</text>",
           f"<circle cx='{W - 300}' cy='{H - 34}' r='4.5' fill='#fff'/><text x='{W - 288}' y='{H - 30}' class='lg'>added by Pronunciada</text>",
           f"<circle cx='{W - 132}' cy='{H - 34}' r='4.5' fill='none' stroke='rgba(255,255,255,.8)' stroke-width='1.2'/>"
           f"<text x='{W - 120}' y='{H - 30}' class='lg'>as given</text>"]
@@ -340,7 +340,7 @@ def readme_images() -> None:
     render(card + figure_stats() + "</body></html>", ROOT / "docs/assets/key-figures-128-35.jpg", 920, 196)
     render(card + figure_runs() + "</body></html>", ROOT / "docs/assets/runs-rt.jpg", 920, 196)
     pipe = card.replace("</style>", PIPE_CSS + "</style>") + figure_pipeline() + "</body></html>"
-    render(pipe, ROOT / "docs/assets/pipeline-line-3.jpg", 920, 400)
+    render(pipe, ROOT / "docs/assets/pipeline-line-4.jpg", 920, 400)
     langs = re.search(r'<div class="langs">.*?</div>', page, re.S).group(0)
     card_html = head.replace("url(assets/gradient.jpg)", f"url('{(ROOT / 'site/assets/gradient.jpg').as_uri()}')") + langs + "</body></html>"
     render(card_html, ROOT / "docs/assets/languages-35.jpg", 920, height_of(card_html, 920))
@@ -362,4 +362,4 @@ if __name__ == "__main__":
     space.write_text(re.sub(r"(<!-- gen:stats -->).*?(<!-- /gen:stats -->)", lambda m: f"{m.group(1)}\n{stats()}\n{m.group(2)}", text, flags=re.S),
                      encoding="utf-8")
     readme_images()
-    print(f"filled {len(BLOCKS)} blocks in site/index.html and the figures in huggingface/space_static/index.html; wrote docs/assets/key-figures-128-35.jpg, runs-rt.jpg, pipeline-line-3.jpg and languages-35.jpg")
+    print(f"filled {len(BLOCKS)} blocks in site/index.html and the figures in huggingface/space_static/index.html; wrote docs/assets/key-figures-128-35.jpg, runs-rt.jpg, pipeline-line-4.jpg and languages-35.jpg")
