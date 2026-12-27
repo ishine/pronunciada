@@ -24,4 +24,4 @@ Scores a recording of a read sentence against its reference text and returns acc
 - Install: `pip install pronunciada`
 
 Recordings are scored on this Space and are not stored. The sample clips come from speechocean762,
-OMPAL and FLEURS (CC BY 4.0). The acoustic model is ZIPA (CC BY 4.0).
+OMPAL and FLEURS (CC BY 4.0). The speech model is Ciada's with an add-on taught by ZIPA (CC BY 4.0).

@@ -38,24 +38,25 @@ Open source · 35 languages · runs on the device
 
 Pronunciada listens to someone read a sentence and scores each sound, each word and the whole sentence. In 163 comparisons with Azure and four other systems on recordings of real learners, it was significantly better in 128 and significantly worse in none.
 
-![Key figures: 128 significant wins and no significant loss against five other systems, 35 languages, a 52 MB model, 80 times faster than real time on a laptop CPU.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/key-figures-128-35.jpg)
+![Key figures: 128 significant wins and no significant loss against five other systems, 35 languages, a 20 MB model, 80 times faster than real time on a laptop CPU.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/key-figures-128-35.jpg)
 
 ## What is in this repository
 
-Pronunciada uses [ZIPA](https://huggingface.co/anyspeech/zipa-small-crctc-500k) as its phone recognizer, by default in a 52 MB copy with compressed weights. This repository holds that copy and the small models that Pronunciada adds on top of ZIPA, about 55 MB in total:
+Pronunciada listens with [Ciada](https://github.com/moglearn/ciada), our forced aligner, and an add-on of its own that was taught by [ZIPA](https://huggingface.co/anyspeech/zipa-small-crctc-500k). This repository holds the add-on and the small models that score what it hears:
 
 | Folder | Contents |
 | --- | --- |
-| `adapters/` | One output adapter per language. It corrects ZIPA's systematic confusions for that language. |
+| `addon.onnx` | The add-on (9.7 MB). It reads the output of Ciada's speech model and works out how each sound was said. |
+| `adapters/` | One output adapter per language. It corrects the speech model's systematic confusions for that language. |
 | `calib/` | Gradient-boosted calibrators that turn the acoustic evidence into acceptance probabilities for phonemes, words and sentences. |
 | `prosody/` | Mandarin tone and word stress models (ONNX). |
 | `length/` | Japanese vowel length. |
-| `coach/` | Small classifiers on ZIPA's intermediate layers for consonant contrasts, such as Korean tense consonants. They feed the word scores and the two-sound check. |
+| `coach/` | Small classifiers on the speech model's inner layers for consonant contrasts, such as Korean tense consonants. They feed the word scores and the two-sound check. |
 | `judge/` | The second scoring network: one for nine of the first ten languages (3.9 MB), one for Mandarin (7.6 MB) and seven for the added languages (2.2 MB each). Only the one a language needs is loaded. Its answer is averaged with the calibrators'. |
 | `native/` | Accepted native variants per language. |
-| `zipa-small-crctc-500k/` | `model.q4-fast.onnx`, a 52 MB copy of ZIPA with its weights stored in 4 or 8 bits and its operations rewritten to run faster. Pronunciada loads it by default since 1.5.0. `model.q4.onnx` is the same model before that rewrite, for older versions. The folder's README says what was changed. |
+| `zipa-small-crctc-500k/` | The 52 MB copy of ZIPA that versions 1.1.5 to 1.6.0 download. Later versions do not use it. |
 
-The small models ship inside the pip package, so there is nothing to download by hand; the pip package always has the current ones. The 52 MB copy is downloaded from here at first use. The full ZIPA model (`precision="fp32"`) is downloaded from the anyspeech repository.
+All of these except the last folder ship inside the pip package, so there is nothing to download; the pip package always has the current ones.
 
 ## Use
 
@@ -121,34 +122,34 @@ Pronunciada runs on the device. No server is involved and the recording never le
 | OpenPronounce distilled | 396 MB | 1.43 GB | 129 ms |
 | OpenPronounce | 2,603 MB | 3.77 GB | 725 ms |
 
-Size on disk is everything a system needs. For Pronunciada that is the 52 MB speech model and 77 MB around it for all 35 languages. Only the languages in use are loaded. Times are for the first 200 speechocean762 test sentences, 3.4 seconds long on average, on an Apple M3 Pro with six CPU threads.
+Size on disk is everything a system needs. For Pronunciada that is the package with all 35 languages, and Ciada. Only the languages in use are loaded. Times are for the first 200 speechocean762 test sentences, 3.4 seconds long on average, on an Apple M3 Pro with six CPU threads.
 
 - With one CPU thread the same sentences take 73 ms.
 - In an app on an iPhone 17 Pro Max an earlier version took 84 ms per sentence, 39 times faster than real time ([how it was measured](https://github.com/moglearn/pronunciada/blob/main/docs/CPP_PHONE_MEASUREMENT.md)).
 - An 11-second recording took half a second in a phone's browser.
 - A request to Azure for a nine-second sentence took 2.34 seconds. Pronunciada scored a sentence of that length in 0.23 seconds on one CPU thread.
-- The 52 MB model is a compressed copy of the 260 MB ZIPA model and scored the same when it was made, 0.831 against 0.830 ([how it was made and tested](https://github.com/moglearn/pronunciada/blob/main/results/small_model_2026-11-29.md)).
+- How the add-on was made and tested is in [results/addon.md](https://github.com/moglearn/pronunciada/blob/main/results/addon.md).
 
 ## How it works
 
-![How it works. Audio goes to the ZIPA speech model, which is frozen, then through Pronunciada's adapter, lattice scoring and calibration to the scores. The text goes through a lexicon into the lattice scoring, and prosody heads read from ZIPA into the calibration.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/pipeline-line-3.jpg)
+![How it works. Audio goes to Ciada's speech model, which is used unchanged, then through Pronunciada's add-on, lattice scoring and calibration to the scores. The text goes through a lexicon into the lattice scoring, and prosody heads read from the add-on into the calibration.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/pipeline-line-4.jpg)
 
 <br>
 
-Pronunciada does not retrain a speech model. [ZIPA](https://github.com/lingjzhu/zipa), an open phone recognizer, is used for every language with the weights its authors released, stored in fewer bits. It listens to the recording and reports the sounds it hears. It never sees the text.
+Pronunciada is built on [Ciada](https://github.com/moglearn/ciada). Ciada's speech model turns the recording into a row of numbers every 20 milliseconds and gives the time of every word and sound. It is used unchanged. The add-on reads those rows and works out how each sound was said, which it learned from [ZIPA](https://github.com/lingjzhu/zipa), a larger open phone recognizer. Neither of them sees the text.
 
-Everything Pronunciada adds sits around ZIPA and comes to 77 MB for all 35 languages. A dictionary and the sound rules of each language turn the text into the sounds a speaker should produce. A small adapter corrects ZIPA's habits in each language. For every expected sound, the scorer weighs three explanations: it was said, it was replaced by another sound, or it was dropped. Calibration models fitted on expert-scored speech turn that evidence into the probabilities you get back. Separate small models read tone, stress and length from ZIPA's inner layers.
+A dictionary and the sound rules of each language turn the text into the sounds a speaker should produce. In the ten core languages a small adapter corrects the speech model's habits. For every expected sound, the scorer weighs three explanations: it was said, it was replaced by another sound, or it was dropped. Calibration models fitted on expert-scored speech turn that evidence into the probabilities you get back. Separate small models read tone, stress and length from the speech model's inner layers.
 
 <details>
 <summary><b>Our breakthroughs</b></summary>
 <br>
 
-1. **The speech model is never retrained.** ZIPA's trained weights are the ones its authors released, stored in fewer bits (52 MB, was 260), and they serve every language. On the overall test of real learner speech it scores 0.621 on its own and 0.840 with Pronunciada around it.
+1. **One speech model does two jobs.** Ciada was made to place sounds in time. A 9.7 MB add-on reads the same output to tell how each sound was said, and Ciada's own weights stay as they are. One pair of files serves every language.
 2. **The text side runs on rules.** A dictionary and the sound rules of each language say which sounds a sentence calls for and which alternatives a native speaker may use. No neural network is involved, so every expected sound can be traced to a dictionary entry or a rule.
-3. **Every sound gets three explanations.** The standard method only asks how well the expected sound fits. Pronunciada also asks whether another sound fits better and whether the sound is missing. The 0.621 above is ZIPA with the standard method.
+3. **Every sound gets three explanations.** The standard method only asks how well the expected sound fits. Pronunciada also asks whether another sound fits better and whether the sound is missing. On the overall test of real learner speech, ZIPA with the standard method scores 0.621 and Pronunciada 0.840.
 4. **Known mistakes are planted in native speech.** Recordings of learners marked by experts exist for only a few languages. For the other languages a native recording is scored against a text with one word changed, so the place of the mistake is known. That made it possible to fit and test the languages nobody has marked.
-5. **Tone and stress come from a model that has no symbols for them.** ZIPA only writes down sounds. Small models read tone, stress and length from its inner layers and from the pitch of the voice.
-6. **The model shrank to a fifth of its size and kept its scores.** The 260 MB speech model is stored in 52 MB by keeping its weights in 4 and 8 bits. When the small model was made, the overall score was 0.831 with it and 0.830 with the full one.
+5. **Tone and stress come from a model that has no symbols for them.** The speech model only writes down sounds. Small models read tone, stress and length from its inner layers and from the pitch of the voice.
+6. **The speech model went from 260 MB to 20 MB.** Version 1.1.5 stored ZIPA in 52 MB by keeping its weights in 4 and 8 bits. Now the add-on gives ZIPA's answers from what Ciada hears. It was taught on open recordings in all ten core languages.
 
 </details>
 
@@ -162,7 +163,7 @@ The design is described in [docs/DESIGN.md](https://github.com/moglearn/pronunci
 - A native English speaker's words are marked down a little more often than by Azure. 2.5% of them score below 0.6 and Azure's figure is 2.2%. The difference is not statistically significant.
 - Italian double consonants and Portuguese nasal vowels are detected poorly, and Japanese pitch accent is not scored ([results/contrast_audit.md](https://github.com/moglearn/pronunciada/blob/main/results/contrast_audit.md)).
 - There are no packaged iOS or Android libraries yet. The C++ core has been run on macOS, in a test app on an iPhone and in desktop and phone browsers; it builds on Linux and Windows.
-- The default model needs ONNX Runtime 1.23 or newer. Pronunciada runs on the CPU; there is no GPU option.
+- Pronunciada needs ONNX Runtime 1.23 or newer. Pronunciada runs on the CPU; there is no GPU option.
 
 ## License
 

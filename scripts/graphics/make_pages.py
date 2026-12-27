@@ -341,7 +341,7 @@ def docs_page() -> str:
         assert (ROOT / path).exists(), path
     guides = "".join(f'<a href="{GITHUB}/blob/main/{path}"><b>{name}</b><span>{what}</span></a>' for name, what, path in GUIDES)
     body = f"""<h1>Docs</h1>
-<p class="lead">Pronunciada is a Python package that needs no account and no key. The 52 MB model is downloaded the first time you score something. Scoring runs on your machine and no recording leaves it.</p>
+<p class="lead">Pronunciada is a Python package that needs no account and no key. The models come with it, so nothing is downloaded later. Scoring runs on your machine and no recording leaves it.</p>
 
 <pre>pip install pronunciada</pre>
 <pre>import pronunciada
@@ -363,7 +363,7 @@ result.words[7].phones     <span class="c"># f 0.95, l 0.73, oʊ 0.64, t 0.90</s
 <p>Create a <code>Scorer</code> once and reuse it, so the model is loaded once.</p>
 <pre>from pronunciada import Scorer
 
-scorer = Scorer("zh")                    <span class="c"># precision="fp32" loads the full 260 MB model instead</span>
+scorer = Scorer("zh")
 result = scorer.score("clip.wav", "我家有四口人")</pre>
 <p>Besides the probabilities, a result has the timing of every sound and word, fluency and completeness scores, the tone of each Mandarin syllable and a score for each Mandarin character, and warnings when a recording is clipped, noisy or mostly silence. <code>result.contrast(word, sound, against="i")</code> checks whether the speaker said the expected sound or the named one. A drill on “ship” and “sheep” needs that check.</p>
 
