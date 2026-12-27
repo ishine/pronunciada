@@ -67,6 +67,11 @@ class Judge {
   double Grade(const std::string &kind, double released,
                const Result &result) const;
 
+  // The 0-1 grade of a `kind` ("word" or "sound") of a sentence averaged with
+  // the network's; unchanged for a language it was not taught.
+  double PartGrade(const std::string &kind, double released,
+                   double judged) const;
+
   // Log-odds that a Mandarin character was right: its tone and its sounds.
   static double Character(double tone, const double *sounds, int32_t n);
 

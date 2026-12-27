@@ -303,6 +303,8 @@ def add_judge(b: Bundle, lang: str, tier: str, data: Path) -> None:
         b.scalar("judge/grade_weight", J.GRADE_WEIGHT)
         for k, v in grades.items():
             b.array(f"judge/grade/{k}", np.asarray(v, np.float64))
+    for k, v in J.PART_GRADES.get(lang, {}).items():
+        b.array(f"judge/part_grade/{k}", np.asarray(v, np.float64))
 
 
 def _attr_head(b: Bundle, prefix: str, name: str, heads=None) -> None:

@@ -48,7 +48,7 @@ _OWN_LINE = ("ar", "bg", "ca", "cs", "el", "fi", "fil", "he", "hi", "hr", "hu", 
 STRICTER = {"word": {"core": 0.9, "en": 1.3, "zh": 1.1, "ja": 1.0, "es": 0.2, "fr": 0.7, "de": 1.0, "it": 1.2, "pt": 0.8,
                      "ru": 0.8, "ko": 0.7, "extended": 1.0, "sw": -0.5,
                      **dict.fromkeys(_OWN_LINE, 0.0), "da": -0.9, "pl": -0.8, "ms": -0.5, "el": -0.3},
-            "sound": {"core": 0.8, "en": 1.3, "zh": 1.0, "ja": 1.0, "es": 0.0, "fr": 0.4, "de": 0.7, "it": 0.6, "pt": 0.9,
+            "sound": {"core": 0.8, "en": 1.55, "zh": 1.0, "ja": 1.0, "es": 0.0, "fr": 0.4, "de": 0.7, "it": 0.6, "pt": 0.9,
                       "ru": 1.3, "ko": 1.1, "extended": 1.5, "sw": 0.5, "da": 0.0, **dict.fromkeys(_OWN_LINE, 0.0),
                       **dict.fromkeys(("bg", "el", "ms", "nb", "pl", "sv", "tr"), -0.6)},
             "tone": {"core": 3.7, "extended": 3.7}}       # Mandarin (results/judge.md, Tones)
@@ -209,6 +209,9 @@ GRADES = {
     "zh": {"accuracy": (4, 0.766, 0.109, 0.795, 0.780), "fluency": (1, 0.726, 0.121, 0.596, 0.915),
            "prosodic": (2, 0.740, 0.085, 0.553, 0.741)}}
 GRADE_WEIGHT = 0.5
+# The 0-1 grades of words and sounds in a sentence, same share: the judge's probability times the first number plus the
+# second, a straight line to the experts' grades, fitted on the same kept-out speakers.
+PART_GRADES = {"en": {"word": (0.798, 0.187), "sound": (1.093, -0.124)}}
 
 
 def grade(released, judged, kind: str, lang: str):
@@ -216,6 +219,16 @@ def grade(released, judged, kind: str, lang: str):
     _, m, sd, mj, sj = GRADES[lang][kind]
     return np.clip((1 - GRADE_WEIGHT) * np.asarray(released, np.float64)
                    + GRADE_WEIGHT * (m + sd * (np.asarray(judged, np.float64) - mj) / sj), 0.0, 1.0)
+
+
+def part_grades(released, judged, kind: str, lang: str):
+    """The released 0-1 grades of the words or sounds of a sentence, averaged with the judge's. Unchanged in a
+    language without human grades to learn from."""
+    if lang not in PART_GRADES:
+        return released
+    a, b = PART_GRADES[lang][kind]
+    p = 1 / (1 + np.exp(-np.clip(np.asarray(judged, np.float64), -30.0, 30.0)))
+    return np.clip((1 - GRADE_WEIGHT) * np.asarray(released, np.float64) + GRADE_WEIGHT * (a * p + b), 0.0, 1.0)
 
 
 def sentence_grades(scores: dict, judged, lang: str) -> dict:

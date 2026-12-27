@@ -83,6 +83,10 @@ class Judge::Impl {
         grades_[k] = b.Doubles("judge/grade/" + k);
       }
     }
+    for (const char *k : {"word", "sound"}) {
+      std::string name = std::string("judge/part_grade/") + k;
+      if (b.Has(name)) part_grades_[k] = b.Doubles(name);
+    }
   }
 
   bool Run(const float *lp, int32_t T, int32_t V, const Target &target,
@@ -229,6 +233,8 @@ class Judge::Impl {
   // kind -> index in the output, mean and spread of the released grade, mean
   // and spread of the network's
   std::map<std::string, std::vector<double>> grades_;
+  // kind -> factor and offset of the network's probability
+  std::map<std::string, std::vector<double>> part_grades_;
 };
 
 Judge::Judge() : impl_(std::make_unique<Impl>()) {}
@@ -286,6 +292,14 @@ double Judge::Grade(const std::string &kind, double released, const Result &r) c
   double w = impl_->grade_weight_;
   double j = r.sentence.at(static_cast<size_t>(g[0]));
   return Clip((1 - w) * released + w * (g[1] + g[2] * (j - g[3]) / g[4]), 0.0, 1.0);
+}
+
+double Judge::PartGrade(const std::string &kind, double released, double judged) const {
+  auto it = impl_->part_grades_.find(kind);
+  if (it == impl_->part_grades_.end()) return released;
+  double w = impl_->grade_weight_;
+  double p = 1.0 / (1.0 + std::exp(-Clip(judged, -30.0, 30.0)));
+  return Clip((1 - w) * released + w * (it->second[0] * p + it->second[1]), 0.0, 1.0);
 }
 
 double Judge::Sentence(double prob, double sound) const {

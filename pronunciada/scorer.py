@@ -1069,6 +1069,9 @@ class Scorer:
             ps = _J.mix(ps, jd["sound"] - _J.stricter("sound", self.lang, self.tier),
                          (s - 0.5) * (np.minimum(c["s_zs"], c["s_zl"]) - c["s_zl"]), _J.weight(self.lang))
         s_score = None if c.get("s_reg") is None else np.clip(np.asarray(c["s_reg"], np.float64) / 2.0, 0.0, 1.0)
+        if jd is not None and len(ref.words) > 1:      # one word alone: a network with a scale of its own
+            s_score = None if s_score is None else _J.part_grades(s_score, jd["sound"], "sound", self.lang)
+            w_score = None if w_score is None else _J.part_grades(w_score, jd["word"], "word", self.lang)
         for i, p in enumerate(ref.phones):
             sl = ev.slots[i]
             st, en = float(f2t(sl.start_frame)), float(f2t(sl.end_frame))

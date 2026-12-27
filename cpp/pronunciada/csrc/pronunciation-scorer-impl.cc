@@ -1964,6 +1964,16 @@ PronunciationResult PronunciationScorer::Impl::ScorePosteriors(
     for (int32_t k = 0; k != nw; ++k) {
       r.words[k].score = IsFinite(wscore[k]) ? Clip(wscore[k], 0.0, 10.0) : wscore[k];
     }
+    if (judged && nw > 1) {  // one word alone: a network with a scale of its own
+      for (int32_t i = 0; i != n; ++i) {
+        double &x = r.sounds[i].score;
+        if (IsFinite(x)) x = 2.0 * judge_->PartGrade("sound", x / 2.0, jd.sound[i]);
+      }
+      for (int32_t k = 0; k != nw; ++k) {
+        double &x = r.words[k].score;
+        if (IsFinite(x)) x = 10.0 * judge_->PartGrade("word", x / 10.0, jd.word[k]);
+      }
+    }
     double sc[4];
     for (int j = 0; j != 4; ++j) sc[j] = Clip(sent_reg[j] / 10.0, 0.0, 1.0);
     if (!recal_.empty()) {
