@@ -24,7 +24,7 @@ the usual length were left, so round 2 used longer ones (13 to 20 s).
 
 ## With the add-on
 
-Since 1.6.0 these languages listen with Ciada and the add-on ([addon.md](addon.md)), and their scoring networks were taught
+After 1.6.0 these languages moved to Ciada and the add-on ([addon.md](addon.md)), and their scoring networks were taught
 again on it. The tests on this page are used up, so the two versions are compared on the dev split, which the networks did
 not learn from but which was used for making choices. It is a comparison, not a new test. Both columns read the text with
 the same rules. *Caught* is the share of changed words that fail when both versions fail equally many right words, those
@@ -32,35 +32,36 @@ that 1.6.0's networks fail at the usual pass line. *Flagged* is each version at 
 
 | language | near sound, before | now | sound missing or added, before | now | right words flagged, before | now |
 |---|---|---|---|---|---|---|
-| Arabic `ar` | 69.7 % | 77.3 % | 58.6 % | 71.0 % | 0.4 % | 0.4 % |
-| Bulgarian `bg` | 72.8 % | 75.4 % | 71.7 % | 75.1 % | 0.5 % | 0.5 % |
-| Catalan `ca` | 90.3 % | 71.0 % | 84.1 % | 72.4 % | 0.3 % | 0.5 % |
-| Croatian `hr` | 80.2 % | 84.1 % | 79.8 % | 82.3 % | 1.0 % | 1.2 % |
-| Czech `cs` | 68.8 % | 72.1 % | 71.1 % | 78.4 % | 0.8 % | 0.8 % |
-| Danish `da` | 62.5 % | 66.8 % | 53.0 % | 53.1 % | 0.8 % | 1.3 % |
-| Dutch `nl` | 83.9 % | 72.8 % | 79.6 % | 77.5 % | 0.6 % | 0.7 % |
-| Filipino `fil` | 79.7 % | 82.6 % | 74.4 % | 80.2 % | 1.3 % | 1.6 % |
-| Finnish `fi` | 69.2 % | 75.7 % | 70.0 % | 76.3 % | 0.9 % | 0.7 % |
-| Greek `el` | 67.1 % | 72.9 % | 76.2 % | 79.9 % | 0.8 % | 0.9 % |
-| Hebrew `he` | 44.6 % | 50.7 % | 59.7 % | 65.5 % | 0.9 % | 1.1 % |
-| Hindi `hi` | 81.9 % | 86.2 % | 85.3 % | 87.5 % | 0.6 % | 0.5 % |
-| Hungarian `hu` | 72.9 % | 76.6 % | 69.4 % | 73.3 % | 1.0 % | 0.9 % |
-| Indonesian `id` | 73.3 % | 77.8 % | 82.6 % | 85.9 % | 0.9 % | 0.9 % |
-| Malay `ms` | 68.6 % | 71.0 % | 79.2 % | 82.7 % | 0.7 % | 0.6 % |
-| Norwegian `nb` | 75.3 % | 83.1 % | 62.4 % | 78.0 % | 1.1 % | 1.1 % |
-| Polish `pl` | 70.7 % | 68.7 % | 76.9 % | 73.5 % | 1.1 % | 1.1 % |
-| Romanian `ro` | 56.3 % | 62.8 % | 74.5 % | 74.5 % | 0.8 % | 1.0 % |
-| Slovak `sk` | 79.7 % | 83.6 % | 75.3 % | 80.8 % | 0.7 % | 0.6 % |
-| Swahili `sw` | 78.8 % | 71.2 % | 83.0 % | 83.5 % | 2.2 % | 2.7 % |
-| Swedish `sv` | 82.0 % | 87.1 % | 64.6 % | 76.7 % | 1.2 % | 1.3 % |
-| Thai `th` | 83.7 % | 89.5 % | 81.3 % | 86.2 % | 0.7 % | 0.8 % |
-| Turkish `tr` | 65.6 % | 70.6 % | 75.6 % | 82.0 % | 0.7 % | 0.7 % |
-| Ukrainian `uk` | 79.5 % | 79.7 % | 72.8 % | 78.0 % | 1.0 % | 0.9 % |
-| Vietnamese `vi` | 75.3 % | 84.9 % | 81.3 % | 90.2 % | 0.7 % | 0.8 % |
-| average | 73.3 % | 75.8 % | 73.7 % | 77.8 % | 0.9 % | 1.0 % |
+| Arabic `ar` | 69.7 % | 70.0 % | 58.6 % | 63.7 % | 0.4 % | 0.5 % |
+| Bulgarian `bg` | 72.8 % | 67.2 % | 71.7 % | 66.5 % | 0.5 % | 0.5 % |
+| Catalan `ca` | 90.3 % | 76.5 % | 84.1 % | 58.0 % | 0.3 % | 0.6 % |
+| Croatian `hr` | 80.2 % | 83.1 % | 79.8 % | 81.9 % | 1.0 % | 0.9 % |
+| Czech `cs` | 68.8 % | 66.9 % | 71.1 % | 68.5 % | 0.8 % | 0.9 % |
+| Danish `da` | 62.5 % | 64.4 % | 53.0 % | 51.7 % | 0.8 % | 1.0 % |
+| Dutch `nl` | 83.9 % | 85.6 % | 79.6 % | 82.6 % | 0.6 % | 0.3 % |
+| Filipino `fil` | 79.7 % | 82.5 % | 74.4 % | 81.4 % | 1.3 % | 1.0 % |
+| Finnish `fi` | 69.2 % | 77.4 % | 70.0 % | 74.4 % | 0.9 % | 0.8 % |
+| Greek `el` | 67.1 % | 71.5 % | 76.2 % | 74.2 % | 0.8 % | 1.1 % |
+| Hebrew `he` | 44.6 % | 54.5 % | 59.7 % | 62.7 % | 0.9 % | 0.7 % |
+| Hindi `hi` | 81.9 % | 81.8 % | 85.3 % | 83.3 % | 0.6 % | 0.5 % |
+| Hungarian `hu` | 72.9 % | 75.3 % | 69.4 % | 69.1 % | 1.0 % | 0.9 % |
+| Indonesian `id` | 73.3 % | 78.0 % | 82.6 % | 86.5 % | 0.9 % | 0.8 % |
+| Malay `ms` | 68.6 % | 71.6 % | 79.2 % | 78.6 % | 0.7 % | 0.6 % |
+| Norwegian `nb` | 75.3 % | 82.0 % | 62.4 % | 72.9 % | 1.1 % | 0.9 % |
+| Polish `pl` | 70.7 % | 65.3 % | 76.9 % | 64.7 % | 1.1 % | 1.3 % |
+| Romanian `ro` | 56.3 % | 63.1 % | 74.5 % | 76.3 % | 0.8 % | 0.6 % |
+| Slovak `sk` | 79.7 % | 82.3 % | 75.3 % | 80.6 % | 0.7 % | 0.6 % |
+| Swahili `sw` | 78.8 % | 73.6 % | 83.0 % | 84.9 % | 2.2 % | 2.3 % |
+| Swedish `sv` | 82.0 % | 85.3 % | 64.6 % | 74.7 % | 1.2 % | 1.2 % |
+| Thai `th` | 83.7 % | 86.1 % | 81.3 % | 84.3 % | 0.7 % | 0.6 % |
+| Turkish `tr` | 65.6 % | 65.8 % | 75.6 % | 70.1 % | 0.7 % | 1.0 % |
+| Ukrainian `uk` | 79.5 % | 79.5 % | 72.8 % | 71.1 % | 1.0 % | 0.9 % |
+| Vietnamese `vi` | 75.3 % | 82.4 % | 81.3 % | 87.5 % | 0.7 % | 0.6 % |
+| average | 73.3 % | 74.9 % | 73.7 % | 74.0 % | 0.9 % | 0.8 % |
 
-21 of the 25 catch more near sounds than before. Catalan loses most (90 to 71 %), then Dutch (84 to 73 %), Swahili (79 to
-71 %) and Polish (71 to 69 %). Networks for Dutch and Catalan alone, taught twice as long, were no better.
+18 of the 25 catch more near sounds than before, and the average rose by 1.6 points. Catalan loses most (90 to 76 % of the near sounds, 84 to 58 % of
+the missing or added ones), then Polish (71 to 65 % and 77 to 65 %) and Bulgarian (73 to 67 % and 72 to 66 %). Teaching the networks longer still
+caught more near sounds but fewer missing ones, so it was left out.
 
 ## Passed in 1.5.0
 

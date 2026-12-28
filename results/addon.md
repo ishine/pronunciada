@@ -25,60 +25,71 @@ corrects Ciada's rows, and a cut-down copy of those layers does the rest.
 The add-on comes with the package. Nothing is downloaded at run time.
 
 A recording of more than 20 seconds is heard in windows of 10 seconds with 2 more on each side. That keeps memory down: a
-recording of one minute takes @MIN@ GB where 1.6.0 took 2.3 GB.
+recording of one minute takes 1.2 GB where 1.6.0 took 2.3 GB.
 
 ## How it was made
 
 Those later layers hold 45 MB at 4 and 8 bits, more than the rest of the package together. Leaving out whole layers lost
-less than making every layer narrower: 10 of the 12 layers stay, each with the busier half of its feed-forward units. The cut network was then taught to give the whole model's answers, in its sound probabilities and in
-every layer that the scoring models read, with its weights rounded to 4 bits while it learned. The lessons were open
+less than making every layer narrower: 10 of the 12 layers stay, each with the busier half of its feed-forward units. The cut network was then taught to give the whole model's
+answers, in its sound probabilities and in every layer that the scoring models read, with its weights rounded to 4 bits
+while it learned. The lessons were open
 recordings: FLEURS, Common Voice, LibriSpeech, Multilingual LibriSpeech, VoxPopuli, AISHELL-1 and 3, Zeroth-Korean, RuLS
 and LibriVox, part of them with MUSAN speech, noise or a room mixed in ([licenses](../docs/LICENSING.md)). ZIPA is the only
 teacher. The one set of learners among them is the training half of speechocean762, without its grades. No synthetic
 voice was used, and Ciada's own weights were not touched.
 
-@NETS@
+The models that turn those rows into scores read other numbers than before, so the scoring networks ([judge.md](judge.md)),
+the accent model and the pass lines were fitted again. Each scoring network started from the one of 1.6.0 and saw the same
+kind of lessons: right readings, the same recordings with sounds or words of the text changed, and learners with their
+experts' grades. Two passes over them were too few. With six to ten passes the main network found 88.5 % of the slightly
+wrong words on practice recordings (87.2 % with two), with as many right words failed as
+in the last version on the 52 MB model, which found 85.9 %.
 
 ## Against 1.6.0
 
-Every benchmark was scored again on 27 December 2026. 1.6.0 was scored on the same recordings, and both versions use the pass line they come with.
+Every benchmark was scored again on 28 December 2026. 1.6.0 was scored on the same recordings, and both versions use the
+pass line they come with.
 
 Human graders and marked mistakes (higher is better):
 
 | test | measure | 1.6.0 | now |
 |---|---|---|---|
-| speechocean762, English | sounds, Pearson | 0.698 | 0.744 |
-| | words, Pearson | 0.672 | 0.718 |
+| speechocean762, English | sounds, Pearson | 0.698 | 0.741 |
+| | sounds, Spearman | 0.502 | 0.498 |
+| | words, Pearson | 0.672 | 0.715 |
 | | sentence accuracy, Pearson | 0.801 | 0.814 |
-| | sentence total, Pearson | 0.815 | 0.825 |
-| | sounds, Spearman | 0.502 | 0.500 |
-| OMPAL, Mandarin | sentence accuracy, Pearson | 0.696 | 0.707 |
-| | wrong characters, ROC AUC | 0.891 | 0.897 |
-| L2-ARCTIC, English | marked sounds, ROC AUC | 0.773 | 0.775 |
-| EpaDB, English | marked sounds, ROC AUC | 0.754 | 0.753 |
+| | sentence total, Pearson | 0.815 | 0.826 |
+| OMPAL, Mandarin | sentence accuracy, Pearson | 0.696 | 0.717 |
+| | wrong characters, ROC AUC | 0.891 | 0.902 |
+| L2-ARCTIC, English | marked sounds, ROC AUC | 0.773 | 0.753 |
+| EpaDB, English | marked sounds, ROC AUC | 0.754 | 0.747 |
+| L3HK, listeners' ratings | French, concordance | 0.561 | 0.564 |
+| | German, concordance | 0.531 | 0.595 |
+| | Spanish, concordance | 0.492 | 0.568 |
 
 Telling native speakers from learners by the sentence total (ROC AUC):
 
 | test | 1.6.0 | now |
 |---|---|---|
-| LeaP stories, English (4 native speakers) | 0.866 | 0.747 |
-| Speech Accent Archive, English | 0.862 | 0.832 |
-| Heroico, Spanish | 0.777 | 0.695 |
-| SPLLOC2, Spanish | 0.881 | 0.856 |
-| LeaP stories, German | 0.912 | 0.882 |
-| L2FOC, French | 0.916 | 0.916 |
-| L2FOC, Italian | 0.739 | 0.723 |
-| OMPAL, Mandarin | 0.956 | 0.950 |
+| LeaP stories, English (4 native speakers) | 0.866 | 0.777 |
+| Speech Accent Archive, English | 0.862 | 0.865 |
+| Heroico, Spanish | 0.777 | 0.732 |
+| SPLLOC2, Spanish | 0.881 | 0.888 |
+| LeaP stories, German | 0.912 | 0.939 |
+| L2FOC, French | 0.916 | 0.899 |
+| L2FOC, Italian | 0.739 | 0.752 |
+| OMPAL, Mandarin | 0.956 | 0.961 |
 
-So the grades are closer to those of teachers, and the total says less about who is a native speaker. The average over six
-languages of [learner_benchmark.md](learner_benchmark.md) went from 84.0 to 82.5 %. On the 84 comparisons with Azure
-([SCOREBOARD.md](SCOREBOARD.md)) 64 are significant wins (66 in 1.6.0) and none is a significant loss. In English,
-recordings that Common Voice's voters accepted or rejected are told apart less well (0.698, 0.749 before).
+The average over six languages of [learner_benchmark.md](learner_benchmark.md) went from 84.0 to 84.4 %. What got worse is
+the marked sounds of L2-ARCTIC and EpaDB, and telling native speakers from learners in LeaP's English stories and in
+Heroico. On the 84 comparisons with Azure ([SCOREBOARD.md](SCOREBOARD.md)) @AZ@ are significant wins (66 in 1.6.0) and none
+is a significant loss. In English, recordings that Common Voice's voters accepted or rejected are told apart a little less
+well (0.739, 0.749 before).
 
-Native speakers reading the right text: in English 96.5 % of the sentences of the FLEURS test pass, 99.3 % before. This is
-a real loss that the practice recordings did not show. On FLEURS validation, where some small settings of both versions were
-fitted, 98.2 % pass and 97.7 % did before. The other nine languages are within 0.8 points of 1.6.0 on the test. The 25 languages read by spelling rules are in
-[extended_languages.md](extended_languages.md#with-the-add-on).
+Native speakers reading the right text: in English 98.8 % of the sentences of the FLEURS test pass, 99.3 % before. The other
+nine languages are within 0.5 points of 1.6.0. The 25 languages read by spelling rules are in
+[extended_languages.md](extended_languages.md#with-the-add-on). Catalan, Polish and Bulgarian catch fewer of the slightly wrong words
+than before.
 
 Speed and size, the first 200 sentences of the speechocean762 test (3.4 seconds on average) on an Apple M3 Pro, audio decoding
 included. Three passes each, the two versions in turn, on 27 December 2026; the table has the middle one:
@@ -92,21 +103,11 @@ included. Three passes each, the two versions in turn, on 27 December 2026; the 
 
 Peak memory is 0.38 GB (0.40 GB before). The files on disk went from 131 to 106 MB, and Ciada is part of that.
 
-These tests are not fresh. Some of their numbers had been seen during the work, and after that the English sound scores, the
-accent model, the scoring networks, the add-on itself, the rule for words that were not said and the pass lines were
-changed. Each of those choices was made on practice recordings, none on a test.
-
-The rank order of English sounds was the one number that sent us back after a full count: it stood at 0.476, significantly
-behind OpenPronounce's distilled model (0.496). The experts give four sounds in five the full 2, so the order turns on
-whether a sound is below 2. A small head for that question now has a share of 0.15 in the grade
-(`bench/calib/train_sound_below2.py`), fitted on speechocean762's training half and weighted on 26 of its speakers who were
-kept out. The table above has the numbers after that change.
+These tests are not fresh. Most of them had been scored several times during the work, and the scoring networks, the accent
+model and the pass lines were changed in between. Each of those choices was made on practice recordings, none on a test. The
+last change, teaching the main scoring network longer, was chosen on practice recordings after a full count had
+been seen, and then everything it touches was counted once more.
 
 ## Against other tools
 
-Of the 163 comparisons with other tools in [learner_benchmark.md](learner_benchmark.md) and
-[SCOREBOARD.md](SCOREBOARD.md), 117 are significantly better, 45 have no significant difference and 1 is significantly
-worse. The one that is worse: French learners from Hong Kong (L3HK, 126 learners), ranked by how native they sound to
-listeners. Concordance is 0.503 against 0.579 for OpenPronounce 1.1.0 (p = 0.004), where 0.5 is chance; 1.6.0 had 0.561. The
-74 French learners of the fitting part do not show it (0.536 now, 0.538 in 1.6.0), so there was nothing to choose a remedy
-with, and none was fitted on the test.
+@TALLY@

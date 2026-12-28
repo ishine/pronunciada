@@ -50,7 +50,7 @@ ABSENT = (2.0, 1.0)
 # English, all kept out of the judge's training (results/judge.md). The languages with a network of their own share one
 # line, set on their practice recordings; Polish and Danish failed too many right words with it.
 STRICTER = {"word": {"core": 2.1, "en": 3.4, "zh": 2.0, "es": 1.4, "fr": 1.7, "de": 2.6, "it": 2.2, "pt": 2.0, "ru": 1.8,
-                     "extended": 1.0, "sw": 0.5, "own": -1.6, "pl": -2.6, "da": -2.2},
+                     "extended": 1.0, "sw": -0.4, "own": -1.6, "pl": -2.6, "da": -2.2},
             "sound": {"core": 1.6, "en": 2.4, "zh": 1.95, "fr": 1.3, "it": 1.3, "ru": 2.3, "extended": 1.5, "own": -0.8},
             "tone": {"core": 3.55, "extended": 3.55, "own": 3.55}}       # Mandarin (results/judge.md, Tones)
 # the same for a prompt of one word, set on single recorded words in six languages (Common Voice)

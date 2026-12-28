@@ -2,8 +2,8 @@
 
     python -m bench.learnerbench.run_pronunciada --variant q4|fp32 [--backbone FILE --name NAME] [--workers 3]
 
-q4 = the default 52 MB model (since 1.1.5); fp32 = the full ZIPA-small file (precision="fp32");
-int8 = the 71 MB file removed from the package in 1.1.5, kept here to reproduce earlier tables;
+q4 = the model the package comes with (Ciada and the add-on; the 52 MB file from 1.1.5 to 1.6.0);
+fp32 = the full ZIPA-small file and int8 = the 71 MB file, both only with older versions of the package;
 --backbone FILE sets PRONUNCIADA_BACKBONE for another backbone file (for example an on-device model),
 stored under the system name given with --name. Default settings otherwise. One Scorer per worker
 process, 1 ONNX thread each. Each item keeps:
