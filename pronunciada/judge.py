@@ -45,19 +45,14 @@ SINGLE = dict.fromkeys(("en", "de", "es", "fr", "it", "pt", "ru", "ja", "ko"), 0
 # what the log-odds that it was said at all (WordResult.present_prob) fall short of ABSENT[1]. Set on practice sentences
 # with a word put into the text that was not said: 80 % of those words fail instead of 69 %, as many right ones as before.
 ABSENT = (2.0, 1.0)
-# languages with a network of their own that needs nothing taken off
-_OWN_LINE = ("ar", "bg", "ca", "cs", "el", "fi", "fil", "he", "hi", "hr", "hu", "id", "ms", "nb", "nl", "pl", "ro", "sk", "sv",
-             "th", "tr", "uk", "vi")
 # taken off it for every word and every sound, so that about as many right ones fall under 0.5 as did before the
 # judge (words 1 in 80, sounds 1 in 350). Core: set on native recordings of the ten languages and on rated learners of
-# English, all kept out of the judge's training. For 1.6.0 the word line of the ten was set again, to flag as many right
-# native words as 1.5.0 did (results/judge.md). The languages read by spelling rules: set on their dev recordings.
+# English, all kept out of the judge's training (results/judge.md). The languages with a network of their own share one
+# line, set on their practice recordings; Polish and Danish failed too many right words with it.
 STRICTER = {"word": {"core": 2.3, "en": 3.4, "zh": 2.0, "es": 1.45, "fr": 1.7, "de": 2.55, "it": 2.2, "pt": 2.05, "ru": 1.9,
-                     "extended": 1.0, "sw": 0.5,
-                     **dict.fromkeys(_OWN_LINE, 0.0), "da": -0.5, "fi": 0.5, "id": 0.6, "nl": 0.6, "nb": 0.5, "ar": 0.3,
-                     "bg": 0.3, "hr": 0.3, "uk": 0.3, "ro": 0.3, "hu": 0.3, "hi": 0.3, "pl": -0.4, "el": -0.6, "th": -0.3},
-            "sound": {"core": 1.9, "en": 2.4, "fr": 1.15, "de": 2.05, "es": 1.6, "it": 1.4, "ko": 1.4, "extended": 1.5, "da": 0.0, **dict.fromkeys(_OWN_LINE, 0.0)},
-            "tone": {"core": 3.55, "extended": 3.55}}       # Mandarin (results/judge.md, Tones)
+                     "extended": 1.0, "sw": 0.5, "own": -1.6, "pl": -2.6, "da": -2.2},
+            "sound": {"core": 1.9, "en": 2.4, "fr": 1.15, "de": 2.05, "es": 1.6, "it": 1.4, "ko": 1.4, "extended": 1.5, "own": -0.8},
+            "tone": {"core": 3.55, "extended": 3.55, "own": 3.55}}       # Mandarin (results/judge.md, Tones)
 # the same for a prompt of one word, set on single recorded words in six languages (Common Voice)
 ONE_WORD = -0.75
 # with the network for single words: about as many right words fail as before (1.6.0 and after) on kept-out recordings of each
@@ -193,7 +188,7 @@ def stricter(kind: str, lang: str, tier: str, words: int = 2) -> float:
     if kind == "word" and words == 1:
         return OWN_ONE_WORD if lang in OWN else SINGLE_ONE_WORD.get(lang, ONE_WORD)
     t = STRICTER[kind]
-    return t.get(lang, t[tier])
+    return t.get(lang, t["own" if lang in OWN else tier])
 
 
 def judge(lp, emb: dict, track, ref, dur: float, threads: int = 1) -> dict | None:

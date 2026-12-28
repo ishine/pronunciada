@@ -26,72 +26,72 @@ Baseline scored 14454 records over 11304 audio files, 17.15 h of audio (speechoc
 
 | group | test | n | metric | Pronunciada [95 % CI] | ZIPA gop [95 % CI] | ZIPA match [95 % CI] | Δ vs gop [95 % CI] | p | verdict |
 |---|---|---|---|---|---|---|---|---|---|
-| speechocean762 | individual sounds | 47369 | Pearson | 0.744 [0.676, 0.787] | 0.435 [0.389, 0.481] | 0.347 [0.314, 0.378] | +0.310 [+0.274, +0.334] | 0.002 | ahead (significant) |
-| speechocean762 | words | 15967 | Pearson | 0.718 [0.649, 0.763] | 0.394 [0.336, 0.450] | 0.338 [0.291, 0.381] | +0.324 [+0.290, +0.353] | 0.002 | ahead (significant) |
-| speechocean762 | sentence accuracy | 2500 | Pearson | 0.814 [0.770, 0.847] | 0.583 [0.508, 0.640] | 0.601 [0.530, 0.655] | +0.232 [+0.185, +0.276] | 0.002 | ahead (significant) |
-| speechocean762 | sentence fluency | 2500 | Pearson | 0.844 [0.808, 0.871] | 0.561 [0.473, 0.638] | 0.584 [0.504, 0.640] | +0.283 [+0.203, +0.358] | 0.002 | ahead (significant) |
-| speechocean762 | sentence prosodic | 2500 | Pearson | 0.832 [0.795, 0.862] | 0.588 [0.508, 0.656] | 0.613 [0.540, 0.662] | +0.245 [+0.173, +0.310] | 0.002 | ahead (significant) |
-| speechocean762 | sentence total | 2500 | Pearson | 0.825 [0.784, 0.856] | 0.614 [0.538, 0.682] | 0.619 [0.552, 0.670] | +0.211 [+0.151, +0.265] | 0.002 | ahead (significant) |
-| learner errors | L2-ARCTIC test | 29760 | ROC AUC | 0.737 [0.684, 0.780] | 0.659 [0.586, 0.726] | 0.620 [0.562, 0.676] | +0.078 [+0.049, +0.112] | 0.002 | ahead (significant) |
-| learner errors | EpaDB test | 20665 | ROC AUC | 0.743 [0.729, 0.755] | 0.638 [0.614, 0.660] | 0.599 [0.578, 0.615] | +0.105 [+0.085, +0.129] | 0.002 | ahead (significant) |
+| speechocean762 | individual sounds | 47369 | Pearson | 0.741 [0.676, 0.784] | 0.435 [0.389, 0.481] | 0.347 [0.314, 0.378] | +0.306 [+0.272, +0.330] | 0.002 | ahead (significant) |
+| speechocean762 | words | 15967 | Pearson | 0.715 [0.645, 0.762] | 0.394 [0.336, 0.450] | 0.338 [0.291, 0.381] | +0.321 [+0.290, +0.348] | 0.002 | ahead (significant) |
+| speechocean762 | sentence accuracy | 2500 | Pearson | 0.814 [0.769, 0.847] | 0.583 [0.508, 0.640] | 0.601 [0.530, 0.655] | +0.231 [+0.183, +0.276] | 0.002 | ahead (significant) |
+| speechocean762 | sentence fluency | 2500 | Pearson | 0.840 [0.801, 0.869] | 0.561 [0.473, 0.638] | 0.584 [0.504, 0.640] | +0.279 [+0.194, +0.357] | 0.002 | ahead (significant) |
+| speechocean762 | sentence prosodic | 2500 | Pearson | 0.829 [0.790, 0.862] | 0.588 [0.508, 0.656] | 0.613 [0.540, 0.662] | +0.242 [+0.165, +0.313] | 0.002 | ahead (significant) |
+| speechocean762 | sentence total | 2500 | Pearson | 0.826 [0.785, 0.857] | 0.614 [0.538, 0.682] | 0.619 [0.552, 0.670] | +0.212 [+0.148, +0.265] | 0.002 | ahead (significant) |
+| learner errors | L2-ARCTIC test | 29760 | ROC AUC | 0.715 [0.650, 0.764] | 0.659 [0.586, 0.726] | 0.620 [0.562, 0.676] | +0.056 [+0.030, +0.085] | 0.002 | ahead (significant) |
+| learner errors | EpaDB test | 20665 | ROC AUC | 0.740 [0.726, 0.753] | 0.638 [0.614, 0.660] | 0.599 [0.578, 0.615] | +0.101 [+0.084, +0.122] | 0.002 | ahead (significant) |
 | coaching | precision at 'careful' recall (0.234) | 47015 | precision | 0.771 [0.724, 0.813] | 0.522 [0.468, 0.569] | 0.375 [0.340, 0.410] | +0.249 [+0.224, +0.277] | 0.002 | ahead (significant) |
 | coaching | precision at 'balanced' recall (0.366) | 47015 | precision | 0.674 [0.628, 0.713] | 0.465 [0.422, 0.505] | 0.375 [0.340, 0.410] | +0.209 [+0.186, +0.232] | 0.002 | ahead (significant) |
 | coaching | precision at 'eager' recall (0.497) | 47015 | precision | 0.559 [0.518, 0.599] | 0.404 [0.368, 0.435] | 0.375 [0.340, 0.410] | +0.155 [+0.136, +0.174] | 0.002 | ahead (significant) |
 | coaching | precision-recall AUC | 47015 | average precision | 0.572 [0.512, 0.624] | 0.393 [0.347, 0.437] | 0.288 [0.255, 0.321] | +0.179 [+0.157, +0.197] | 0.002 | ahead (significant) |
-| OMPAL | word: any error | 8156 | ROC AUC | 0.897 [0.870, 0.923] | 0.602 [0.560, 0.644] | 0.590 [0.556, 0.630] | +0.295 [+0.260, +0.335] | < 0.001 | ahead (significant) |
-| OMPAL | word: tone-only error | 8156 | ROC AUC | 0.900 [0.875, 0.926] | 0.552 [0.506, 0.592] | 0.541 [0.509, 0.569] | +0.348 [+0.320, +0.394] | < 0.001 | ahead (significant) |
-| OMPAL | word: consonant / vowel error | 8156 | ROC AUC | 0.881 [0.842, 0.918] | 0.839 [0.787, 0.882] | 0.823 [0.770, 0.863] | +0.042 [+0.011, +0.081] | 0.01 | ahead (significant) |
-| OMPAL | sentence accuracy | 663 | Pearson | 0.707 [0.579, 0.797] | 0.302 [0.086, 0.426] | 0.270 [0.091, 0.356] | +0.406 [+0.272, +0.586] | < 0.001 | ahead (significant) |
-| swap benchmark | en far AUC | 150 | AUC | 0.996 [0.993, 0.998] | 0.995 [0.992, 0.997] | 0.984 [0.979, 0.988] | +0.001 [-0.000, +0.003] | 0.17 | ahead (not significant) |
-| swap benchmark | en near AUC | 150 | AUC | 0.980 [0.968, 0.990] | 0.963 [0.953, 0.971] | 0.885 [0.868, 0.901] | +0.017 [+0.006, +0.028] | 0.010 | ahead (significant) |
-| swap benchmark | en near hit@5 % | 150 | % | 0.947 [0.900, 0.980] | 0.853 [0.767, 0.907] | 0.082 [0.043, 0.129] | +0.093 [+0.040, +0.173] | 0.004 | ahead (significant) |
-| swap benchmark | zh far AUC | 150 | AUC | 0.992 [0.988, 0.995] | 0.993 [0.990, 0.995] | 0.977 [0.971, 0.983] | -0.001 [-0.004, +0.002] | 0.49 | behind (not significant) |
-| swap benchmark | zh near AUC | 150 | AUC | 0.984 [0.974, 0.991] | 0.961 [0.943, 0.973] | 0.911 [0.890, 0.929] | +0.024 [+0.010, +0.039] | 0.002 | ahead (significant) |
-| swap benchmark | zh near hit@5 % | 150 | % | 0.947 [0.907, 0.980] | 0.827 [0.760, 0.893] | 0.356 [0.271, 0.440] | +0.120 [+0.053, +0.180] | 0.002 | ahead (significant) |
-| tone swaps | zh tone AUC | 150 | ROC AUC | 0.908 [0.885, 0.927] | 0.5 (blind) | 0.5 (blind) | +0.408 [+0.385, +0.427] | 0.002 | ahead (significant) |
-| swap benchmark | ja far AUC | 149 | AUC | 0.997 [0.996, 0.999] | 0.987 [0.973, 0.996] | 0.949 [0.934, 0.960] | +0.011 [+0.002, +0.024] | 0.002 | ahead (significant) |
-| swap benchmark | ja near AUC | 150 | AUC | 0.979 [0.968, 0.987] | 0.898 [0.877, 0.918] | 0.732 [0.703, 0.761] | +0.081 [+0.062, +0.101] | 0.002 | ahead (significant) |
-| swap benchmark | ja near hit@5 % | 150 | % | 0.913 [0.860, 0.953] | 0.367 [0.287, 0.493] | 0.050 [0.013, 0.106] | +0.547 [+0.420, +0.633] | 0.002 | ahead (significant) |
-| swap benchmark | es far AUC | 150 | AUC | 0.999 [0.999, 1.000] | 0.998 [0.996, 0.999] | 0.989 [0.986, 0.993] | +0.002 [+0.001, +0.003] | 0.002 | ahead (significant) |
-| swap benchmark | es near AUC | 150 | AUC | 0.997 [0.995, 0.999] | 0.915 [0.896, 0.933] | 0.810 [0.784, 0.832] | +0.082 [+0.065, +0.102] | 0.002 | ahead (significant) |
-| swap benchmark | es near hit@5 % | 150 | % | 0.987 [0.960, 1.000] | 0.380 [0.253, 0.487] | 0.091 [0.052, 0.137] | +0.607 [+0.500, +0.733] | 0.002 | ahead (significant) |
-| swap benchmark | fr far AUC | 150 | AUC | 0.998 [0.997, 0.999] | 0.996 [0.994, 0.997] | 0.970 [0.964, 0.976] | +0.003 [+0.001, +0.004] | 0.006 | ahead (significant) |
-| swap benchmark | fr near AUC | 150 | AUC | 0.987 [0.974, 0.994] | 0.932 [0.918, 0.945] | 0.816 [0.797, 0.836] | +0.055 [+0.039, +0.070] | 0.002 | ahead (significant) |
-| swap benchmark | fr near hit@5 % | 150 | % | 0.967 [0.913, 0.993] | 0.500 [0.393, 0.600] | 0.193 [0.125, 0.253] | +0.467 [+0.360, +0.567] | 0.002 | ahead (significant) |
-| swap benchmark | de far AUC | 150 | AUC | 0.998 [0.997, 0.999] | 0.990 [0.986, 0.993] | 0.982 [0.976, 0.987] | +0.008 [+0.005, +0.012] | 0.002 | ahead (significant) |
-| swap benchmark | de near AUC | 150 | AUC | 0.980 [0.965, 0.993] | 0.856 [0.831, 0.878] | 0.729 [0.699, 0.756] | +0.124 [+0.101, +0.150] | 0.002 | ahead (significant) |
-| swap benchmark | de near hit@5 % | 150 | % | 0.960 [0.927, 0.987] | 0.240 [0.160, 0.353] | 0.204 [0.140, 0.260] | +0.720 [+0.613, +0.800] | 0.002 | ahead (significant) |
-| swap benchmark | it far AUC | 150 | AUC | 0.999 [0.999, 1.000] | 0.999 [0.998, 0.999] | 0.978 [0.973, 0.982] | +0.001 [-0.000, +0.002] | 0.13 | ahead (not significant) |
-| swap benchmark | it near AUC | 150 | AUC | 0.992 [0.982, 0.997] | 0.951 [0.935, 0.965] | 0.837 [0.820, 0.854] | +0.040 [+0.025, +0.056] | 0.002 | ahead (significant) |
-| swap benchmark | it near hit@5 % | 150 | % | 0.960 [0.920, 0.987] | 0.733 [0.613, 0.833] | 0.065 [0.033, 0.103] | +0.227 [+0.127, +0.340] | 0.002 | ahead (significant) |
-| swap benchmark | pt far AUC | 150 | AUC | 0.999 [0.998, 1.000] | 0.996 [0.994, 0.998] | 0.966 [0.960, 0.972] | +0.003 [+0.002, +0.005] | 0.002 | ahead (significant) |
-| swap benchmark | pt near AUC | 150 | AUC | 0.985 [0.973, 0.994] | 0.920 [0.895, 0.941] | 0.782 [0.755, 0.807] | +0.065 [+0.049, +0.082] | 0.002 | ahead (significant) |
-| swap benchmark | pt near hit@5 % | 150 | % | 0.933 [0.893, 0.973] | 0.540 [0.453, 0.653] | 0.183 [0.108, 0.253] | +0.393 [+0.293, +0.480] | 0.002 | ahead (significant) |
-| swap benchmark | ru far AUC | 150 | AUC | 0.997 [0.995, 0.999] | 0.992 [0.989, 0.995] | 0.959 [0.950, 0.967] | +0.005 [+0.003, +0.007] | 0.002 | ahead (significant) |
-| swap benchmark | ru near AUC | 150 | AUC | 0.954 [0.934, 0.971] | 0.858 [0.830, 0.885] | 0.716 [0.682, 0.747] | +0.095 [+0.070, +0.120] | 0.002 | ahead (significant) |
-| swap benchmark | ru near hit@5 % | 150 | % | 0.813 [0.753, 0.880] | 0.380 [0.300, 0.473] | 0.112 [0.048, 0.175] | +0.433 [+0.333, +0.520] | 0.002 | ahead (significant) |
-| swap benchmark | ko far AUC | 150 | AUC | 0.994 [0.985, 1.000] | 0.993 [0.988, 0.997] | 0.972 [0.961, 0.981] | +0.001 [-0.004, +0.005] | 0.64 | ahead (not significant) |
-| swap benchmark | ko near AUC | 150 | AUC | 0.973 [0.956, 0.986] | 0.838 [0.805, 0.869] | 0.695 [0.657, 0.731] | +0.135 [+0.109, +0.162] | 0.002 | ahead (significant) |
-| swap benchmark | ko near hit@5 % | 150 | % | 0.893 [0.840, 0.940] | 0.300 [0.220, 0.433] | 0.142 [0.095, 0.201] | +0.593 [+0.473, +0.680] | 0.002 | ahead (significant) |
-| cv-real test A | en/A | 400 | ROC AUC | 0.698 [0.645, 0.749] | 0.721 [0.669, 0.771] | 0.690 [0.638, 0.742] | -0.023 [-0.061, +0.013] | 0.23 | behind (not significant) |
-| cv-real test B | en/B | 260 | ROC AUC | 0.570 [0.498, 0.640] | 0.543 [0.471, 0.615] | 0.517 [0.443, 0.593] | +0.026 [-0.037, +0.091] | 0.42 | ahead (not significant) |
-| cv-real test A | zh-CN/A | 386 | ROC AUC | 0.759 [0.709, 0.808] | 0.719 [0.666, 0.771] | 0.739 [0.687, 0.790] | +0.040 [+0.009, +0.072] | 0.01 | ahead (significant) |
-| cv-real test A | zh-TW/A | 400 | ROC AUC | 0.878 [0.842, 0.911] | 0.845 [0.802, 0.884] | 0.842 [0.801, 0.881] | +0.033 [+0.003, +0.064] | 0.03 | ahead (significant) |
-| cv-real test A | ja/A | 390 | ROC AUC | 0.807 [0.755, 0.852] | 0.734 [0.674, 0.788] | 0.751 [0.700, 0.799] | +0.073 [+0.042, +0.105] | < 0.001 | ahead (significant) |
-| cv-real test A | es/A | 396 | ROC AUC | 0.772 [0.725, 0.814] | 0.683 [0.632, 0.734] | 0.706 [0.655, 0.758] | +0.090 [+0.033, +0.149] | 0.004 | ahead (significant) |
-| cv-real test A | fr/A | 396 | ROC AUC | 0.808 [0.765, 0.847] | 0.766 [0.717, 0.814] | 0.790 [0.744, 0.833] | +0.042 [+0.006, +0.078] | 0.02 | ahead (significant) |
-| cv-real test A | de/A | 396 | ROC AUC | 0.800 [0.757, 0.844] | 0.628 [0.572, 0.683] | 0.698 [0.645, 0.747] | +0.173 [+0.117, +0.229] | < 0.001 | ahead (significant) |
-| cv-real test B | de/B | 102 | ROC AUC | 0.649 [0.552, 0.740] | 0.539 [0.409, 0.662] | 0.588 [0.482, 0.696] | +0.109 [-0.045, +0.265] | 0.16 | ahead (not significant) |
-| cv-real test A | it/A | 398 | ROC AUC | 0.780 [0.734, 0.824] | 0.715 [0.662, 0.767] | 0.716 [0.667, 0.766] | +0.065 [+0.029, +0.102] | < 0.001 | ahead (significant) |
-| cv-real test A | pt/A | 400 | ROC AUC | 0.787 [0.740, 0.831] | 0.687 [0.635, 0.739] | 0.722 [0.673, 0.771] | +0.100 [+0.058, +0.143] | < 0.001 | ahead (significant) |
-| cv-real test A | ru/A | 400 | ROC AUC | 0.825 [0.784, 0.865] | 0.756 [0.707, 0.805] | 0.730 [0.680, 0.779] | +0.068 [+0.030, +0.109] | < 0.001 | ahead (significant) |
-| cv-real test A | ko/A | 22 | ROC AUC | 0.793 [0.564, 0.964] | 0.826 [0.615, 0.985] | 0.860 [0.667, 1.000] | -0.033 [-0.255, +0.141] | 0.83 | behind (not significant) |
+| OMPAL | word: any error | 8156 | ROC AUC | 0.902 [0.875, 0.927] | 0.602 [0.560, 0.644] | 0.590 [0.556, 0.630] | +0.299 [+0.262, +0.340] | < 0.001 | ahead (significant) |
+| OMPAL | word: tone-only error | 8156 | ROC AUC | 0.904 [0.878, 0.930] | 0.552 [0.506, 0.592] | 0.541 [0.509, 0.569] | +0.351 [+0.323, +0.397] | < 0.001 | ahead (significant) |
+| OMPAL | word: consonant / vowel error | 8156 | ROC AUC | 0.893 [0.858, 0.924] | 0.839 [0.787, 0.882] | 0.823 [0.770, 0.863] | +0.053 [+0.025, +0.096] | 0.002 | ahead (significant) |
+| OMPAL | sentence accuracy | 663 | Pearson | 0.717 [0.598, 0.800] | 0.302 [0.086, 0.426] | 0.270 [0.091, 0.356] | +0.416 [+0.290, +0.593] | < 0.001 | ahead (significant) |
+| swap benchmark | en far AUC | 150 | AUC | 0.995 [0.991, 0.997] | 0.995 [0.992, 0.997] | 0.984 [0.979, 0.988] | -0.000 [-0.002, +0.002] | 0.73 | level |
+| swap benchmark | en near AUC | 150 | AUC | 0.991 [0.985, 0.995] | 0.963 [0.953, 0.971] | 0.885 [0.868, 0.901] | +0.028 [+0.022, +0.035] | 0.002 | ahead (significant) |
+| swap benchmark | en near hit@5 % | 150 | % | 0.993 [0.973, 1.000] | 0.853 [0.767, 0.907] | 0.082 [0.043, 0.129] | +0.140 [+0.087, +0.227] | 0.002 | ahead (significant) |
+| swap benchmark | zh far AUC | 150 | AUC | 0.993 [0.990, 0.996] | 0.993 [0.990, 0.995] | 0.977 [0.971, 0.983] | +0.000 [-0.002, +0.003] | 0.78 | level |
+| swap benchmark | zh near AUC | 150 | AUC | 0.989 [0.982, 0.994] | 0.961 [0.943, 0.973] | 0.911 [0.890, 0.929] | +0.028 [+0.016, +0.044] | 0.002 | ahead (significant) |
+| swap benchmark | zh near hit@5 % | 150 | % | 0.967 [0.940, 0.993] | 0.827 [0.760, 0.893] | 0.356 [0.271, 0.440] | +0.140 [+0.080, +0.200] | 0.002 | ahead (significant) |
+| tone swaps | zh tone AUC | 150 | ROC AUC | 0.908 [0.886, 0.928] | 0.5 (blind) | 0.5 (blind) | +0.408 [+0.386, +0.428] | 0.002 | ahead (significant) |
+| swap benchmark | ja far AUC | 149 | AUC | 0.997 [0.994, 0.999] | 0.987 [0.973, 0.996] | 0.949 [0.934, 0.960] | +0.011 [+0.002, +0.023] | 0.002 | ahead (significant) |
+| swap benchmark | ja near AUC | 150 | AUC | 0.979 [0.969, 0.988] | 0.898 [0.877, 0.918] | 0.732 [0.703, 0.761] | +0.081 [+0.063, +0.100] | 0.002 | ahead (significant) |
+| swap benchmark | ja near hit@5 % | 150 | % | 0.907 [0.853, 0.953] | 0.367 [0.287, 0.493] | 0.050 [0.013, 0.106] | +0.540 [+0.413, +0.627] | 0.002 | ahead (significant) |
+| swap benchmark | es far AUC | 150 | AUC | 0.998 [0.997, 0.999] | 0.998 [0.996, 0.999] | 0.989 [0.986, 0.993] | +0.001 [-0.001, +0.002] | 0.44 | ahead (not significant) |
+| swap benchmark | es near AUC | 150 | AUC | 0.997 [0.994, 0.998] | 0.915 [0.896, 0.933] | 0.810 [0.784, 0.832] | +0.081 [+0.064, +0.101] | 0.002 | ahead (significant) |
+| swap benchmark | es near hit@5 % | 150 | % | 1.000 [1.000, 1.000] | 0.380 [0.253, 0.487] | 0.091 [0.052, 0.137] | +0.620 [+0.513, +0.747] | 0.002 | ahead (significant) |
+| swap benchmark | fr far AUC | 150 | AUC | 0.997 [0.995, 0.998] | 0.996 [0.994, 0.997] | 0.970 [0.964, 0.976] | +0.001 [-0.001, +0.003] | 0.18 | ahead (not significant) |
+| swap benchmark | fr near AUC | 150 | AUC | 0.992 [0.987, 0.996] | 0.932 [0.918, 0.945] | 0.816 [0.797, 0.836] | +0.060 [+0.049, +0.073] | 0.002 | ahead (significant) |
+| swap benchmark | fr near hit@5 % | 150 | % | 0.980 [0.953, 1.000] | 0.500 [0.393, 0.600] | 0.193 [0.125, 0.253] | +0.480 [+0.387, +0.580] | 0.002 | ahead (significant) |
+| swap benchmark | de far AUC | 150 | AUC | 0.998 [0.996, 0.999] | 0.990 [0.986, 0.993] | 0.982 [0.976, 0.987] | +0.008 [+0.004, +0.012] | 0.002 | ahead (significant) |
+| swap benchmark | de near AUC | 150 | AUC | 0.987 [0.978, 0.995] | 0.856 [0.831, 0.878] | 0.729 [0.699, 0.756] | +0.132 [+0.109, +0.155] | 0.002 | ahead (significant) |
+| swap benchmark | de near hit@5 % | 150 | % | 0.960 [0.927, 0.987] | 0.240 [0.160, 0.353] | 0.204 [0.140, 0.260] | +0.720 [+0.607, +0.807] | 0.002 | ahead (significant) |
+| swap benchmark | it far AUC | 150 | AUC | 0.999 [0.999, 1.000] | 0.999 [0.998, 0.999] | 0.978 [0.973, 0.982] | +0.001 [-0.000, +0.002] | 0.11 | ahead (not significant) |
+| swap benchmark | it near AUC | 150 | AUC | 0.996 [0.994, 0.998] | 0.951 [0.935, 0.965] | 0.837 [0.820, 0.854] | +0.045 [+0.032, +0.061] | 0.002 | ahead (significant) |
+| swap benchmark | it near hit@5 % | 150 | % | 0.980 [0.960, 1.000] | 0.733 [0.613, 0.833] | 0.065 [0.033, 0.103] | +0.247 [+0.153, +0.367] | 0.002 | ahead (significant) |
+| swap benchmark | pt far AUC | 150 | AUC | 0.999 [0.998, 1.000] | 0.996 [0.994, 0.998] | 0.966 [0.960, 0.972] | +0.003 [+0.001, +0.005] | 0.004 | ahead (significant) |
+| swap benchmark | pt near AUC | 150 | AUC | 0.984 [0.973, 0.993] | 0.920 [0.895, 0.941] | 0.782 [0.755, 0.807] | +0.064 [+0.048, +0.081] | 0.002 | ahead (significant) |
+| swap benchmark | pt near hit@5 % | 150 | % | 0.920 [0.880, 0.960] | 0.540 [0.453, 0.653] | 0.183 [0.108, 0.253] | +0.380 [+0.273, +0.467] | 0.002 | ahead (significant) |
+| swap benchmark | ru far AUC | 150 | AUC | 0.997 [0.994, 0.999] | 0.992 [0.989, 0.995] | 0.959 [0.950, 0.967] | +0.004 [+0.002, +0.007] | 0.002 | ahead (significant) |
+| swap benchmark | ru near AUC | 150 | AUC | 0.953 [0.933, 0.970] | 0.858 [0.830, 0.885] | 0.716 [0.682, 0.747] | +0.095 [+0.075, +0.116] | 0.002 | ahead (significant) |
+| swap benchmark | ru near hit@5 % | 150 | % | 0.813 [0.747, 0.873] | 0.380 [0.300, 0.473] | 0.112 [0.048, 0.175] | +0.433 [+0.333, +0.507] | 0.002 | ahead (significant) |
+| swap benchmark | ko far AUC | 150 | AUC | 0.996 [0.989, 1.000] | 0.993 [0.988, 0.997] | 0.972 [0.961, 0.981] | +0.002 [-0.000, +0.005] | 0.06 | ahead (not significant) |
+| swap benchmark | ko near AUC | 150 | AUC | 0.973 [0.958, 0.985] | 0.838 [0.805, 0.869] | 0.695 [0.657, 0.731] | +0.135 [+0.109, +0.162] | 0.002 | ahead (significant) |
+| swap benchmark | ko near hit@5 % | 150 | % | 0.887 [0.820, 0.940] | 0.300 [0.220, 0.433] | 0.142 [0.095, 0.201] | +0.587 [+0.467, +0.667] | 0.002 | ahead (significant) |
+| cv-real test A | en/A | 400 | ROC AUC | 0.739 [0.688, 0.788] | 0.721 [0.669, 0.771] | 0.690 [0.638, 0.742] | +0.018 [-0.009, +0.045] | 0.19 | ahead (not significant) |
+| cv-real test B | en/B | 260 | ROC AUC | 0.526 [0.451, 0.600] | 0.543 [0.471, 0.615] | 0.517 [0.443, 0.593] | -0.017 [-0.064, +0.031] | 0.45 | behind (not significant) |
+| cv-real test A | zh-CN/A | 386 | ROC AUC | 0.762 [0.710, 0.811] | 0.719 [0.666, 0.771] | 0.739 [0.687, 0.790] | +0.044 [+0.014, +0.072] | 0.003 | ahead (significant) |
+| cv-real test A | zh-TW/A | 400 | ROC AUC | 0.882 [0.849, 0.914] | 0.845 [0.802, 0.884] | 0.842 [0.801, 0.881] | +0.038 [+0.011, +0.068] | 0.007 | ahead (significant) |
+| cv-real test A | ja/A | 390 | ROC AUC | 0.807 [0.757, 0.853] | 0.734 [0.674, 0.788] | 0.751 [0.700, 0.799] | +0.074 [+0.043, +0.107] | < 0.001 | ahead (significant) |
+| cv-real test A | es/A | 396 | ROC AUC | 0.795 [0.750, 0.839] | 0.683 [0.632, 0.734] | 0.706 [0.655, 0.758] | +0.112 [+0.059, +0.167] | < 0.001 | ahead (significant) |
+| cv-real test A | fr/A | 396 | ROC AUC | 0.827 [0.787, 0.866] | 0.766 [0.717, 0.814] | 0.790 [0.744, 0.833] | +0.061 [+0.031, +0.096] | < 0.001 | ahead (significant) |
+| cv-real test A | de/A | 396 | ROC AUC | 0.834 [0.794, 0.875] | 0.628 [0.572, 0.683] | 0.698 [0.645, 0.747] | +0.206 [+0.156, +0.261] | < 0.001 | ahead (significant) |
+| cv-real test B | de/B | 102 | ROC AUC | 0.545 [0.438, 0.646] | 0.539 [0.409, 0.662] | 0.588 [0.482, 0.696] | +0.006 [-0.129, +0.137] | 0.92 | ahead (not significant) |
+| cv-real test A | it/A | 398 | ROC AUC | 0.783 [0.736, 0.827] | 0.715 [0.662, 0.767] | 0.716 [0.667, 0.766] | +0.069 [+0.037, +0.101] | < 0.001 | ahead (significant) |
+| cv-real test A | pt/A | 400 | ROC AUC | 0.773 [0.726, 0.819] | 0.687 [0.635, 0.739] | 0.722 [0.673, 0.771] | +0.085 [+0.047, +0.127] | < 0.001 | ahead (significant) |
+| cv-real test A | ru/A | 400 | ROC AUC | 0.818 [0.775, 0.858] | 0.756 [0.707, 0.805] | 0.730 [0.680, 0.779] | +0.062 [+0.025, +0.100] | 0.002 | ahead (significant) |
+| cv-real test A | ko/A | 22 | ROC AUC | 0.769 [0.531, 0.959] | 0.826 [0.615, 0.985] | 0.860 [0.667, 1.000] | -0.058 [-0.269, +0.100] | 0.64 | behind (not significant) |
 
-Tally over 60 rows (Pronunciada vs gop, p < 0.05): significantly ahead 52, not different 8, significantly behind 0.
+Tally over 60 rows (Pronunciada vs gop, p < 0.05): significantly ahead 50, not different 10, significantly behind 0.
 
-Rows where the gop baseline equals or beats Pronunciada: swap benchmark zh far AUC (Δ -0.001, p 0.49); cv-real test A en/A (Δ -0.023, p 0.23); cv-real test A ko/A (Δ -0.033, p 0.83).
+Rows where the gop baseline equals or beats Pronunciada: swap benchmark en far AUC (Δ -0.000, p 0.73); cv-real test B en/B (Δ -0.017, p 0.45); cv-real test A ko/A (Δ -0.058, p 0.64).
 
-Rows where the match baseline equals or beats Pronunciada: cv-real test A ko/A.
+Rows where the match baseline equals or beats Pronunciada: cv-real test B de/B; cv-real test A ko/A.
 
 ## Rank check (Spearman)
 
@@ -99,13 +99,13 @@ GOP scores are unbounded log-posteriors with a floor, so Pearson could understat
 
 | group | test | n | Pronunciada [95 % CI] | ZIPA gop [95 % CI] | ZIPA match [95 % CI] | Δ vs gop [95 % CI] | p | verdict |
 |---|---|---|---|---|---|---|---|---|
-| speechocean762 | individual sounds | 47369 | 0.500 [0.469, 0.533] | 0.309 [0.276, 0.339] | 0.317 [0.286, 0.346] | +0.192 [+0.179, +0.206] | 0.002 | ahead (significant) |
-| speechocean762 | words | 15967 | 0.443 [0.388, 0.494] | 0.350 [0.308, 0.390] | 0.339 [0.299, 0.376] | +0.093 [+0.075, +0.112] | 0.002 | ahead (significant) |
-| speechocean762 | sentence accuracy | 2500 | 0.755 [0.699, 0.800] | 0.606 [0.543, 0.658] | 0.614 [0.547, 0.666] | +0.149 [+0.118, +0.180] | 0.002 | ahead (significant) |
-| speechocean762 | sentence fluency | 2500 | 0.810 [0.759, 0.847] | 0.541 [0.455, 0.609] | 0.574 [0.488, 0.638] | +0.269 [+0.225, +0.321] | 0.002 | ahead (significant) |
-| speechocean762 | sentence prosodic | 2500 | 0.798 [0.742, 0.839] | 0.568 [0.486, 0.630] | 0.603 [0.524, 0.660] | +0.230 [+0.189, +0.277] | 0.002 | ahead (significant) |
-| speechocean762 | sentence total | 2500 | 0.773 [0.720, 0.815] | 0.619 [0.553, 0.670] | 0.627 [0.558, 0.677] | +0.154 [+0.122, +0.190] | 0.002 | ahead (significant) |
-| OMPAL | sentence accuracy | 663 | 0.713 [0.557, 0.824] | 0.308 [0.068, 0.468] | 0.295 [0.094, 0.426] | +0.405 [+0.270, +0.562] | < 0.001 | ahead (significant) |
+| speechocean762 | individual sounds | 47369 | 0.498 [0.467, 0.530] | 0.309 [0.276, 0.339] | 0.317 [0.286, 0.346] | +0.189 [+0.177, +0.202] | 0.002 | ahead (significant) |
+| speechocean762 | words | 15967 | 0.444 [0.389, 0.494] | 0.350 [0.308, 0.390] | 0.339 [0.299, 0.376] | +0.093 [+0.077, +0.113] | 0.002 | ahead (significant) |
+| speechocean762 | sentence accuracy | 2500 | 0.764 [0.711, 0.806] | 0.606 [0.543, 0.658] | 0.614 [0.547, 0.666] | +0.158 [+0.127, +0.188] | 0.002 | ahead (significant) |
+| speechocean762 | sentence fluency | 2500 | 0.810 [0.760, 0.847] | 0.541 [0.455, 0.609] | 0.574 [0.488, 0.638] | +0.269 [+0.225, +0.320] | 0.002 | ahead (significant) |
+| speechocean762 | sentence prosodic | 2500 | 0.803 [0.750, 0.843] | 0.568 [0.486, 0.630] | 0.603 [0.524, 0.660] | +0.235 [+0.195, +0.282] | 0.002 | ahead (significant) |
+| speechocean762 | sentence total | 2500 | 0.783 [0.732, 0.824] | 0.619 [0.553, 0.670] | 0.627 [0.558, 0.677] | +0.164 [+0.133, +0.198] | 0.002 | ahead (significant) |
+| OMPAL | sentence accuracy | 663 | 0.724 [0.577, 0.826] | 0.308 [0.068, 0.468] | 0.295 [0.094, 0.426] | +0.416 [+0.285, +0.574] | < 0.001 | ahead (significant) |
 
 ## Notes per test
 
@@ -150,7 +150,7 @@ GOP scores are unbounded log-posteriors with a floor, so Pearson could understat
  "OMPAL": {
   "baseline_words_unplaced": 0,
   "units": 8156,
-  "ours_cache": "tone_zh_v3z-c0168a11__6537e639f498e048"
+  "ours_cache": "tone_zh_v3z-c0168a11__b92124fd5609f1df"
  },
  "swap benchmark": {
   "tone_records": 150,
@@ -197,7 +197,7 @@ GOP scores are unbounded log-posteriors with a floor, so Pearson could understat
   }
  },
  "cv-real": {
-  "ours_fingerprint": "6537e639f498e048",
+  "ours_fingerprint": "b92124fd5609f1df",
   "en/A": {
    "n": 400,
    "baseline_failed": 0,
