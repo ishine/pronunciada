@@ -23,8 +23,8 @@ sentences was kept out to choose settings on. `PRONUNCIADA_JUDGE=0` turns the ne
 The scoring networks read the inner rows of the speech model, so with Ciada and the add-on in its place
 ([addon.md](addon.md)) they were all taught again. Everything in this section was measured and chosen on practice recordings.
 
-English and Mandarin have files of their own because the rated learners are in those two languages. `judge.onnx` was taught on with
-them, and the result was kept where speakers that no network had heard were graded better. Correlation with the raters, or area for
+English and Mandarin have files of their own because the rated learners are in those two languages. When that was decided, on
+an earlier add-on of 10 MB, speakers that no network had heard were graded better by them. Correlation with the raters, or area for
 wrong Mandarin sounds and tones:
 
 | kept-out speakers | `judge.onnx` | own file |
@@ -33,25 +33,37 @@ wrong Mandarin sounds and tones:
 | Mandarin: wrong sounds / wrong tones, area (6 speakers of OMPAL's development half) | .887 / .901 | .925 / .924 |
 | Mandarin: sentence accuracy (the same) | .659 | .759 |
 
+**More lessons.** `judge.onnx` was first taught on for two passes over the lessons, then again for eight. The table compares them with
+the last version on the 52 MB model, on 2,789 recordings in ten languages with the same share of right words failed (1.18 %).
+English and Mandarin read their own files, and English gained nothing from longer teaching.
+
+| | 52 MB model | two passes | eight passes |
+|---|---|---|---|
+| a word swapped for a similar one fails | 85.9 % | 87.2 % | 88.5 % |
+| a wrong Mandarin tone fails | 39.0 % | 45.8 % | 47.3 % |
+
+By language, 52 MB model and now: English 92.7 and 94.6 %, Mandarin 86.0 and 87.9 %, Japanese 85.9 and 87.4 %, Spanish 95.6 and 94.9 %,
+French 90.7 and 92.7 %, German 91.2 and 94.4 %, Italian 86.6 and 90.6 %, Portuguese 87.5 and 92.7 %, Russian 67.6 and 71.4 %, Korean 74.7
+and 78.7 %.
+
 **Words that were not said.** The network was never taught what a word left out looks like and rated four in ten of them as fine. A word
-now goes down by twice what the evidence that it was said at all falls short of. With one word that nobody said put into the
-text of practice sentences, 80 % of those words fail (69 % before), and as many right ones as before.
+now goes down by twice what the evidence that it was said at all falls short of.
 
-**Pass lines.** They were set again so that as many right words, sounds and tones of native speakers fall under 0.5 as in the
-version before (the 52 MB model), on 2,789 recordings in ten languages. At that rate, 1.18 % of right words:
+**Pass lines** were set so that as many right words, sounds and tones of native speakers fall under 0.5 as in the version before.
 
-| | before | now |
+**Prompts of one word.** `single.onnx` was taught on too, and now counts for 0.85 of the mean. The test of 679 recordings described under
+[Single words](#single-words), scored once with the final files. It had been used for reports on earlier versions, and nothing was
+chosen on it:
+
+| | 1.6.0 | now |
 |---|---|---|
-| a word swapped for a similar one fails | 85.9 % | 86.3 % |
-| a word swapped for another one fails | 99.7 % | 99.2 % |
-| a wrong Mandarin tone fails | 39.0 % | 39.9 % |
+| right words failed | 4.0 % | 2.9 % |
+| one sound changed for a near one: caught | 64.8 % | 68.8 % |
+| a sound in the text that was not said: caught | 77.8 % | 84.4 % |
+| another word: caught | 98.1 % | 97.9 % |
 
-By language the similar words go from 92.7 to 90.0 % in English, 95.6 to 91.9 % in Spanish and 90.7 to 87.9 % in French, and up in Italian,
-Portuguese, Russian and Korean (74.7 to 79.9 %).
-
-**Prompts of one word**, 1,285 recordings in nine languages by speakers no network had heard, averages over the languages. With as many right words failed (3.3 %)
-80.3 % of the wrong ones fail, 76.2 % before. Added sounds go from 80.8 to 87.4 %, missing ones from 58.3 to 66.1 %, changed ones from 67.5 to 70.0 %.
-In English changed sounds are caught less often than before (48 %, 56 % before).
+German catches fewer than 1.6.0 (71 % of the changed sounds, 77 % before; 86 % of the missing ones, 89 % before) and fails half as many right words. The other
+six languages catch more of both.
 
 ## 1.6.0: taught on with more native speech
 

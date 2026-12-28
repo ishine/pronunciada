@@ -94,7 +94,7 @@ let said = '';                 // the last line the module wrote: the reason whe
 
 // options:
 //   lang        one of LANGUAGES (required unless `bundle` is given as bytes)
-//   model       URL or bytes of the speech model (default: FILES + 'pronunciada.onnx', 30 MB)
+//   model       URL or bytes of the speech model (default: FILES + 'pronunciada.onnx', 31 MB)
 //   bundle      URL or bytes of the language file (default: FILES + 'pronunciada-<lang>.bin', 6 to 15 MB)
 //   onProgress  called with {url, loaded, total} while a file downloads
 //   locateFile  where pronunciada-module.wasm is, if your bundler moves it: (name) => url

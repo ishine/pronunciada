@@ -6,7 +6,7 @@ next to the page by `scripts/make_cpp_demo.py` (none of them is kept in git).
 
 | file | what |
 |---|---|
-| `models/pronunciada.onnx` | the speech model with the internal layers the scorer reads (`pronunciada.onnx`, 30 MB) |
+| `models/pronunciada.onnx` | the speech model with the internal layers the scorer reads (`pronunciada.onnx`, 31 MB) |
 | `models/pronunciada-<lang>.bin` | one language's scoring data (3 to 11 MB) |
 | `samples/<lang>.wav`, `samples/<lang>.target.json` | one recording per language for "measure this device" |
 | `sentences.json` | the sentences shown on the page with their expected sounds |

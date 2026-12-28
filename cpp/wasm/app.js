@@ -4,7 +4,7 @@
 // visitor types is turned into its expected sounds in the page too, by the
 // library's own text code running in a worker (text-worker.js).
 
-// Where the page gets what it does not carry itself. MODEL_URL: the 30 MB speech model (too large
+// Where the page gets what it does not carry itself. MODEL_URL: the 31 MB speech model (too large
 // for a page asset on some hosts; it may sit on another site, fetched with CORS and no
 // credentials). TEXT_WORKER: the worker that turns a typed sentence into its expected sounds on the
 // device; it needs the text/ folder (scripts/make_text_bundle.py). TARGETS_URL: a text server that

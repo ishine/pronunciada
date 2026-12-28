@@ -2,7 +2,7 @@
 
     python scripts/graphics/make_walkthrough.py
 
-Requires pronunciada 1.6.0, Playwright, Chrome and ffmpeg. The two layouts
+Requires pronunciada, Playwright, Chrome and ffmpeg. The two layouts
 reflow the same program and ANSI report. No editor or terminal recording files
 are needed. The background and terminal palette come from make_cli_gif.py.
 """
@@ -99,13 +99,13 @@ def report_html(output, compact):
         return f'<span class="{codes}">{match[2]}</span>'
 
     rows = output.splitlines()
-    if len(rows) != 7 or any(rows[i] for i in (1, 3)):
+    if len(rows) not in (5, 6, 7) or any(rows[i] for i in (1, 3)):
         raise ValueError("Check the line wrapping of the terminal report")
     if compact:
         rows[0] = rows[0].replace("   \x1b[2m", "\n\x1b[2m").replace(" · accuracy", "\naccuracy")
         rows[2] = rows[2].lstrip()
         # Break after the word score and after each group of four sounds.
-        for i in (4, 5, 6):
+        for i in range(4, len(rows)):
             spans = list(ANSI.finditer(rows[i]))
             if len(spans) < 2:                      # the note under a word: "the sounds together"
                 rows[i] = "  " + rows[i].strip()
@@ -199,7 +199,7 @@ def main():
         # Dithering tiny GPU rounding changes would otherwise inflate the GIF.
         browser = play.chromium.launch(executable_path=chrome(), chromium_sandbox=True, args=["--disable-gpu"])
         for compact in (False, True):
-            name = "readme-terminal-1-6-compact" if compact else "readme-terminal-1-6"
+            name = "readme-terminal-ciada-compact" if compact else "readme-terminal-ciada"
             page = setup(browser, source, output, compact)
             capture(page, work / name, name)
             page.close()

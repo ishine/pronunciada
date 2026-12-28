@@ -47,7 +47,7 @@ $ curl -s localhost:8765/healthz
 
 $ curl -s -X POST "http://127.0.0.1:8765/v1/score?text=It%20was%20a%20beautiful%20day%20for%20a%20float&lang=en" \
        -H "Content-Type: audio/wav" --data-binary @clip.wav
-{"lang": "en", "text": "It was a beautiful day for a float", "prob": 0.730..., "words": [...], ...}
+{"lang": "en", "text": "It was a beautiful day for a float", "prob": 0.710..., "words": [...], ...}
 
 $ curl -s -F audio=@clip.wav --form-string "text=It was a beautiful night for a float" \
        --form-string lang=en http://127.0.0.1:8765/v1/score

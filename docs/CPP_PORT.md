@@ -23,7 +23,7 @@ are not ported):
 |---|---|---|
 | features | 80-bin fbank, kaldi-native-fbank, the options of `pronunciada/audio.py` | `audio.fbank` |
 | edge padding | silence added around a tightly cut clip before the model, removed after | `audio.edge_pad`, `Scorer._posteriors` |
-| speech model | ONNX Runtime on `pronunciada.onnx` (30 MB: Ciada's speech model and the add-on, joined by `scripts/export_model.py`) | `acoustic.AcousticModel` |
+| speech model | ONNX Runtime on `pronunciada.onnx` (31 MB: Ciada's speech model and the add-on, joined by `scripts/export_model.py`) | `acoustic.AcousticModel` |
 | adapter | the language's small correction of the model's output | `adapter.Adapter` |
 | alignment | lattice of the expected sounds, forward-backward evidence, best path | `reference/lattice.py`, `reference/align.py` |
 | feature table | per-sound, per-word and per-sentence inputs | `reference/features.py`, `features.sentence_table` |

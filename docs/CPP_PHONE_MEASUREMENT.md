@@ -1,7 +1,7 @@
 # Measuring the C++ core on a real phone
 
 What the measurement is, what it needs, and the numbers of a laptop to compare with. The numbers are those of the 52 MB
-speech model used until 1.6.0; they have not been taken again with the 30 MB one.
+speech model used until 1.6.0; they have not been taken again with the 31 MB one.
 
 ## What is measured
 

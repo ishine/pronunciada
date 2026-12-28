@@ -111,8 +111,8 @@ class Diagram:
         self.dot(55, 399, "ring")
         self.label(55, 449, "Transcript", "start")
         self.dot(246, 220, "ring")
-        self.label(246, 273, "ZIPA")
-        self.label(246, 305, "52 MB · frozen", small=True)
+        self.label(246, 273, "Ciada + add-on")
+        self.label(246, 305, "31 MB · all languages", small=True)
         self.dot(445, 220)
         self.label(445, 273, "Adapter")
         self.label(445, 305, "Per language", small=True)
@@ -142,8 +142,8 @@ class Diagram:
             self.label(x, 63, name, size=31)
             self.dot(x, 98, "ring")
         self.dot(227, 224, "ring")
-        self.label(257, 219, "ZIPA", "start")
-        self.label(257, 258, "52 MB · frozen", "start", small=True)
+        self.label(257, 219, "Ciada + add-on", "start")
+        self.label(257, 258, "31 MB · all languages", "start", small=True)
         self.dot(227, 363)
         self.label(201, 373, "Adapter", "end")
         self.dot(555, 363)
@@ -171,7 +171,7 @@ class Diagram:
         return (
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" viewBox="0 0 {self.w} {self.h}" role="img">\n'
             "<title>Pronunciada scoring architecture</title>\n"
-            "<desc>ZIPA and a language adapter estimate sound probabilities. A dictionary and language rules give allowed pronunciations. CTC alignment and prosody both inform the scores for sounds, words and sentences.</desc>\n"
+            "<desc>Ciada, the add-on and a language adapter estimate sound probabilities. A dictionary and language rules give allowed pronunciations. CTC alignment and prosody both inform the scores for sounds, words and sentences.</desc>\n"
             + STYLE
             + "\n".join(self.nodes)
             + "\n</svg>\n"

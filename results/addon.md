@@ -82,7 +82,7 @@ Telling native speakers from learners by the sentence total (ROC AUC):
 
 The average over six languages of [learner_benchmark.md](learner_benchmark.md) went from 84.0 to 84.4 %. What got worse is
 the marked sounds of L2-ARCTIC and EpaDB, and telling native speakers from learners in LeaP's English stories and in
-Heroico. On the 84 comparisons with Azure ([SCOREBOARD.md](SCOREBOARD.md)) @AZ@ are significant wins (66 in 1.6.0) and none
+Heroico. On the 84 comparisons with Azure ([SCOREBOARD.md](SCOREBOARD.md)) 64 are significant wins (66 in 1.6.0) and none
 is a significant loss. In English, recordings that Common Voice's voters accepted or rejected are told apart a little less
 well (0.739, 0.749 before).
 
@@ -92,16 +92,16 @@ nine languages are within 0.5 points of 1.6.0. The 25 languages read by spelling
 than before.
 
 Speed and size, the first 200 sentences of the speechocean762 test (3.4 seconds on average) on an Apple M3 Pro, audio decoding
-included. Three passes each, the two versions in turn, on 27 December 2026; the table has the middle one:
+included. Three passes each, the two versions in turn, on 28 December 2026; the table has the middle one:
 
 | CPU threads | 1.6.0, median time | now | 1.6.0, times real time | now |
 |---:|---:|---:|---:|---:|
-| 1 | 73 ms | 69 ms | 45 | 47 |
-| 2 | 51 ms | 47 ms | 65 | 70 |
-| 4 | 42 ms | 38 ms | 78 | 88 |
-| 6 | 41 ms | 36 ms | 80 | 93 |
+| 1 | 73 ms | 78 ms | 45 | 42 |
+| 2 | 51 ms | 52 ms | 65 | 64 |
+| 4 | 42 ms | 41 ms | 78 | 80 |
+| 6 | 42 ms | 39 ms | 80 | 86 |
 
-Peak memory is 0.38 GB (0.40 GB before). The files on disk went from 131 to 106 MB, and Ciada is part of that.
+Peak memory is 0.42 GB (0.38 GB before). The files on disk went from 129 to 114 MB, and that includes Ciada.
 
 These tests are not fresh. Most of them had been scored several times during the work, and the scoring networks, the accent
 model and the pass lines were changed in between. Each of those choices was made on practice recordings, none on a test. The
@@ -110,4 +110,17 @@ been seen, and then everything it touches was counted once more.
 
 ## Against other tools
 
-@TALLY@
+Of the 163 comparisons with other tools in [learner_benchmark.md](learner_benchmark.md) and its tables, 120 are
+significantly better, 43 have no significant difference and none is significantly worse (128, 35 and none in 1.6.0). In
+three of the 43 the other tool has the higher number: OpenPronounce 1.1.0 on French learners from Hong Kong (L3HK, 0.579
+against 0.564, p = 0.54, and 0.578 against 0.571 without the most advanced ones), and its distilled English model on the
+marked sounds of L2-ARCTIC (0.753 for both when rounded, p = 0.85).
+
+| other tool | better | no significant difference | worse |
+|---|---:|---:|---:|
+| OpenPronounce 1.1.0 | 37 | 21 | 0 |
+| OpenPronounce 1.1.0, distilled | 17 | 10 | 0 |
+| Azure | 22 | 7 | 0 |
+| Lingolix | 9 | 3 | 0 |
+| TonePerfect | 18 | 1 | 0 |
+| Chivox | 17 | 1 | 0 |

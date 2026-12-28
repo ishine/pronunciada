@@ -121,17 +121,11 @@ def weight_files(system: str) -> list[Path]:
     if system.startswith("pronunciada"):
         import pronunciada
 
-        from bench import zipa_model as acoustic
+        import ciada
 
-        prec = system.split("-")[1]
-        data = Path(pronunciada.__file__).parent / "data"
-        # the file the scorer loads: the one backbone file of the precision (cache layout of 1.1), or
-        # the plain download in an older layout
-        union = acoustic.union_model_path("zipa-small-crctc-500k", prec, str(CACHE))
-        plain = CACHE / "models" / "zipa-small-crctc-500k" / acoustic.PRECISION_FILES[prec]
-        model = Path(os.environ["PRONUNCIADA_BACKBONE"]) if os.environ.get("PRONUNCIADA_BACKBONE") else \
-            Path(union) if acoustic.union_valid(union) else plain
-        return [model] + [p for p in data.rglob("*") if p.is_file()]
+        data = Path(pronunciada.__file__).parent / "data"            # the add-on, dictionaries and small models of every language
+        own = Path(ciada.__file__).parent                           # Ciada's networks and word lists
+        return [p for d in (own, data) for p in d.rglob("*") if p.is_file() and p.suffix not in (".py", ".pyc")]
     hub = (CACHE / "learnerbench" / "openpronounce" if system == "openpronounce-0.4.0" else OP_WORK) / "hf" / "hub"
 
     def snap(repo, names):

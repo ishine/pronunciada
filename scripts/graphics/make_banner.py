@@ -121,7 +121,7 @@ def social() -> str:
     return page(f"""
 <div class="mark" style="left:50%;top:60px;transform:translateX(-50%)">{wordmark('#ffffff')}</div>
 <div style="position:absolute;left:0;right:0;top:132px;text-align:center">
-  <h1 style="font-size:56px">State-of-the-art pronunciation assessment<span>in a 30 MB model</span></h1>
+  <h1 style="font-size:56px">State-of-the-art pronunciation assessment<span>in a 31 MB model</span></h1>
 </div>
 <div style="position:absolute;left:50%;transform:translateX(-50%);top:352px">{diagram(900, 170)}</div>
 """)
