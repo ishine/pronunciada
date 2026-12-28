@@ -419,7 +419,7 @@ into the module, so that:
 
 - the model (52.3 MB; it does not compress, about 49 MB with gzip) is downloaded once for all ten
   languages and kept in the browser's Cache Storage; the first visit asks before downloading it;
-- a language file (4 to 18 MB) is downloaded the first time its language is chosen, and kept;
+- a language file (4 to 14 MB) is downloaded the first time its language is chosen, and kept;
 - the code (13.2 MB, 3.5 MB with gzip) is cached by the browser like any file.
 
 A first visit therefore costs about 60 to 80 MB depending on whether the server compresses the
