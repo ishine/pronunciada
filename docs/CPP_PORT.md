@@ -417,12 +417,12 @@ device memory the browser reports.
 **Download.** The page fetches the model and the language files itself instead of packing them
 into the module, so that:
 
-- the model (52.3 MB; it does not compress, about 49 MB with gzip) is downloaded once for all ten
+- the model (31 MB, 27 MB with gzip) is downloaded once for all
   languages and kept in the browser's Cache Storage; the first visit asks before downloading it;
 - a language file (4 to 14 MB) is downloaded the first time its language is chosen, and kept;
 - the code (13.2 MB, 3.5 MB with gzip) is cached by the browser like any file.
 
-A first visit therefore costs about 60 to 80 MB depending on whether the server compresses the
+A first visit therefore costs about 40 to 60 MB depending on whether the server compresses the
 `.wasm` file, and a later visit nothing. Two ways to make it smaller, neither done: store the
 language files' large network weights (the identity heads, 4.3 MB each) in 16 bits, which changes
 their outputs and would need the accuracy gate; and give the page a smaller model variant, which
