@@ -24,11 +24,28 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
+def prefixed(model, prefix: str):
+    """The model with this prefix on every name. onnx.compose leaves out the names that the branches of an If
+    node read from the graph around them, so those are renamed here."""
+    from onnx import compose
+
+    g = model.graph
+    outer = {x for n in g.node for x in n.output} | {t.name for t in g.initializer} | {i.name for i in g.input}
+    model = compose.add_prefix(model, prefix)
+    for node in model.graph.node:
+        for branch in (a.g for a in node.attribute if a.HasField("g")):
+            for inner in branch.node:
+                for i, name in enumerate(inner.input):
+                    if name in outer:
+                        inner.input[i] = prefix + name
+    return model
+
+
 def join():
     import onnx
     from ciada import models
     from onnx import TensorProto as T
-    from onnx import compose, helper, numpy_helper
+    from onnx import helper, numpy_helper
 
     from pronunciada.acoustic import LAYERS
 
@@ -41,7 +58,7 @@ def join():
         else:             # versions 13 to 17 mean the same for the operators in use; --verify compares the numbers
             assert at.version == o.version or 13 <= o.version <= at.version <= 17, (o.domain, o.version, at.version)
     ir = max(speech.ir_version, addon.ir_version)
-    speech, addon = compose.add_prefix(speech, "ciada/"), compose.add_prefix(addon, "addon/")
+    speech, addon = prefixed(speech, "ciada/"), prefixed(addon, "addon/")
     speech.ir_version = addon.ir_version = ir
     # both read the same mel rows
     for node in addon.graph.node:
