@@ -79,6 +79,10 @@ Models trained for this project (pronunciada/data; details per file in docs/LICE
   (data/prosody/tone_zh_isolated.npz): AISHELL-3 train (Apache License 2.0) and Common Voice 22.0
   zh-CN one-character recordings (CC0).
 
+  Accent step of the sentence total in French, German, Spanish and Italian (data/calib/nativeness.npz): Common Voice
+  (CC0), FLEURS train (CC BY 4.0) and the part of L3HK (Kang et al., Scientific Data 2023, CC BY 4.0, osf.io/djc69) set
+  aside for fitting.
+
   Second scoring network (data/judge): FLEURS train (CC BY 4.0), Common Voice (CC0), AISHELL-3 train (Apache
   License 2.0), speechocean762 train (CC BY 4.0), OMPAL dev (CC BY 4.0). Trained on references from the
   shipped lexicons, so the same open question applies to it. added.onnx and added2.onnx to added7.onnx are the

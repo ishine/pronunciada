@@ -29,7 +29,8 @@ recording of one minute takes @MIN@ GB where 1.6.0 took 2.3 GB.
 
 ## How it was made
 
-@SHAPE@ The cut network was then taught to give the whole model's answers, in its sound probabilities and in
+Those later layers hold 45 MB at 4 and 8 bits, more than the rest of the package together. Leaving out whole layers lost
+less than making every layer narrower: 10 of the 12 layers stay, each with the busier half of its feed-forward units. The cut network was then taught to give the whole model's answers, in its sound probabilities and in
 every layer that the scoring models read, with its weights rounded to 4 bits while it learned. The lessons were open
 recordings: FLEURS, Common Voice, LibriSpeech, Multilingual LibriSpeech, VoxPopuli, AISHELL-1 and 3, Zeroth-Korean, RuLS
 and LibriVox, part of them with MUSAN speech, noise or a room mixed in ([licenses](../docs/LICENSING.md)). ZIPA is the only

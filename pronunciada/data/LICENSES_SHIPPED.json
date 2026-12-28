@@ -319,7 +319,7 @@
   {
    "path": "calib/nativeness.npz",
    "licence": "Apache-2.0",
-   "source": "Common Voice Corpus 22.0 (CC0-1.0) train split, self-declared accents (training); FLEURS (CC BY 4.0) train, 200 recordings per language (reference statistics)",
+   "source": "Common Voice Corpus 22.0 (CC0-1.0) train split, self-declared accents (training); FLEURS (CC BY 4.0) train, 200 recordings per language (reference statistics); the fitting part of L3HK (Kang et al., Scientific Data 2023, CC BY 4.0, osf.io/djc69)",
    "basis": "bench/calib/train_nativeness.py; bench/cv_native.py",
    "notes": "",
    "share_alike_question": false
@@ -2219,7 +2219,7 @@
   "calib/nativeness.npz": {
    "path": "calib/nativeness.npz",
    "licence": "Apache-2.0",
-   "source": "Common Voice Corpus 22.0 (CC0-1.0) train split, self-declared accents (training); FLEURS (CC BY 4.0) train, 200 recordings per language (reference statistics)",
+   "source": "Common Voice Corpus 22.0 (CC0-1.0) train split, self-declared accents (training); FLEURS (CC BY 4.0) train, 200 recordings per language (reference statistics); the fitting part of L3HK (Kang et al., Scientific Data 2023, CC BY 4.0, osf.io/djc69)",
    "basis": "bench/calib/train_nativeness.py; bench/cv_native.py",
    "notes": "",
    "share_alike_question": false
