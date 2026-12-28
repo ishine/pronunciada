@@ -153,26 +153,26 @@
    "de": {
     "accent": 0.2,
     "sounds": 0.04,
-    "median": 5.804,
-    "spread": 0.4101
+    "median": 5.7789,
+    "spread": 0.415
    },
    "fr": {
     "accent": 0.2,
     "sounds": 0.04,
-    "median": 6.4791,
+    "median": 6.4155,
     "spread": 0.3418
    },
    "es": {
     "accent": 0.2,
     "sounds": 0.04,
-    "median": 6.0354,
-    "spread": 0.4189
+    "median": 5.9798,
+    "spread": 0.4081
    },
    "it": {
     "accent": 0.2,
     "sounds": 0.04,
-    "median": 5.9784,
-    "spread": 0.3604
+    "median": 5.8888,
+    "spread": 0.3638
    }
   },
   "note": "pronunciada/nativeness.py, learner_step: a linear model on the pooled activations of the listener, taught on Common Voice speakers with a declared accent and on the fitting part of L3HK (74 French, 78 German, 75 Spanish learners with ratings, results/prereg_2026-11-28.md, amendment 4), in units of each language's FLEURS-train natives. Its score and the mean sound of the sentence are added to the sentence total in these languages."

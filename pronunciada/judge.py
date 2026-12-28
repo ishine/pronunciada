@@ -40,7 +40,7 @@ OWN_WEIGHT = 0.9
 FILES = {**OWN, "en": "english.onnx", "zh": "mandarin.onnx"}
 # A prompt of one word has a network of its own, the same one taught on with single words only: real one-word
 # recordings, words cut out of sentences, and learners' words with their experts' grades (results/judge.md, One word).
-SINGLE = dict.fromkeys(("en", "de", "es", "fr", "it", "pt", "ru", "ja", "ko"), 0.7)
+SINGLE = dict.fromkeys(("en", "de", "es", "fr", "it", "pt", "ru", "ja", "ko"), 0.85)
 # The judge has not been taught what a word left out looks like. So the log-odds of the word go down by ABSENT[0] times
 # what the log-odds that it was said at all (WordResult.present_prob) fall short of ABSENT[1]. Set on practice sentences
 # with a word put into the text that was not said: 80 % of those words fail instead of 69 %, as many right ones as before.
@@ -52,17 +52,17 @@ _OWN_LINE = ("ar", "bg", "ca", "cs", "el", "fi", "fil", "he", "hi", "hr", "hu", 
 # judge (words 1 in 80, sounds 1 in 350). Core: set on native recordings of the ten languages and on rated learners of
 # English, all kept out of the judge's training. For 1.6.0 the word line of the ten was set again, to flag as many right
 # native words as 1.5.0 did (results/judge.md). The languages read by spelling rules: set on their dev recordings.
-STRICTER = {"word": {"core": 2.3, "en": 3.7, "zh": 2.0, "es": 2.15, "fr": 2.1, "de": 2.7, "it": 2.55, "pt": 2.15, "ru": 1.55,
-                     "ko": 1.45, "extended": 1.0, "sw": 0.5,
+STRICTER = {"word": {"core": 2.3, "en": 3.4, "zh": 2.0, "es": 1.45, "fr": 1.7, "de": 2.55, "it": 2.2, "pt": 2.05, "ru": 1.9,
+                     "extended": 1.0, "sw": 0.5,
                      **dict.fromkeys(_OWN_LINE, 0.0), "da": -0.5, "fi": 0.5, "id": 0.6, "nl": 0.6, "nb": 0.5, "ar": 0.3,
                      "bg": 0.3, "hr": 0.3, "uk": 0.3, "ro": 0.3, "hu": 0.3, "hi": 0.3, "pl": -0.4, "el": -0.6, "th": -0.3},
-            "sound": {"core": 1.9, "en": 2.7, "fr": 1.5, "de": 2.3, "es": 2.0, "zh": 2.1, "extended": 1.5, "da": 0.0, **dict.fromkeys(_OWN_LINE, 0.0)},
-            "tone": {"core": 3.5, "extended": 3.5}}       # Mandarin (results/judge.md, Tones)
+            "sound": {"core": 1.9, "en": 2.4, "fr": 1.15, "de": 2.05, "es": 1.6, "it": 1.4, "ko": 1.4, "extended": 1.5, "da": 0.0, **dict.fromkeys(_OWN_LINE, 0.0)},
+            "tone": {"core": 3.55, "extended": 3.55}}       # Mandarin (results/judge.md, Tones)
 # the same for a prompt of one word, set on single recorded words in six languages (Common Voice)
 ONE_WORD = -0.75
 # with the network for single words: about as many right words fail as before (1.6.0 and after) on kept-out recordings of each
 # language; Italian and Korean have too few and lean on the middle of the others
-SINGLE_ONE_WORD = {"en": -1.4, "de": -1.0, "es": -0.85, "fr": -0.35, "pt": -0.7, "ru": -0.5, "ja": 0.3, "it": -0.7, "ko": -0.9}
+SINGLE_ONE_WORD = {"en": -1.5, "de": -1.8, "es": -1.0, "fr": -0.9, "pt": -1.45, "ru": -0.6, "ja": 0.15, "it": -1.0, "ko": -1.5}
 # languages with a network of their own: as many right words fail as before on 1,151 recorded words in eleven of them
 # (Common Voice)
 OWN_ONE_WORD = -3.6
@@ -217,15 +217,15 @@ def mix(prob, judged, shift=0.0, weight: float = WEIGHT):
 # Sentence grades (0-1): mean and spread of the released grade and of the judge's on the same training speakers,
 # who were kept out of the judge's own training. Only the two languages with human grades to learn from.
 GRADES = {
-    "en": {"accuracy": (0, 0.770, 0.174, 0.247, 1.480), "fluency": (1, 0.785, 0.158, 0.324, 1.411),
-           "prosodic": (2, 0.753, 0.150, 0.041, 1.334), "total": (3, 0.726, 0.173, -0.169, 1.499)},
-    "zh": {"accuracy": (4, 0.783, 0.102, 0.762, 0.919), "fluency": (1, 0.734, 0.092, 0.668, 0.784),
-           "prosodic": (2, 0.751, 0.070, 0.533, 0.766)}}
+    "en": {"accuracy": (0, 0.773, 0.170, 0.258, 1.449), "fluency": (1, 0.791, 0.153, 0.328, 1.389),
+           "prosodic": (2, 0.760, 0.146, 0.042, 1.308), "total": (3, 0.730, 0.168, -0.156, 1.467)},
+    "zh": {"accuracy": (4, 0.782, 0.103, 0.771, 0.937), "fluency": (1, 0.730, 0.093, 0.672, 0.788),
+           "prosodic": (2, 0.750, 0.070, 0.528, 0.772)}}
 # the judge's share; in Mandarin it is much the better of the two on the kept-out speakers (accuracy .76 against .61)
 GRADE_WEIGHT = {"en": 0.5, "zh": 0.75}
 # The 0-1 grades of words and sounds in a sentence, same share: the judge's probability, with its log-odds lowered by the third
 # number, times the first plus the second, a straight line to the experts' grades, fitted on the same kept-out speakers.
-PART_GRADES = {"en": {"word": (0.617, 0.373, 3.25), "sound": (0.758, 0.223, 2.5)}}
+PART_GRADES = {"en": {"word": (0.594, 0.392, 3.25), "sound": (0.730, 0.246, 2.5)}}
 # the experts give four sounds in five the full 2, so what puts sounds in the right order is mostly whether one is below 2.
 # The English sound model has a head for that question (lt2), and it joins the grade of the sound with this weight.
 FULL_WEIGHT = {"en": 0.15}
