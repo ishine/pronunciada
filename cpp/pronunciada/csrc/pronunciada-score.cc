@@ -5,7 +5,7 @@
 // Scores a recording against its expected sounds and prints the result as
 // JSON.
 //
-//   pronunciada-score --model model.q4.onnx --bundle pronunciada-en.bin \
+//   pronunciada-score --model pronunciada.onnx --bundle pronunciada-en.bin \
 //       --wav clip.wav --target target.json [--strictness 0.5]
 //
 // The target is the "pronunciada-target" JSON object that the Python
@@ -45,11 +45,11 @@ namespace {
 const char *kUsage = R"usage(
 Score a recording against its expected sounds.
 
-  pronunciada-score --model model.q4.onnx --bundle pronunciada-en.bin \
+  pronunciada-score --model pronunciada.onnx --bundle pronunciada-en.bin \
       --wav clip.wav --target target.json
 
 Options:
-  --model PATH        the speech model (model.q4.onnx)
+  --model PATH        the speech model (pronunciada.onnx)
   --bundle PATH       the language bundle (pronunciada-<lang>.bin)
   --wav PATH          16 kHz mono WAVE file (16-bit PCM or 32-bit float)
   --target PATH       the expected sounds, JSON (pronunciada-target version 1)

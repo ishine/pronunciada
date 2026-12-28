@@ -27,7 +27,7 @@ def run(n=60):
     from bench.prosody.common import load_prepped, save_json
     from bench.prosody.leak_test import monotone
     from bench.prosody.prep import fleurs_validation
-    from pronunciada.acoustic import AcousticModel
+    from bench.zipa_model import AcousticModel
     from pronunciada.prosody import ProsodyScorer
 
     am = AcousticModel(threads=2, embeddings=True)

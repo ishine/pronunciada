@@ -285,6 +285,22 @@ def table(s: dict) -> str:
     return "\n".join(lines)
 
 
+def kaldi_fbank(wav):
+    import kaldi_native_fbank as knf
+
+    o = knf.FbankOptions()
+    fo, mo = o.frame_opts, o.mel_opts
+    fo.samp_freq, fo.frame_shift_ms, fo.frame_length_ms, fo.dither, fo.preemph_coeff = 16000, 10.0, 25.0, 0.0, 0.97
+    fo.remove_dc_offset, fo.window_type, fo.round_to_power_of_two, fo.snip_edges = True, "povey", True, False
+    mo.num_bins, mo.low_freq, mo.high_freq = 80, 20.0, -400.0
+    o.use_energy, o.use_power, o.use_log_fbank = False, True, True
+    f = knf.OnlineFbank(o)
+    f.accept_waveform(16000, np.asarray(wav, np.float32))
+    f.input_finished()
+    n = f.num_frames_ready
+    return np.stack([f.get_frame(i) for i in range(n)]).astype(np.float32) if n else np.zeros((0, 80), np.float32)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--lang", required=True)
@@ -339,7 +355,7 @@ def main() -> None:
         a.tone = True
     # the references of the pitch-based numbers (below); the IPA tier has none
     pitch = a.tone and not ipa
-    model = a.model or CACHE / "model" / ("model.q4.scoring.onnx" if a.tone else "model.q4.onnx")
+    model = a.model or CACHE / "model" / "pronunciada.onnx"
     bundle = a.bundle or CACHE / "bundles" / f"pronunciada-{lang}.bin"
     work = a.work or CACHE / "parity" / (lang + ("-full" if a.full else "-tone" if a.tone else "")
                                          + (("-short" + ("" if a.words == 2 else str(a.words))) if a.short else "") + ("-digits" if a.digits else "")
@@ -356,6 +372,12 @@ def main() -> None:
     from pronunciada.audio import edge_room, load_audio
     from pronunciada.core import phones_for, reference_from_target, score_phones
     from pronunciada.scorer import Scorer
+
+    # Both sides read the same mel rows: Ciada computes them in numpy, the C++ core with kaldi-native-fbank, and the
+    # last bits differ. The speech models compute in 8 bits, so such a difference can move a rounding.
+    from pronunciada import acoustic, audio
+
+    acoustic.fbank = audio.fbank = kaldi_fbank
 
     # ---- Python: the reference configuration and the default product
     if a.full:

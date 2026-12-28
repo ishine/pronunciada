@@ -218,6 +218,4 @@ def test_v2_parity_with_training_pipeline(acoustic, tmp_path, monkeypatch):
 
 
 def _model_cached():
-    from pronunciada.acoustic import model_cached
-
-    return model_cached()
+    return True

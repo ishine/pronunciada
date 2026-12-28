@@ -130,7 +130,7 @@ Conventions were tuned against ZIPA (`zipa-small-crctc-500k`) greedy output on F
   ㅓ ɔ; ㅐ = ㅔ = e; ㅗ o (u before ㅇ coda: 공 kuŋ 67-84 %); ㅡ is never ɯ in ZIPA output: u after
   labials, ə after velars/ㅅ, e elsewhere (alts ɯ ə u ɨ e); ㅂ between voiced sounds b; 시 ʃi.
 - Alternatives: voiced/voiceless lax stops, ㅈ ~ dʒ / ts, h-weakening, word-initial ㅁ/ㄴ
-  denasalised to b/d (ZIPA b 55 %), weak aspiration, ㅐ/ㅔ, ㅢ (ɯi / i / e for genitive 의),
+  denasalised to b/d (ZIPA b 55 %), weak aspiration, ㅐ/ㅔ, ㅢ (ɯi / i; the possessive 의 is e, with i and ɯi accepted),
   ㄴ dropped after ㅁ (습니다), ㅓ ~ ʌ / o, ㅗ ~ u.
 - Not handled (needs morphology): ㄴ-insertion inside compounds (솜이불), tensification after
   verb-stem ㄴ/ㅁ (신고 [신꼬]) and Sino-Korean ㄹ+ㄷㅅㅈ (갈등), 맛없다-type liaison inside a word,

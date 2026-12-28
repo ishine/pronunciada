@@ -82,7 +82,7 @@ def cover(compact: bool = False) -> str:
       {tagline}
     </div>
     <div style="left:{x}px;top:{stats}px;font-size:29px;font-weight:300;letter-spacing:-.022em;color:#bfd8ff">
-      35 languages &nbsp;·&nbsp; 52 MB model
+      35 languages &nbsp;·&nbsp; 31 MB model
     </div>""",
         grain=True,
     )
@@ -106,7 +106,7 @@ def label(x, y, text, size, weight=420, color="white", anchor="start", tracking=
 
 def proof_points(layout):
     import make_benchmarks as bench
-    from make_site import CARD_CSS, times_real_time
+    from make_site import CARD_CSS, many_at_once
 
     # Use the same task and metric on both datasets.
     groups = {
@@ -121,21 +121,20 @@ def proof_points(layout):
             if delta is None or delta <= 0 or p is None or p >= 0.05:
                 raise ValueError(f"Recheck the {dataset} sentence accuracy ranking")
     losses, _, wins, _, _ = bench.tally()
-    timing = ROOT / "results/tables/learner_benchmark_cost/2026-12-25/pronunciada-q4__t6.json"
-    speed = times_real_time(json.loads(timing.read_text(encoding="utf-8")))
+    speed = many_at_once()
     # Reuse the original strip's type, margins and background.
     captions = {
         "wide": (
             "significant wins and losses<br>on learner speech",
             "sentence accuracy on<br>speechocean762 &amp; OMPAL",
-            "real time on an<br>Apple M3 Pro CPU",
+            "real time in batches<br>on an M3 Pro CPU",
         ),
         "medium": (
             "significant wins<br>and losses",
             "sentence accuracy on<br>speechocean762 &amp; OMPAL",
-            "real time on an<br>Apple M3 Pro CPU",
+            "real time in batches<br>on an M3 Pro CPU",
         ),
-        "compact": ("significant<br>wins &amp; losses", "speechocean762<br>&amp; OMPAL", "real time on<br>M3 Pro CPU"),
+        "compact": ("significant<br>wins &amp; losses", "speechocean762<br>&amp; OMPAL", "real time<br>in batches"),
     }
     numbers = (f"{wins}–{len(losses)}", "#1", f"{speed}<small>×</small>")
     cells = "".join(
@@ -219,16 +218,16 @@ def language_list():
 
 
 def main():
-    render(cover(), ASSETS / "readme-cover-35.jpg", WIDTH, 390)
-    render(cover(compact=True), ASSETS / "readme-compact-35.jpg", 760, 358)
+    render(cover(), ASSETS / "readme-cover-ciada.jpg", WIDTH, 390)
+    render(cover(compact=True), ASSETS / "readme-compact-ciada.jpg", 760, 358)
     for suffix, compact in [("", False), ("-compact", True)]:
         (ASSETS / f"readme-architecture{suffix}.svg").write_text(Diagram(compact).svg(), encoding="utf-8")
     for filename, (body, w, h) in [
-        ("readme-metrics-80x.jpg", proof_points("wide")),
-        ("readme-metrics-80x-medium.jpg", proof_points("medium")),
-        ("readme-metrics-80x-compact.jpg", proof_points("compact")),
-        ("chart-headtohead-128-compact.png", compact_chart(False)),
-        ("chart-azure-66-compact.png", compact_chart(True)),
+        ("readme-metrics-ciada.jpg", proof_points("wide")),
+        ("readme-metrics-ciada-medium.jpg", proof_points("medium")),
+        ("readme-metrics-ciada-compact.jpg", proof_points("compact")),
+        ("chart-headtohead-ciada-compact.png", compact_chart(False)),
+        ("chart-azure-ciada-compact.png", compact_chart(True)),
         ("readme-languages-compact.jpg", language_list()),
     ]:
         render(body, ASSETS / filename, w, h)

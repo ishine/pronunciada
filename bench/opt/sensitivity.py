@@ -45,7 +45,7 @@ def feats() -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     from bench.data import load
     from bench.opt.common import LANGS, clip_list
-    from pronunciada.acoustic import AcousticModel
+    from bench.zipa_model import AcousticModel
     from pronunciada.audio import load_audio
 
     SENS.mkdir(parents=True, exist_ok=True)

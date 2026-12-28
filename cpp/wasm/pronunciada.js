@@ -6,7 +6,7 @@
 //
 // `Module` is the Emscripten module of pronunciada-wasm-main.js, after its
 // runtime has started (Module.onRuntimeInitialized). modelBytes and
-// bundleBytes: Uint8Array of model.onnx and pronunciada-<lang>.bin.
+// bundleBytes: Uint8Array of pronunciada.onnx and pronunciada-<lang>.bin.
 //
 // The threaded variant runs the speech model in onnxruntime-web, which can
 // use several threads when the page is cross-origin isolated; the rest of the
@@ -115,10 +115,8 @@ function createThreadedPronunciationScorer(Module, ort, session, bundleBytes) {
   }
   if (!handle) throw new Error('could not load the language file');
 
-  // one output tensor into the module: rows of the last dimension
-  function setOutput(k, name, tensor, frames) {
-    const dim = tensor.dims[tensor.dims.length - 1];
-    const data = tensor.data;
+  // one output into the module: {data, dim}, rows of dim values
+  function setOutput(k, name, {data, dim}, frames) {
     const p = alloc(frames * dim * 4);
     Module.HEAPF32.set(data.subarray(0, frames * dim), p / 4);
     try {
@@ -126,6 +124,36 @@ function createThreadedPronunciationScorer(Module, ort, session, bundleBytes) {
     } finally {
       Module._free(p);
     }
+  }
+
+  // The speech model on T mel rows. It takes 1000 output rows (20 s) at a time: a longer recording is heard
+  // in windows of 10 s with 2 s more on each side, as in Python and in the C++ core.
+  async function hear(x, T, names) {
+    const rows = Math.max((T - 7) >> 1, 0);
+    const spans = [];
+    if (rows <= 1000) spans.push([0, rows, 0, rows]);
+    else {
+      for (let at = 0; at < rows;) {
+        const end = rows - at <= 600 ? rows : at + 500;
+        spans.push([Math.max(0, at - 100), Math.min(rows, end + 100), at, end]);
+        at = end;
+      }
+    }
+    const whole = {};
+    for (const [a, b, from, to] of spans) {
+      const n = spans.length === 1 ? T : Math.min(T, 2 * b + 7) - 2 * a;
+      const out = await session.run({
+        x: new ort.Tensor('float32', x.subarray(2 * a * 80, (2 * a + n) * 80), [1, n, 80]),
+        x_lens: new ort.Tensor('int64', BigInt64Array.from([BigInt(n)]), [1]),
+      }, names);
+      for (const name of names) {
+        const dim = out[name].dims[out[name].dims.length - 1];
+        whole[name] = whole[name] || {data: new Float32Array(rows * dim), dim};
+        whole[name].data.set(out[name].data.subarray((from - a) * dim, (to - a) * dim), from * dim);
+        if (out[name].dispose) out[name].dispose();
+      }
+    }
+    return {whole, rows};
   }
 
   return {
@@ -145,20 +173,14 @@ function createThreadedPronunciationScorer(Module, ort, session, bundleBytes) {
       }
       if (runs < 0) return {error: Module.UTF8ToString(Module._PronunciadaWasmExternalError(handle))};
       const layers = takeString(Module._PronunciadaWasmOutputNames(handle)).split('\n').filter((x) => x);
-      const fetches = ['log_probs', 'log_probs_len', ...layers];
+      const names = ['log_probs', ...layers];
       const t0 = performance.now();
       for (let k = 0; k < runs; k++) {
         const T = Module._PronunciadaWasmRunFrames(handle, k);
         const pf = Module._PronunciadaWasmRunFeatures(handle, k);
         const x = new Float32Array(Module.HEAPF32.buffer, pf, T * 80).slice();
-        const out = await session.run({
-          x: new ort.Tensor('float32', x, [1, T, 80]),
-          x_lens: new ort.Tensor('int64', BigInt64Array.from([BigInt(T)]), [1]),
-        }, fetches);
-        const frames = Number(out.log_probs_len.data[0]);
-        setOutput(k, 'log_probs', out.log_probs, frames);
-        for (const name of layers) setOutput(k, name, out[name], frames);
-        for (const name of fetches) out[name].dispose && out[name].dispose();
+        const {whole, rows} = await hear(x, T, names);
+        for (const name of names) setOutput(k, name, whole[name], rows);
       }
       const msModel = performance.now() - t0;
       const r = JSON.parse(takeString(Module._PronunciadaWasmFinish(handle, strictness === undefined ? 0.5 : strictness)));

@@ -1,9 +1,7 @@
-import os
-
 import numpy as np
 import pytest
 
-from pronunciada.acoustic import AcousticModel, _download, greedy_tokens
+from pronunciada.acoustic import LAYERS, USUAL_LAYERS, AcousticModel, check_precision, greedy_tokens, layers_for, sessions
 from pronunciada.audio import fbank, num_fbank_frames
 from pronunciada.text.ipa import load_tokens
 
@@ -16,15 +14,6 @@ def test_greedy_tokens_collapse():
     out = greedy_tokens(lp)
     assert out == [(toks[10], 2, 4), (toks[10], 5, 6), (toks[11], 6, 8), (toks[12], 10, 11)]
     assert greedy_tokens(np.zeros((0, 127))) == []
-
-
-def test_download_is_atomic(tmp_path):
-    src = tmp_path / "src.bin"
-    src.write_bytes(os.urandom(3 << 20))
-    dest = tmp_path / "cache" / "m" / "f.bin"
-    _download(src.as_uri(), str(dest))
-    assert dest.read_bytes() == src.read_bytes()
-    assert not os.path.exists(str(dest) + ".part")
 
 
 def test_frame_count_formula():
@@ -66,81 +55,58 @@ def test_short_audio(acoustic_model):
         assert lp.shape == (1, 127) and np.isfinite(lp).all()
 
 
-@pytest.mark.model
-def test_batch_matches_single(acoustic_model, tts):
-    wavs = [tts("Good morning."), tts("I would like a cup of coffee with milk, please."),
-            tts("Good morning."), np.zeros(800, dtype=np.float32)]
-    single = [acoustic_model.posteriors(w) for w in wavs]
-    batch = acoustic_model.posteriors_batch(wavs)
-    for s, b in zip(single, batch):
-        assert s.shape == b.shape
-        # 8-bit products round differently in a batch, as they do for a waveform changed by one part in ten million
-        assert np.abs(np.exp(s) - np.exp(b)).max() < 0.1
-        assert (s.argmax(1) == b.argmax(1)).mean() > 0.98
-    # opt-in padded batching: same frames, same greedy tokens, small numeric differences
-    padded = acoustic_model.posteriors_batch(wavs[:2], max_pad_ratio=10.0)
-    for s, b in zip(single, padded):
-        assert s.shape == b.shape
-        assert (s.argmax(1) == b.argmax(1)).mean() > 0.95
+def test_layer_selections():
+    assert layers_for(True) == USUAL_LAYERS and layers_for("all") == tuple(LAYERS)
+    got = layers_for({"enc2", "enc0"})
+    assert set(got) == {"enc0", "enc2", *USUAL_LAYERS} and list(got) == [k for k in LAYERS if k in got]
+    with pytest.raises(KeyError):
+        layers_for({"enc9"})
 
 
 @pytest.mark.model
-@pytest.mark.parametrize("precision", ["fp16", "int8", "q4"])
-def test_quantised_models_agree(acoustic_model, tts, precision):
-    from pronunciada.acoustic import model_cached
-
-    if not model_cached(acoustic_model.name, precision):
-        pytest.skip(f"{precision} model not cached")
-    wav = tts("I would like a cup of coffee with milk, please.")
-    ref = acoustic_model.posteriors(wav)
-    m = AcousticModel(acoustic_model.name, precision=precision, threads=2)
-    lp = m.posteriors(wav)
-    assert lp.shape == ref.shape
-    assert (lp.argmax(1) == ref.argmax(1)).mean() > 0.9
+def test_inner_layers_leave_the_sounds_alone():
+    x = np.random.default_rng(0).standard_normal((300, 80)).astype(np.float32) - 5
+    plain = AcousticModel(threads=2)
+    lp = plain.posteriors_from_features(x)
+    assert plain.posteriors_from_features(x, return_embeddings=True)[1] is None
+    for sel, names in ((True, USUAL_LAYERS), ("all", tuple(LAYERS)), (("enc0", "enc1", "enc5"), None)):
+        got, emb = AcousticModel(threads=2, embeddings=sel).posteriors_from_features(x, return_embeddings=True)
+        assert np.array_equal(got, lp)
+        assert names is None or tuple(emb) == names
+        assert all(v.shape == (len(lp), LAYERS[k][2] - LAYERS[k][1]) and v.dtype == np.float32 for k, v in emb.items())
 
 
 @pytest.mark.model
-def test_token_remap(acoustic_model):
-    m = acoustic_model
-    saved = m._remap
-    try:
-        perm = np.arange(127)[::-1].copy()
-        perm[5] = -1                                  # a packaged token missing in the model
-        m._remap = perm
-        raw = np.log(np.full((2, 127), 1 / 127, dtype=np.float32))
-        raw[:, 126] = 0.5                             # model column 126 -> packaged token 0
-        out = m._fix(raw)
-        assert out[0, 0] == 0.5 and out[0, 5] == -np.inf
-    finally:
-        m._remap = saved
+def test_scorers_share_one_pair_of_models():
+    a, b = AcousticModel(threads=2), AcousticModel(threads=2, embeddings="all")
+    assert a.ciada is b.ciada and a.addon is b.addon and sessions(2)[0] is a.ciada
 
 
-def test_download_failure_says_where_the_file_belongs(tmp_path, monkeypatch):
-    import time
+def test_there_is_one_model():
+    import pronunciada
 
+    check_precision(None)
+    with pytest.warns(DeprecationWarning):
+        check_precision("q4")
+    for gone in ("fp32", "fp16", "int8"):
+        with pytest.raises(ValueError, match="was removed"):
+            check_precision(gone)
+    with pytest.raises(ValueError, match="there is one model"):
+        check_precision("int4")
+    with pytest.raises(ValueError, match="was removed"):
+        pronunciada.Scorer("en", precision="fp32")
+    assert issubclass(pronunciada.ModelDownloadError, RuntimeError)       # the name older callers catch
+
+
+def test_a_damaged_add_on_is_reported(tmp_path, monkeypatch):
     import pronunciada
     from pronunciada import acoustic as A
 
-    monkeypatch.setattr(time, "sleep", lambda s: None)
-    dest = tmp_path / "cache" / "m" / "f.bin"
-    with pytest.raises(pronunciada.ModelDownloadError, match="save it as") as e:
-        A._download((tmp_path / "missing.bin").as_uri(), str(dest))
-    assert str(dest) in str(e.value)
-    assert os.listdir(dest.parent) == []                  # no half-written file is left behind
-
-
-def test_download_to_a_folder_that_cannot_be_written(tmp_path):
-    from pronunciada import acoustic as A
-
-    blocker = tmp_path / "cache"
-    blocker.write_text("a file where the folder should be")
-    with pytest.raises(A.ModelDownloadError, match="PRONUNCIADA_CACHE"):
-        A._download((tmp_path / "x").as_uri(), str(blocker / "m" / "f.bin"))
-
-
-def test_the_default_model_reads_the_token_list_shipped_in_the_package(tmp_path):
-    from pronunciada import acoustic as A
-
-    p = A.tokens_file("zipa-small-crctc-500k", str(tmp_path))
-    assert os.path.basename(p) == "zipa_tokens.txt" and os.path.exists(p)
-    assert os.listdir(tmp_path) == []                     # nothing was downloaded
+    (tmp_path / "addon.onnx").write_bytes(b"not a model")
+    monkeypatch.setenv("PRONUNCIADA_ADDON", str(tmp_path / "addon.onnx"))
+    A._load.cache_clear()
+    try:
+        with pytest.raises(pronunciada.ModelDownloadError):
+            A.sessions(1)
+    finally:
+        A._load.cache_clear()

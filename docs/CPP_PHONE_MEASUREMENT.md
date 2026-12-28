@@ -1,6 +1,7 @@
 # Measuring the C++ core on a real phone
 
-What the measurement is, what it needs, and the numbers of a laptop to compare with.
+What the measurement is, what it needs, and the numbers of a laptop to compare with. The numbers are those of the 52 MB
+speech model used until 1.6.0; they have not been taken again with the 31 MB one.
 
 ## What is measured
 
@@ -8,7 +9,7 @@ The command-line tool has a benchmark mode. It loads the model once, scores ever
 list once to warm up, then scores them again and prints one JSON line:
 
 ```bash
-pronunciada-score --model model.q4.onnx --bundle pronunciada-en.bin --list clips.tsv --benchmark --repeat 2 --num-threads 4
+pronunciada-score --model pronunciada.onnx --bundle pronunciada-en.bin --list clips.tsv --benchmark --repeat 2 --num-threads 4
 ```
 
 - `load_ms`: time to load the model and the language file;
@@ -66,11 +67,11 @@ cmake --build build-android -j 8
 ```
 
 ```bash
-adb push build-android/pronunciada/csrc/pronunciada-score libonnxruntime.so model.q4.onnx pronunciada-en.bin clips/ /data/local/tmp/pron/
+adb push build-android/pronunciada/csrc/pronunciada-score libonnxruntime.so pronunciada.onnx pronunciada-en.bin clips/ /data/local/tmp/pron/
 ```
 
 ```bash
-adb shell "cd /data/local/tmp/pron && LD_LIBRARY_PATH=. ./pronunciada-score --model model.q4.onnx --bundle pronunciada-en.bin --list clips.tsv --benchmark --repeat 2 --num-threads 4"
+adb shell "cd /data/local/tmp/pron && LD_LIBRARY_PATH=. ./pronunciada-score --model pronunciada.onnx --bundle pronunciada-en.bin --list clips.tsv --benchmark --repeat 2 --num-threads 4"
 ```
 
 The clips are the WAV files and target files the parity script writes
@@ -104,7 +105,7 @@ To repeat it:
    phone connected with "Developer Mode" on (Settings, Privacy & Security);
 2. ONNX Runtime for iOS, the build sherpa-onnx pins
    (`onnxruntime-ios-static-xcframework-1.28.2.xcframework.zip` from csukuangfj/onnxruntime-libs);
-3. a data folder with `model.q4.onnx` (a copy of `model.q4.scoring.onnx`), `pronunciada-en.bin` and
+3. a data folder with `pronunciada.onnx`, `pronunciada-en.bin` and
    `clips/NNN.wav` with `clips/NNN.json` (16 kHz mono recordings and their expected sounds from
    `phones_for`).
 

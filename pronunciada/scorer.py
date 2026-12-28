@@ -1,11 +1,11 @@
 """Public scoring API.
 
-    scorer = pronunciada.Scorer("en")                    # loads ZIPA, adapter, calibrators once
+    scorer = pronunciada.Scorer("en")                    # loads the models once
     res = scorer.score("clip.wav", "The quick brown fox")      # -> SentenceResult
     res2 = scorer.rescore(res, strictness=1.0)       # no model re-run
     pronunciada.score(audio, text, "en")                 # convenience, caches Scorer objects
 
-Pipeline: audio -> fbank -> ZIPA (ONNX) -> per-language output adapter -> text front-end ->
+Pipeline: audio -> fbank -> Ciada and the add-on (ONNX) -> per-language output adapter -> text front-end ->
 lattice evidence (pronunciada.align.score_reference) -> features (pronunciada.features) -> calibrators
 (pronunciada.calibrate: sound -> word -> sentence) -> optional tone / stress (pronunciada.prosody) ->
 SentenceResult. The sound probabilities shown come from the language's shipped sound model
@@ -31,13 +31,11 @@ from ._overrides import env_number
 from .types import PhoneResult, Reference, SentenceResult, SyllableResult, WordResult
 
 MIN_AUDIO_S = 0.25
-# Memory grows faster than the recording: about 1 GB at 10 s, 3 GB at 60 s, 7 GB at 180 s. A longer
+# Memory grows faster than the recording (the lattice): about 0.4 GB at 10 s, 0.9 at 60 s, 2.4 at 120 s. A longer
 # recording is refused before the model runs. PRONUNCIADA_MAX_AUDIO_S sets another limit; 0 = none.
 MAX_AUDIO_S = 120.0
 SILENCE_PEAK = 1e-4
 GENERIC = "_generic"      # config.json key of the languages without data of their own
-_GENERIC_AM: dict = {}    # their acoustic model, shared (see Scorer.__init__)
-_GENERIC_AM_LOCK = threading.Lock()
 
 
 UTT_CTX = ("u_ss_mean", "u_ss_min", "u_ss_p10", "u_ss_below15", "u_ss_below10", "u_pstr_mean", "u_pstr_min",
@@ -89,17 +87,18 @@ class Activations(dict):
 
 
 class Scorer:
-    def __init__(self, lang: str, model: str = "zipa-small-crctc-500k", precision: str | None = None,
+    def __init__(self, lang: str, model: str | None = None, precision: str | None = None,
                  strictness: float = 0.5, threads: int | None = None, *,
                  calib_dir: str | None = None, sound_model: str | None = None,
                  prosody: bool = True, cache_size: int = 4, explain_away: bool | None = None,
                  delivery: bool | None = None,
                  audio_check: bool = True, length: bool = True, frontend: bool = True):
-        from .acoustic import AcousticModel
+        from .acoustic import AcousticModel, check_precision
         from .adapter import Adapter
         from .text.base import normalize_lang, tier as lang_tier
         from .variants import NativeStats
 
+        check_precision(precision)               # model and precision: kept for older callers, there is one model
         self.lang = normalize_lang(lang)
         # "core": the language's own adapter, native statistics and calibration. "extended" has
         # spelling rules and reads the universal models under the config key GENERIC; "ipa" has only the universal models (docs/LANGUAGES.md)
@@ -157,6 +156,9 @@ class Scorer:
         nv = cfg.get("nativeness", {})
         self.nativeness_adjust = nv.get("langs", {}).get(self.lang)      # None: the total is not adjusted
         self.nativeness = _NV.load(nv.get("model"), calib_dir)
+        la = cfg.get("learner_accent", {})
+        self.learner_adjust = la.get("langs", {}).get(self.lang)
+        self.learner_accent = _NV.load(la.get("model"), calib_dir) if self.learner_adjust else None
         # Mandarin: one score per character, SyllableResult.prob (pronunciada/char_score.py)
         from . import char_score as _CS
 
@@ -188,30 +190,21 @@ class Scorer:
         from . import judge as _J
 
         self.judge = self.tier != "ipa" and _J.enabled()
+        self.threads = threads                          # as asked for; None or 0: every core
         self._judge_threads = min(2, threads or 1)       # as the C++ core
         self._ahead = (threads or os.cpu_count() or 1) > 1   # pitch and the judge run beside the other steps
         extra_layers = {k.split(".")[0] for k in (self.sentence_proj or {}).get("layers", [])}
         if self.judge:
             extra_layers |= {k for k, _ in _J.LAYERS}
+        if self.learner_accent is not None:
+            extra_layers |= set(self.learner_accent.layers)
         if self.seq_head is not None:
             extra_layers |= set(self.seq_head.layers)
         if want_emb and extra_layers - {"enc1", "enc3", "enc5", "final"}:
             want_emb = sorted(extra_layers)      # round 19: stacks beyond the round-5 outputs
         if want_emb and delivery is True and os.environ.get("PRONUNCIADA_ALL_LAYERS") == "1":
             want_emb = "all"                     # training extraction: every encoder stack
-        if self.tier == "core":
-            self.am = AcousticModel(model, precision, threads, embeddings=want_emb)
-        else:
-            # every "ipa" scorer runs the same model with the same outputs: one copy in memory
-            # however many of them a process holds
-            from .acoustic import resolve_precision
-
-            key = (model, resolve_precision(precision), threads, repr(want_emb))
-            with _GENERIC_AM_LOCK:
-                am = _GENERIC_AM.get(key)
-                if am is None:
-                    am = _GENERIC_AM[key] = AcousticModel(model, precision, threads, embeddings=want_emb)
-            self.am = am
+        self.am = AcousticModel(threads, embeddings=want_emb)       # the models themselves are shared by all scorers
         self._word_layers = tuple(sorted(set(
             (["enc1"] if delivery is True else []) + list((self.word_score_proj or {}).get("layers", [])))))
         self.universal_name = cfg["universal_sound_model"]
@@ -492,7 +485,7 @@ class Scorer:
         _second (internal, round 20): a word-level re-scoring pass of pronunciada.r20 on cached posteriors;
         skips the sentence-only delivery features and sequence head and any further round-20 pass.
         _edge (internal): False for the live scorer's updates, whose cut audio is never given room at its edges."""
-        from .align import score_reference
+        from .align import score_reference, score_references
         from .audio import SAMPLE_RATE, load_audio
 
         t_all = time.perf_counter()
@@ -556,16 +549,19 @@ class Scorer:
 
         from . import identity as _IDr
 
-        ev = score_reference(lpa, ref, insertion=self.lang == "ko" or (self.lang == "ja" and _r19("step"))
-                             or (self.lang != "de" and _IDr.needs_insertion(self.lang)))
+        ins = self.lang == "ko" or (self.lang == "ja" and _r19("step")) \
+            or (self.lang != "de" and _IDr.needs_insertion(self.lang))
+        # the judge reads the alignment of the model's own output, the other steps that of the adapted one
+        judging = bool(getattr(self, "judge", False) and emb)
+        ev, *plain = score_references([lpa, emb.lp] if judging else [lpa], ref, insertion=(ins, False))
         timing["align"] = (time.perf_counter() - t) * 1e3
         if not np.isfinite(ev.L_can) or ev.L_can <= -1e5:
             warnings.append("the text is too long for the audio (the expected sounds cannot all fit)")
         judged = None
-        if getattr(self, "judge", False) and emb and np.isfinite(ev.L_can) and ev.L_can > -1e5:
+        if judging and np.isfinite(ev.L_can) and ev.L_can > -1e5:
             from . import judge as _J
 
-            judged = Ahead(lambda: _J.judge(emb.lp, emb, pitch(), ref, dur, self._judge_threads), start=ahead)
+            judged = Ahead(lambda: _J.judge(emb.lp, emb, pitch(), ref, dur, self._judge_threads, plain[0]), start=ahead)
         t = time.perf_counter()
         tab = F.phone_table(lpa, ref, ev, self.native, dur)
         if self.sound_aux is not None:
@@ -676,6 +672,8 @@ class Scorer:
                     sent = dict(cache["sent"])
                     sent["reg_total"] = np.clip(np.asarray(sent["reg_total"], np.float64) - pen, 0.0, 10.0)
                     cache["sent"] = sent
+        if self.learner_accent is not None and not _second:
+            cache["learner_u"] = self.learner_accent.u(pooled, self.lang)
         cache["phone_vec"] = phone_vec
         cache["emb"] = emb              # round 4 coaching: attribute heads read the activations (no score uses it)
         cache["contrast_ev"] = contrast_ev  # round 17: per-contrast head evidence (coaching)
@@ -788,6 +786,8 @@ class Scorer:
             if cache["f0"] is None:
                 cache["f0"] = pitch()
             cache["judge"] = judged()
+            if cache["judge"] is not None and len(ref.words) > 1:    # one word alone: a network with a scale of its own
+                self._judge_grades(cache)
             timing["judge"] = (time.perf_counter() - t) * 1e3
             t = time.perf_counter()
         res = self._assemble(cache, self.strictness if strictness is None else strictness)
@@ -824,8 +824,9 @@ class Scorer:
         short_word: a word shorter than this many seconds is played together with a neighboring word
         (default 0.12; 0 = never);
         check: also run the scorer's checks: `fits` (the recording fits the text) and, per word,
-        `found` = False for a word that was not said. With check=False every word gets a time and
-        `fits` is None; use it only for a recording known to be of the text (one model pass less)."""
+        `found` = False for a word that was not said. With check=False `fits` is None and every word
+        gets a time, except that Ciada still leaves out passages it does not hear in a recording over
+        30 seconds; use it only for a recording known to be of the text (one model pass less)."""
         from .timing import timings as _timings
 
         return _timings(self, audio, text, padding=padding, short_word=short_word, check=check)
@@ -840,6 +841,21 @@ class Scorer:
         res = self._assemble(cache, strictness)
         res.timing_ms = {"rescore": round((time.perf_counter() - t) * 1e3, 3)}
         return res
+
+    def _judge_grades(self, c: dict) -> None:
+        """The grades of sounds (0-2) and words (0-10) averaged with the judge's, where it was taught them (English).
+        The sound grade starts from the sound model that also gives the probabilities: it was fitted on this speech
+        model's output, the ones that read the layers of the model before it were not."""
+        from . import judge as _J
+
+        if self.lang not in _J.PART_GRADES or c.get("w_reg") is None:
+            return
+        own = self.sound.predict(c["tab"], heads=("reg", "lt2"))
+        sounds = _J.part_grades(np.clip(own["reg"] / 2.0, 0.0, 1.0), c["judge"]["sound"], "sound", self.lang)
+        w = _J.FULL_WEIGHT.get(self.lang, 0.0) if "lt2" in own else 0.0
+        c["s_reg"] = 2.0 * (sounds + w * (1.0 - own["lt2"])) / (1.0 + w) if w else 2.0 * sounds
+        words = np.clip(np.asarray(c["w_reg"], np.float64) / 10.0, 0.0, 1.0)
+        c["w_reg"] = 10.0 * _J.part_grades(words, c["judge"]["word"], "word", self.lang)
 
     def details(self, result: SentenceResult) -> dict:
         """Human-scale scores behind a result: per phone the 0-2 regression and both logits,
@@ -1229,11 +1245,11 @@ class Scorer:
             if unc is not None and unc[wi]:
                 prob = _UW.apply(prob, self.uncertain_shift)
             if jd is not None:
-                # the judge has not been taught what a skipped word looks like, so it is read more strictly there
-                less = _J.stricter("word", self.lang, self.tier, len(ref.words)) + (_J.SKIPPED if om else 0.0)
+                less = _J.stricter("word", self.lang, self.tier, len(ref.words))
                 prob = float(_J.mix(prob, jd["word"][wi] - less,
                                     (s - 0.5) * (min(c["w_zs"][wi], c["w_zl"][wi]) - c["w_zl"][wi]),
                                     _J.weight(self.lang, len(ref.words))))
+                prob = _J.said(prob, present)
             if other is not None:
                 prob = _MM.lower(prob, other[1])
             words.append(WordResult(w.text, prob, st, en, ph, syls, sounds_prob=sounds,
@@ -1270,6 +1286,14 @@ class Scorer:
             scores = _sentence_recal(self.sent_recal, scores, [sy.tone_prob for w in words for sy in w.syllables])
         if jd is not None:
             scores = _J.sentence_grades(scores, jd["sentence"], self.lang)
+            if c.get("learner_u") is not None and len(words) > 1:
+                from . import nativeness as _NV
+
+                p5 = _J.mix(C.sigmoid(C.blend_logit(c["s_zl"], np.minimum(c["s_zs"], c["s_zl"]), 0.5)),
+                            jd["sound"] - _J.stricter("sound", self.lang, self.tier), 0.0, _J.weight(self.lang))
+                p5 = np.clip(p5, 1e-4, 1 - 1e-4)
+                scores["total"] = float(np.clip(scores["total"] + _NV.learner_step(
+                    c["learner_u"], float(np.mean(np.log(p5 / (1 - p5)))), self.learner_adjust), 0.0, 1.0))
             if _J.GRADES.get(self.lang):
                 flu = scores["fluency"]
             if self.lang == "zh":

@@ -69,26 +69,26 @@ def notes(name: str, d: dict) -> tuple[str, str]:
     if name == "en-learner-1":
         assert marked == [{"word": "FLOAT", "said": "<DEL>", "expected": "L"}] and low["text"] == "float"
         weakest = min(low["phones"], key=lambda p: p["prob"])
-        assert weakest["ipa"] == "oʊ" and weakest["prob"] >= 0.5 and low["prob"] < 0.5
+        assert weakest["ipa"] == "l" and weakest["prob"] < 0.5 and low["prob"] < 0.5
         return ("The /l/ in “float” was left out.",
-                f"“float” is the lowest word at {num(low['prob'])}. Its sounds scored {sounds}. Each one passes and the vowel next to the missing /l/ is the lowest, so here the word score finds the mistake and the sound scores do not.")
+                f"“float” is the lowest word at {num(low['prob'])}. Its sounds scored {sounds}. The missing /l/ is the lowest sound of the sentence, and the vowel after it falls below 0.5 as well.")
     if name == "en-learner-2":
         assert marked == [{"word": "REGISTER", "said": "IH", "expected": "EH"}] and low["text"] == "register"
         weakest = min(low["phones"], key=lambda p: p["prob"])
         stress = low["syllables"][0]["stress_prob"]
-        assert weakest["ipa"] == "ɛ" and weakest["prob"] >= 0.5 and stress < 0.5
+        assert weakest["ipa"] == "ɛ" and weakest["prob"] >= 0.5 and stress < 0.5 and low["prob"] >= 0.5
         return ("The first vowel of “register” should be /ɛ/ and was said as /ɪ/.",
-                f"“register” is the lowest word at {num(low['prob'])}. The marked vowel /ɛ/ is its lowest sound, but {num(weakest['prob'])} is still a pass. "
-                f"The word was pulled down by the stress on its first syllable, which scored {num(stress)}.")
+                f"“register” is the lowest word, but at {num(low['prob'])} it passes, so this mistake was missed. The marked vowel /ɛ/ is its lowest sound at {num(weakest['prob'])}. "
+                f"The stress on its first syllable scored {num(stress)}.")
     if name == "zh-learner-1":
         assert marked == [{"word": "口", "said": "wrong tone", "expected": "tone"}]
         chars = sorted((s for w in words for s in w["syllables"]), key=lambda s: s["prob"])
-        a, b = chars[0], chars[1]
-        assert {a["text"], b["text"]} == {"四", "口"} and chars[2]["prob"] > b["prob"]
+        a, rest = chars[0], chars[1:]
+        word = next(w for w in words if a["text"] in w["text"])
+        assert a["text"] == "口" and a["prob"] >= 0.5 > word["prob"] and word is low
         return ("The tone of 口 was wrong.",
-                f"{a['text']} and {b['text']} are the two lowest characters at {num(a['prob'])} and {num(b['prob'])}. "
-                f"Their tones scored {num(a['tone_prob'])} and {num(b['tone_prob'])} and every other tone scored {num(min(s['tone_prob'] for s in chars[2:]))} or more. "
-                f"The experts marked only 口.")
+                f"口 is the lowest character at {num(a['prob'])}. Its tone scored {num(a['tone_prob'])} and every other tone scored {num(min(s['tone_prob'] for s in rest))} or more. "
+                f"The word {word['text']} scored {num(word['prob'])}, so it does not pass.")
     raise KeyError(name)
 
 
@@ -222,7 +222,7 @@ def samples_page() -> str:
 <p class="lead">Each recording comes from the test part of a public corpus. The number under each word is the probability Pronunciada returned for it. Press play and the words light up as they are said.</p>
 
 <h2>What Pronunciada returned and what the experts marked</h2>
-<p>Experts also marked these three learner recordings. In both English recordings the lowest word is the one the experts marked. In the Mandarin recording the marked character is one of the two lowest.</p>
+<p>Experts also marked these three learner recordings. In each of them the lowest word is the one with the mark. Two of the three fall below 0.5, and “register” passes.</p>
 {"".join(card(n, True, i + 1) for i, n in enumerate(LEARNERS))}
 
 <h2>No word scores below 0.5 in six correct recordings</h2>
@@ -341,16 +341,16 @@ def docs_page() -> str:
         assert (ROOT / path).exists(), path
     guides = "".join(f'<a href="{GITHUB}/blob/main/{path}"><b>{name}</b><span>{what}</span></a>' for name, what, path in GUIDES)
     body = f"""<h1>Docs</h1>
-<p class="lead">Pronunciada is a Python package that needs no account and no key. The 52 MB model is downloaded the first time you score something. Scoring runs on your machine and no recording leaves it.</p>
+<p class="lead">Pronunciada is a Python package that needs no account and no key. The models come with it, so nothing is downloaded later. Scoring runs on your machine and no recording leaves it.</p>
 
 <pre>pip install pronunciada</pre>
 <pre>import pronunciada
 
 result = pronunciada.score("clip.wav", "It was a beautiful day for a float", lang="en")
 
-result.prob                <span class="c"># 0.73, the sentence</span>
-result.words[7].prob       <span class="c"># 0.44, the word "float"</span>
-result.words[7].phones     <span class="c"># f 0.95, l 0.73, oʊ 0.64, t 0.90</span></pre>
+result.prob                <span class="c"># 0.71, the sentence</span>
+result.words[7].prob       <span class="c"># 0.21, the word "float"</span>
+result.words[7].phones     <span class="c"># f 0.87, l 0.19, oʊ 0.22, t 0.89</span></pre>
 <p>You give it a recording and the text the speaker was reading. It returns the probability, from 0 to 1, that a human rater would accept each sound, each word and the sentence. The numbers above come from the first recording on the <a href="../samples/">samples page</a>.</p>
 
 <h2>Languages</h2>
@@ -363,7 +363,7 @@ result.words[7].phones     <span class="c"># f 0.95, l 0.73, oʊ 0.64, t 0.90</s
 <p>Create a <code>Scorer</code> once and reuse it, so the model is loaded once.</p>
 <pre>from pronunciada import Scorer
 
-scorer = Scorer("zh")                    <span class="c"># precision="fp32" loads the full 260 MB model instead</span>
+scorer = Scorer("zh")
 result = scorer.score("clip.wav", "我家有四口人")</pre>
 <p>Besides the probabilities, a result has the timing of every sound and word, fluency and completeness scores, the tone of each Mandarin syllable and a score for each Mandarin character, and warnings when a recording is clipped, noisy or mostly silence. <code>result.contrast(word, sound, against="i")</code> checks whether the speaker said the expected sound or the named one. A drill on “ship” and “sheep” needs that check.</p>
 

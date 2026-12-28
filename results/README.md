@@ -12,14 +12,16 @@ has the English, German, French and Korean fixes that the rule kept off). What r
 got worse: [round19_integration.md](round19_integration.md); the Mandarin re-run, the tally and
 everything worse than 1.0.2: [round20_release_check.md](round20_release_check.md).
 
-The scoreboard and the README describe version 1.1.7 (2026-11-29, every benchmark re-scored:
-[f0_silence_2026-11.md](f0_silence_2026-11.md)); 1.2.0 changes no benchmark figure. For 1.3.0 the learner
+The scoreboard and the README describe version 2.0.0. The figures changed like this. In version 1.1.7 (2026-11-29) every benchmark was scored again
+([f0_silence_2026-11.md](f0_silence_2026-11.md)), and 1.2.0 changed no benchmark figure. For 1.3.0 the learner
 benchmark and the Common Voice table were scored again: no learner comparison changed side, and three
 Common Voice rows (English, French, German) are no longer significantly ahead of Azure, so the tally
 against Azure is 52 of 84 (55 before). For 1.5.0 every benchmark was scored again on 24 December
 2026 with the default 52 MB model, and the tally against Azure is 62 of 84
 ([judge.md](judge.md), [learner_benchmark.md](learner_benchmark.md)). For 1.6.0 they were scored again on 25 December
-2026: 66 of 84 against Azure, and the learner counts are the same as in 1.5.0. The numbers for 1.0.2 are
+2026: 66 of 84 against Azure, and the learner counts are the same as in 1.5.0. For 2.0.0, which listens with Ciada and an
+add-on, they were scored again on 28 December 2026: 64 of 84 against Azure, and 119 better, 44 level and none worse of the 163
+learner comparisons ([addon.md](addon.md)). The numbers for 1.0.2 are
 the scoreboard at tag `v1.0.2` (frozen run of 2026-11-17, after the license-clean refit:
 [licence_refit.md](licence_refit.md)).
 

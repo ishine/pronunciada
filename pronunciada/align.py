@@ -181,49 +181,46 @@ def _reach_masks(lat: Lattice, T: int, slack: int):
 def _forward_backward(lat: Lattice, em: np.ndarray, em_b: np.ndarray | None = None):
     """Scaled forward/backward in the probability domain.
     alpha[t] = ahat[t] * exp(A[t]),  beta[t] = bhat[t] * exp(B[t]).  Returns None if impossible."""
-    T, S = em.shape
-    em_b = em if em_b is None else em_b
-    src, dst, w = lat.src, lat.dst, np.exp(lat.w)
-    ahat = np.empty((T, S))
-    A = np.empty(T)
-    a = np.exp(lat.init) * em[0]
-    c = a.sum()
-    if not c > 0:
-        return None
-    a /= c
-    ahat[0] = a
-    acc = np.log(c)
-    A[0] = acc
-    for t in range(1, T):
-        a = (a + np.bincount(dst, weights=a[src] * w, minlength=S)) * em[t]
-        c = a.sum()
-        if not c > 0:
-            return None
-        a /= c
-        ahat[t] = a
-        acc += np.log(c)
-        A[t] = acc
-    fin = np.exp(lat.fin)
-    z = (a * fin).sum()
-    if not z > 0:
-        return None
-    L_can = A[-1] + np.log(z)
+    return _forward_backwards(lat, em[None], (em if em_b is None else em_b)[None])[0]
 
-    bhat = np.empty((T, S))
-    B = np.empty(T)
-    b = fin.copy()
-    bhat[-1] = b
-    B[-1] = 0.0
-    acc = 0.0
-    for t in range(T - 1, 0, -1):
-        g = b * em_b[t]
-        b = g + np.bincount(src, weights=w * g[dst], minlength=S)
-        d = b.sum()
-        b /= d
-        bhat[t - 1] = b
-        acc += np.log(d)
-        B[t - 1] = acc
-    return ahat, A, bhat, B, L_can
+
+def _forward_backwards(lat: Lattice, em: np.ndarray, em_b: np.ndarray) -> list:
+    """_forward_backward for several emission tables [B, T, S] on one lattice. Forward and backward passes of all of
+    them go in one loop over the frames, a row each: the lattice is small and most of a step is the calls themselves,
+    so four rows take little longer than one. The same numbers."""
+    B_, T, S = em.shape
+    fwd, bwd = slice(0, B_), slice(B_, 2 * B_)
+    shift = (np.arange(2 * B_) * S)[:, None]
+    src = (np.concatenate([np.tile(lat.src, (B_, 1)), np.tile(lat.dst, (B_, 1))]) + shift).ravel()
+    dst = (np.concatenate([np.tile(lat.dst, (B_, 1)), np.tile(lat.src, (B_, 1))]) + shift).ravel()
+    w = np.tile(np.exp(lat.w), 2 * B_)
+    fin = np.exp(lat.fin)
+    # forward: (x + arcs) * e, normalized. backward: x + arcs, normalized, then * e for the next step
+    first = np.ones((T, 2 * B_, S))
+    then = np.ones((T, 2 * B_, S))
+    first[:, fwd] = em.transpose(1, 0, 2)
+    then[:, bwd] = em_b.transpose(1, 0, 2)[::-1]
+    rows = np.empty((T, 2 * B_, S))          # backward rows in the order they are worked out
+    c = np.ones((T, 2 * B_))
+    size = 2 * B_ * S
+    with np.errstate(divide="ignore", invalid="ignore"):
+        rows[0, fwd], rows[0, bwd] = np.exp(lat.init) * em[:, 0], fin
+        c[0, fwd] = rows[0, fwd].sum(axis=1)
+        rows[0] /= c[0][:, None]
+        x = rows[0] * then[0]
+        for t in range(1, T):
+            y = np.bincount(dst, weights=x.ravel()[src] * w, minlength=size).reshape(2 * B_, S)
+            y = y + x
+            y *= first[t]
+            y.sum(axis=1, out=c[t])
+            np.divide(y, c[t][:, None], out=rows[t])
+            np.multiply(rows[t], then[t], out=x)
+        logs = np.cumsum(np.log(c), axis=0)
+        z = (rows[-1, fwd] * fin).sum(axis=1)
+        L_can = logs[-1, fwd] + np.log(z)
+    fits = (c[:, fwd] > 0).all(axis=0) & (z > 0)
+    return [(rows[:, k], logs[:, k], rows[::-1, B_ + k], logs[::-1, B_ + k], L_can[k]) if fits[k] else None
+            for k in range(B_)]
 
 
 def _forward_backward_log(lat: Lattice, E_f: np.ndarray, E_b: np.ndarray):
@@ -280,28 +277,40 @@ def _group_sum(vals: np.ndarray, groups: np.ndarray, n: int) -> np.ndarray:
     return np.add.reduceat(vals, starts, axis=1)
 
 
-def _fast_scores(slots: list[Slot], lat: Lattice, tab: np.ndarray, insertion: bool = False,
-                 log: bool = False):
-    """`log=True` does the same sums in the log domain (see _forward_backward_log)."""
-    n = len(slots)
-    T = len(tab)
-    V = tab.shape[1] - 2
-    E = tab[:, _cols(lat.lab, V)]
-    em = np.exp(E)
+def _tables(slots: list[Slot], lat: Lattice, tabs: list[np.ndarray]):
+    """What _fast_scores needs of each table, or None where the reference cannot fit the recording."""
+    T = len(tabs[0])
     slack = 2 * max([len(a[0]) for sl in slots for a in sl.alts] + [1]) + 2
     m_end, m_start, min_len = _reach_masks(lat, T, slack)
     if min_len > T:              # canonical lattice cannot fit: nothing to stitch
+        return None
+    em = np.exp(np.stack([tab[:, _cols(lat.lab, tab.shape[1] - 2)] for tab in tabs]))
+    em_b = em * m_start
+    return m_end, m_start, em_b, _forward_backwards(lat, em * m_end, em_b)
+
+
+def _fast_scores(slots: list[Slot], lat: Lattice, tab: np.ndarray, insertion: bool = False,
+                 log: bool = False, ready=None, which: int = 0):
+    """`log=True` does the same sums in the log domain (see _forward_backward_log). ready, which: the result of
+    _tables for several recordings, and the one asked for."""
+    n = len(slots)
+    T = len(tab)
+    V = tab.shape[1] - 2
+    ready = ready or _tables(slots, lat, [tab])
+    if ready is None:
         return NEG_INF, np.full(n, np.nan), np.full(n, np.nan)
+    m_end, m_start, em_b, fbs = ready
     if log:
         with np.errstate(divide="ignore"):
+            E = tab[:, _cols(lat.lab, V)]
             E_b = E + np.log(m_start)
             fb = _forward_backward_log(lat, E + np.log(m_end), E_b)
     else:
-        fb = _forward_backward(lat, em * m_end, em * m_start)
+        fb = fbs[which]
     if fb is None:
         return None
     ahat, A, bhat, B, L_can = fb
-    em = em * m_start
+    em = em_b[which]
     if n == 0:
         return L_can, np.zeros(0), np.zeros(0)
     S = lat.n_states
@@ -384,33 +393,39 @@ def _fast_scores(slots: list[Slot], lat: Lattice, tab: np.ndarray, insertion: bo
         lew = tab[:, V + 1] - logc
         leb = tab[:, V] - logc
         R2 = P + n_extra
-        Wh = np.empty((T, R2, Kmax))       # log W_k[t] - A[t]   (wildcard token states)
-        Bh = np.empty((T, R2, Kmax))       # log b_k[t] - A[t]   (their blanks)
-        # Oh[t, :, k] = log(W_k[t] + b_k[t]) - A[t] for k < Kmax - 1: the recursion forms it one
-        # frame later to feed state k + 1, so it is kept rather than formed again for the chain ends
-        Oh = np.empty((T, R2, Kmax - 1))
-        Wc = np.full((R2, Kmax), NEG_INF)
-        Bc = np.full((R2, Kmax), NEG_INF)
+        # Each state's sum runs over time, x[t] = log(exp(x[t - 1]) + exp(fed[t])) + e[t]. With the sums of e
+        # taken off it is a running log-sum, which NumPy does without a step in Python per frame. State k is worked
+        # out for the rows whose chain reaches it: `Occ[k][:, at[k][r]]` = log(W_k[t] + b_k[t]) - A[t] of row r.
         lae = np.logaddexp
-        for t in range(T):
-            Wn, Bn = Wh[t], Bh[t]
-            lae(Wc[:, 0], inj_p[t], out=Wn[:, 0])
-            if Kmax > 1:
-                o = lae(Wc[:, :-1], Bc[:, :-1], out=Oh[t - 1] if t else None)
-                lae(Wc[:, 1:], o, out=Wn[:, 1:])
-            Wn += lew[t]
-            lae(Bc, Wc, out=Bn)
-            Bn += leb[t]
-            Wc, Bc = Wn, Bn
-        if Kmax > 1:
-            lae(Wc[:, :-1], Bc[:, :-1], out=Oh[T - 1])
-        # occupancy of each chain's last state [T, P], laid out like a fancy-indexed result
-        # (column-major), so that the frame sums below add in the same order as before
+        cw_, cb_ = np.cumsum(lew)[:, None], np.cumsum(leb)[:, None]
+        cw0, cb0 = np.concatenate([[[0.0]], cw_[:-1]]), np.concatenate([[[0.0]], cb_[:-1]])
+        need = np.concatenate([p_last, np.ones(n_extra, dtype=np.int64)])
+        if n_ins:
+            need[ins_row] = np.maximum(need[ins_row], 1)
+        Occ, at = [], []
+        fed = inj_p
+        here = np.arange(R2)
+        for k in range(Kmax):
+            x = np.empty((T + 1, len(here)))
+            x[0] = NEG_INF
+            lae.accumulate(fed - cw0, axis=0, out=x[1:])
+            x[1:] += cw_                                                            # W_k, a frame down
+            b_ = lae.accumulate(x[:-1] - cb0, axis=0)
+            b_ += cb_                                                               # b_k
+            o = np.empty((T + 1, len(here)))
+            o[0] = NEG_INF
+            lae(x[1:], b_, out=o[1:])
+            col = np.full(R2, -1, dtype=np.int64)
+            col[here] = np.arange(len(here))
+            Occ.append(o[1:])
+            at.append(col)
+            if k < Kmax - 1:
+                go = need[here] > k
+                here, fed = here[go], o[:-1][:, go]
         occ = np.empty((T, P), order="F")
-        kept = np.flatnonzero(p_last < Kmax - 1)
-        occ[:, kept] = Oh[:, kept, p_last[kept]]
-        top = np.flatnonzero(p_last == Kmax - 1)
-        occ[:, top] = lae(Wh[:, top, Kmax - 1], Bh[:, top, Kmax - 1])
+        for k in range(Kmax):
+            r = np.flatnonzero(p_last == k)
+            occ[:, r] = Occ[k][:, at[k][r]]
         L_pair = _lse_cols(occ + out[:, p_slot] + (A + B_aug[1:])[:, None])
         L_x = np.full(n, NEG_INF)
         np.logaddexp.at(L_x, p_slot, L_pair)
@@ -419,25 +434,11 @@ def _fast_scores(slots: list[Slot], lat: Lattice, tab: np.ndarray, insertion: bo
             L_ins = np.full(n, np.nan)
             ii = np.repeat(np.arange(n - 1), 2)        # (gap i, chain length kk + 1), gap-major
             kk = np.tile([0, 1], n - 1)
-            # occupancy of state kk of gap i's chain (row ins_row[i]), row-major as before
-            r2 = ins_row[ii]
-            occ2 = np.full((T, len(ii)), NEG_INF)                                   # [T, 2(n - 1)]
-            low = np.flatnonzero(kk < Kmax - 1)
-            occ2[:, low] = Oh[:, r2[low], kk[low]]
-            last = np.flatnonzero(kk == Kmax - 1)          # only when Kmax == 2: the 2-sound chain
-            if len(last):
-                # a weight-0 row of slot i + 1 whose chain ends at this state has it in `occ`;
-                # the rest is formed only where the drain out[:, i] is above -inf (elsewhere the
-                # frame's term is -inf, or NaN, whatever the occupancy, so -inf changes no number)
-                occ_of = {int(p_slot[r]): int(r) for r in np.flatnonzero((p_w == 0.0) & (p_last == Kmax - 1))[::-1]}
-                src = np.array([occ_of.get(int(ii[q]) + 1, -1) for q in last], dtype=np.int64)
-                reuse, calc = last[src >= 0], last[src < 0]
-                occ2[:, reuse] = occ[:, src[src >= 0]]
-                if len(calc):
-                    part = np.full((T, len(calc)), NEG_INF)
-                    lae(Wh[:, r2[calc], Kmax - 1], Bh[:, r2[calc], Kmax - 1], out=part,
-                        where=out[:, ii[calc]] > NEG_INF)
-                    occ2[:, calc] = part
+            r2 = ins_row[ii]                           # occupancy of state kk of gap i's chain (row ins_row[i])
+            occ2 = np.empty((T, len(ii)))                                           # [T, 2(n - 1)]
+            for k in (0, 1):
+                r = np.flatnonzero(kk == k)
+                occ2[:, r] = Occ[k][:, at[k][r2[r]]]
             L2 = _lse_cols(occ2 + out[:, ii] + (A + B_aug[1:])[:, None])
             Lc = np.full(n - 1, NEG_INF)
             np.logaddexp.at(Lc, ii, L2)
@@ -457,33 +458,57 @@ def _lse_cols(x: np.ndarray) -> np.ndarray:
 
 def viterbi(lat: Lattice, tab: np.ndarray) -> tuple[float, np.ndarray]:
     """Best state path [T] on the lattice (log domain). Returns (score, path) or (-inf, [])."""
-    T = len(tab)
+    return viterbis(lat, [tab])[0]
+
+
+def viterbis(lat: Lattice, tabs: list[np.ndarray]) -> list[tuple[float, np.ndarray]]:
+    """viterbi for several emission tables of the same length, frame by frame together."""
+    T, B_ = len(tabs[0]), len(tabs)
     S = lat.n_states
     if T == 0:
-        return NEG_INF, np.zeros(0, dtype=np.int64)
-    E = tab[:, _cols(lat.lab, tab.shape[1] - 2)]
+        return [(NEG_INF, np.zeros(0, dtype=np.int64))] * B_
+    E = np.full((T, B_, S + 1), NEG_INF)
+    for k, tab in enumerate(tabs):
+        E[:, k, :S] = tab[:, _cols(lat.lab, tab.shape[1] - 2)]
     P, W = _padded_preds(lat)
     # predecessors laid out [K+1, S]: the max over them is then an element-wise maximum of
     # contiguous rows (about twice as fast as a reduction over a short last axis); a maximum
-    # has no rounding, so the scores are the same numbers
-    PT, WT = np.ascontiguousarray(P.T), np.ascontiguousarray(W.T)
-    D = np.empty((T, S + 1))           # Viterbi scores; back-pointers recomputed on the path only
-    D[:, S] = NEG_INF                  # column S: the padding state
-    D[0, :S] = lat.init + E[0]
+    # has no rounding, so the scores are the same numbers. State S is the padding.
+    PT = np.concatenate([P.T, np.full((P.shape[1], 1), S)], axis=1)
+    WT = np.concatenate([W.T, np.full((P.shape[1], 1), NEG_INF)], axis=1)
+    PT = np.concatenate([PT + k * (S + 1) for k in range(B_)], axis=1)
+    WT = np.tile(WT, (1, B_))
+    E = E.reshape(T, -1)
+    D = np.empty((T, B_ * (S + 1)))    # Viterbi scores; back-pointers recomputed on the path only
+    D[0] = np.tile(np.append(lat.init, NEG_INF), B_) + E[0]
     for t in range(1, T):
-        x = D[t - 1][PT]
+        x = D[t - 1].take(PT)
         x += WT
-        np.add(x.max(axis=0), E[t], out=D[t, :S])
-    x = D[T - 1, :S] + lat.fin
+        np.add(np.maximum.reduce(x, axis=0), E[t], out=D[t])
+    D = D.reshape(T, B_, S + 1)
+    return [_way_back(D[:, k], P, W, lat.fin) for k in range(B_)]
+
+
+def _way_back(D, P, W, fin):
+    T, S = len(D), D.shape[1] - 1
+    x = D[T - 1, :S] + fin
     s = int(x.argmax())
     score = float(x[s])
     if not np.isfinite(score):
         return NEG_INF, np.zeros(0, dtype=np.int64)
     path = np.empty(T, dtype=np.int64)
     path[-1] = s
+    # which predecessor each state was reached from is asked T times: plain lists are faster than arrays here
+    before = [[(q, v) for q, v in zip(ps, ws) if q < S] for ps, ws in zip(P.tolist(), W.tolist())]
     for t in range(T - 1, 0, -1):
-        s = int(P[s, int((D[t - 1, P[s]] + W[s]).argmax())])
-        path[t - 1] = s
+        row = D[t - 1]
+        best = NEG_INF
+        at = before[s][0][0]
+        for q, v in before[s]:
+            y = row.item(q) + v
+            if y > best:
+                best, at = y, q
+        path[t - 1] = s = at
     return score, path
 
 
@@ -505,25 +530,41 @@ def score_reference(lp: np.ndarray, ref, *, exact: bool = False,
     construction), so the audio there no longer has to match their reference. Every other
     slot's llr_sub / llr_del / span is computed relative to that base ("explain-away" pass).
     The wildcarded slots themselves report llr_sub = llr_del = 0, alt_index -2."""
-    lp = np.asarray(lp)
+    return score_references([lp], ref, exact=exact, frame_shift=frame_shift, wild_slots=wild_slots,
+                            insertion=(insertion,))[0]
+
+
+def score_references(lps, ref, *, exact: bool = False, frame_shift: float = 0.02, wild_slots=None,
+                     insertion=(False,)) -> list[Evidence]:
+    """score_reference for several outputs of the model for one recording (before and after the language adapter),
+    with an `insertion` for each. One pass over the frames serves them all."""
     slots = slots_from_reference(ref)
     fixed = sorted(set(int(i) for i in (wild_slots or ())))
     for i in fixed:
         slots[i] = wild_slot(slots[i])
-    return score_slots(lp, slots, exact=exact, frame_shift=frame_shift, fixed=fixed, insertion=insertion)
+    lat = build_lattice(slots)
+    lps = [np.asarray(lp) for lp in lps]
+    together = not exact and len({lp.shape for lp in lps}) == 1 and lps[0].ndim == 2 and len(lps[0]) > 0
+    tabs = [emission_table(lp) for lp in lps] if together else [None] * len(lps)
+    ready = _tables(slots, lat, tabs) if together else None
+    paths = viterbis(lat, tabs) if together and ready else [None] * len(lps)
+    return [score_slots(lp, slots, exact=exact, frame_shift=frame_shift, fixed=fixed, insertion=ins,
+                        shared=(lat, tabs[k], ready, k, paths[k])) for k, (lp, ins) in enumerate(zip(lps, insertion))]
 
 
-def score_slots(lp: np.ndarray, slots: list[Slot], *, exact: bool = False,
-                frame_shift: float = 0.02, fixed=(), insertion: bool = False) -> Evidence:
+def score_slots(lp: np.ndarray, slots: list[Slot], *, exact: bool = False, frame_shift: float = 0.02, fixed=(),
+                insertion: bool = False, shared=None) -> Evidence:
+    """shared: the lattice, emission table, sums and best path, where score_references has worked them out."""
     T = int(lp.shape[0]) if lp.ndim == 2 else 0
     n = len(slots)
     free = _greedy(lp) if T else []
-    lat = build_lattice(slots)
-    tab = emission_table(lp) if T else np.zeros((0, 129))
+    lat, tab, ready, k, path = shared or (build_lattice(slots), None, None, 0, None)
+    if tab is None:
+        tab = emission_table(lp) if T else np.zeros((0, 129))
 
     res = None
     if T and not exact:
-        res = _fast_scores(slots, lat, tab, insertion=insertion)
+        res = _fast_scores(slots, lat, tab, insertion=insertion, ready=ready, which=k)
     if T and not exact and res is None:      # the scaled pass underflowed outright
         res = _fast_scores(slots, lat, tab, insertion=insertion, log=True)
     if T and (exact or res is None):
@@ -575,7 +616,7 @@ def score_slots(lp: np.ndarray, slots: list[Slot], *, exact: bool = False,
         llr_sub[list(fixed)] = 0.0
         llr_del[list(fixed)] = 0.0
 
-    spans = _spans(lat, slots, tab, T, possible)
+    spans = _spans(lat, slots, tab, T, possible, path)
     free_start = np.array([a for _, a, _ in free], dtype=np.int64)
     free_end = np.array([b for _, _, b in free], dtype=np.int64)
     out = []
@@ -599,11 +640,11 @@ def score_slots(lp: np.ndarray, slots: list[Slot], *, exact: bool = False,
     return ev
 
 
-def _spans(lat: Lattice, slots: list[Slot], tab, T: int, possible: bool):
+def _spans(lat: Lattice, slots: list[Slot], tab, T: int, possible: bool, best=None):
     n = len(slots)
     if not possible or n == 0:
         return [(0, 0, -1)] * n
-    _, path = viterbi(lat, tab)
+    _, path = best or viterbi(lat, tab)
     if len(path) == 0:
         return [(0, 0, -1)] * n
     ps = lat.slot[path]

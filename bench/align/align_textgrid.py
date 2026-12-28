@@ -2,7 +2,7 @@
 usage: align_textgrid.py <wav> <text> <lang> <out.TextGrid> [refiner.pt]"""
 import sys, numpy as np
 import zalign, refine
-from pronunciada.acoustic import AcousticModel
+from bench.zipa_model import AcousticModel
 from pronunciada.audio import load_audio
 from pronunciada.core import phones_for
 wav_path, text, lang, out = sys.argv[1:5]; model = sys.argv[5] if len(sys.argv) > 5 else "models/zipa_refiner_multi.pt"

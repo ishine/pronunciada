@@ -1,11 +1,11 @@
-"""pronunciada: on-device multilingual pronunciation scoring built on ZIPA.
+"""pronunciada: on-device multilingual pronunciation scoring built on Ciada.
 
     import pronunciada
     scorer = pronunciada.Scorer("en")
     res = scorer.score("clip.wav", "The quick brown fox", strictness=0.5)
     pronunciada.score("clip.wav", "The quick brown fox", "en")
 """
-__version__ = "1.6.0"
+__version__ = "2.0.0"
 
 import os as _os
 
@@ -50,6 +50,10 @@ def __getattr__(name):
         from . import acoustic
 
         return acoustic.ModelDownloadError
+    if name == "score_many":
+        from . import many
+
+        return many.score_many
     if name in ("score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin", "phones_from_ipa"):  # .core
         from . import core
 
@@ -57,7 +61,7 @@ def __getattr__(name):
     raise AttributeError(f"module 'pronunciada' has no attribute {name!r}")
 
 
-__all__ = ["Scorer", "score", "timings", "score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin",
+__all__ = ["Scorer", "score", "score_many", "timings", "score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin",
            "phones_from_ipa",
            "SentenceResult", "WordResult", "SyllableResult",
            "PhoneResult", "TimingResult", "WordTiming", "SoundTiming",

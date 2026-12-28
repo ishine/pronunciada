@@ -39,7 +39,7 @@ def test_english_sound_score_model(tts, monkeypatch):
     assert old_sc.sound_score is None
     old_res = old_sc.score((wav, 16000), text)
     old = np.asarray(old_sc.details(old_res)["phone_score"], float)
-    assert not np.allclose(new, old)                            # the reported sound score changes ...
+    assert np.allclose(new, old)            # in a sentence the reported grade is the sound model's and the judge's ...
     assert [w.prob for w in res.words] == [w.prob for w in old_res.words]      # ... no probability does
     assert res.prob == old_res.prob
     # the 0-10 sentence scores read it too since sentence_r20; without it sentence_r19 answers

@@ -3,12 +3,24 @@
 Each release has full notes, with the measurements behind every change, on the
 [releases page](https://github.com/moglearn/pronunciada/releases). This file is the short version.
 
-## Unreleased
+## 2.0.0 (2026-12-28)
 
+- Pronunciada now listens with [Ciada](https://github.com/moglearn/ciada). Ciada's speech model, unchanged, and a 20 MB add-on
+  that comes with the package replace the 52 MB model, and the word and sound times are Ciada's. Nothing is downloaded at run
+  time any more. `PRONUNCIADA_PRECISION` and `PRONUNCIADA_CACHE` have no effect, and `precision="fp32"` or `"fp16"` is an
+  error that says so (`results/addon.md`).
+- `score_many()` scores a list of recordings several at a time (`docs/SETTINGS.md`). On a laptop that is 327 times real time.
+  One recording at a time is faster too, 34 ms for a sentence where 1.6.0 took 44 (`results/speed_2026-12-28.md`).
+- Agreement with human graders is closer: English sounds 0.741 (0.698 in 1.6.0) and words 0.716 (0.672), Mandarin sentences 0.717
+  (0.696). The average over six languages is 84.3 % (84.0 %). Of 163 comparisons with other tools 119 are significantly better and
+  none significantly worse (128 and none in 1.6.0). Marked sounds of English learners are found a little less well (L2-ARCTIC
+  0.753, 0.773 before), and native speakers are told from learners less well in two tests (LeaP's
+  English stories 0.774, 0.866 before, and Heroico's Spanish sentences 0.735, 0.777 before).
+- Of the 25 languages read by spelling rules, 18 catch more of the slightly wrong sounds. Catalan, Polish and Bulgarian catch fewer
+  (`results/extended_languages.md`).
 - Prompts of one word have a scoring network of their own in the first ten languages except Mandarin. On recordings by speakers it has
-  not heard, 86 % of the missing sounds are caught (78 % in 1.6.0) and 69 % of the changed ones (65 %), and no more right words fail.
-  English learners' words with full marks fail less often (4.7 %, 8.1 % before), and more of the badly graded ones are caught
-  (53 %, 46 % before). The file is 2.2 MB and is loaded for one-word prompts only (`results/judge.md`, Single words).
+  not heard, 84 % of the missing sounds are caught (78 % in 1.6.0) and 69 % of the changed ones (65 %), and fewer right words fail
+  (2.9 %, 4.0 % before). The file is 2.2 MB and is loaded for one-word prompts only (`results/judge.md`).
 - Japanese town names are read the way each town says its own: 金武町 is Kin-chō, not "Kanatake-machi", and 熊本市南区 is no
   longer read "ichi-nanku". 599 of the 1,892 cities, wards, towns and villages were misread. A reading given in brackets,
   浴衣（ゆかた）, is said once and always followed, and some fifty words the dictionary took apart are fixed (立ち上る, 床板, 互に).
@@ -26,6 +38,8 @@ Each release has full notes, with the measurements behind every change, on the
 - Mandarin: 为 is wéi or wèi by its sentence (it was always wèi), 率, 藏, 茄, 佛, 朝鲜 and about sixty other readings are fixed,
   and 为 is no longer glued to the word beside it. Japanese: about ninety more words read by context (店, 種, 灯り, 所謂).
   Russian: -его and -ого keep their г where they should (строго, много), and X-нибудь, X-либо, кое-X are one word.
+- Korean: the possessive 의 is expected as [e] (나의, 대부분의), which is how native readers nearly always say it. [i] and [ɯi] are still
+  accepted, and nouns such as 주의 and 회의 keep [i] (#25).
 - Letters of other languages (Yōko, Łódź, Şahin) are read as the nearest letter. They used to be dropped.
 
 ## 1.6.0 (2026-12-25)

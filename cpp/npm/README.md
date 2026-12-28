@@ -2,7 +2,7 @@
 
 Pronunciation scoring that runs in the browser and in Node. Give it a recording and the sounds the
 speaker was meant to say; it returns a score for the sentence, each word and each sound, with times.
-35 languages, one 52 MB model, no server. The audio never leaves the device.
+35 languages, one 31 MB model, no server. The audio never leaves the device.
 
 This is the WebAssembly build of [Pronunciada](https://github.com/moglearn/pronunciada). On a sample
 recording in each of them it returns the same scores as the Python
@@ -44,17 +44,17 @@ on your own server; only the text is sent to it.
 | File | Size | Loaded |
 |---|---|---|
 | `pronunciada-module.wasm` (in this package) | 13 MB | with the package |
-| `model.onnx` | 52 MB | once, for all languages |
-| `pronunciada-<lang>.bin` | 4 to 18 MB | once per language |
+| `pronunciada.onnx` | 31 MB | once, for all languages |
+| `pronunciada-<lang>.bin` | 4 to 14 MB | once per language |
 
 The model and the language files come from the project's Hugging Face Space and are kept in
 the browser's Cache Storage. To host them yourself, pass `model` and `bundle` as URLs or as bytes:
 
 ```js
-const scorer = await createScorer({ lang: 'ja', model: '/models/model.onnx', bundle: '/models/pronunciada-ja.bin' });
+const scorer = await createScorer({ lang: 'ja', model: '/models/pronunciada.onnx', bundle: '/models/pronunciada-ja.bin' });
 ```
 
-In Node, pass the two files as bytes (`await readFile('model.onnx')`): Node has no Cache Storage, so
+In Node, pass the two files as bytes (`await readFile('pronunciada.onnx')`): Node has no Cache Storage, so
 with the default addresses every new process downloads them again.
 
 ## Bundlers

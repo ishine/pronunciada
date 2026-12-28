@@ -47,7 +47,8 @@ Swahili `sw`, Swedish `sv`, Thai `th`, Turkish `tr`, Ukrainian `uk`, Vietnamese 
 These are read by spelling rules. Danish, Hebrew, Norwegian and Swedish look words up in a list first, because their spelling
 leaves too much out. A foreign name or an irregular word can get the wrong expected sounds, and then a right
 word scores low. Each language had to catch at least 83 % of planted mistakes in native speech while flagging at
-most 5 % of the right words. They catch 85 to 98 % ([results/extended_languages.md](../results/extended_languages.md)).
+most 5 % of the right words. Version 1.6.0 caught 85 to 98 % ([results/extended_languages.md](../results/extended_languages.md)). Version 2.0 catches
+about as many on average, and fewer in Catalan, Polish and Bulgarian.
 Nobody has rated learners of these languages for us, so how closely the scores follow a teacher is not known. Tones in
 Thai and Vietnamese and vowel length are not scored.
 

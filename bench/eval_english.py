@@ -99,7 +99,7 @@ def det_block(y, s, clusters, thr=None):
 def run_api(workers, precision=None):
     from bench.calib.api_run import run
     from bench.data import load
-    from pronunciada.acoustic import resolve_precision
+    from bench.zipa_model import resolve_precision
 
     precision = resolve_precision(precision)        # the package default (q4 since 1.1.5)
 
@@ -467,7 +467,7 @@ def eval_speed(n=100):
             print(prec, th, out[f"{prec}_t{th}"]["median_ms"], flush=True)
     import os as _os
 
-    from pronunciada import acoustic
+    from bench import zipa_model as acoustic
 
     # the backbone file each precision loads (one file per precision in the model cache) and the size of
     # the download it was built from; MB = 10^6 bytes
@@ -495,7 +495,7 @@ def eval_speed(n=100):
 
 
 def eval_full(workers):
-    """speechocean762 test with the full 260 MB model (the default is the 52 MB q4 model since 1.1.5)."""
+    """speechocean762 test with the full 260 MB model (run with 1.6.0 or older; the package now listens with Ciada and an add-on)."""
     from bench.calib.api_run import run
     from bench.data import load
 
@@ -651,7 +651,7 @@ def report(R):
     i8 = R.get("full")
     if i8 and so:
         L.append("## 5. Does the full 260 MB model score differently? (speechocean762 TEST, same protocol)\n")
-        L.append("| level | 52 MB model (default) Pearson | full model Pearson |\n|---|---|---|")
+        L.append("| level | default model Pearson | full model Pearson |\n|---|---|---|")
         L.append(f"| phone (shipped {shipped}) | {f3(so['phone'][f'ours_{shipped}']['pearson'])} | {f3(i8['phone'][f'ours_{shipped}']['pearson'])} |")
         L.append(f"| phone (U) | {f3(so['phone']['ours_U']['pearson'])} | {f3(i8['phone']['ours_U']['pearson'])} |")
         L.append(f"| word accuracy | {f3(so['word']['ours']['pearson'])} | {f3(i8['word']['ours']['pearson'])} |")

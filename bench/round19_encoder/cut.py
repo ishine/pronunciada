@@ -133,7 +133,7 @@ def run_cut(sess, x):
 
 def timing(threads=4, secs=3.5, reps=30):
     """CPU time of the full model, and of the top part alone, on a `secs` clip."""
-    from pronunciada.acoustic import AcousticModel
+    from bench.zipa_model import AcousticModel
 
     am = AcousticModel(precision="fp32", threads=threads)
     rng = np.random.default_rng(0)

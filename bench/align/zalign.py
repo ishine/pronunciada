@@ -6,7 +6,7 @@ expected tokens (no blank state), with an optional silence state between words a
 passes of the model on audio delayed by 0 / 5 / 10 / 15 ms are interleaved to a 5 ms grid.
 """
 import json, os, numpy as np
-from pronunciada.acoustic import load_tokens
+from bench.zipa_model import load_tokens
 from pronunciada.audio import load_audio
 
 TOK = load_tokens(); TID = {t: i for i, t in enumerate(TOK)}

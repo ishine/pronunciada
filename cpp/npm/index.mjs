@@ -12,11 +12,11 @@ export const LANGUAGES = [
 ];
 // Empty since 1.6.0: every language passed its test. Kept so that existing imports go on working.
 export const EXPERIMENTAL = [];
-export const FILES = 'https://huggingface.co/spaces/kimitonatsu/pronunciada/resolve/main/models/';
+export const FILES = 'https://huggingface.co/spaces/kimitonatsu/pronunciada/resolve/main/models-2/';   // models/ holds the files of 1.6.0 and earlier
 
 const CACHE = 'pronunciada-1';
-const MODEL = 'model.onnx?v=2';   // 2: the same weights in a faster graph (1.5.0)
-const DATA = '1.6.0';        // in the language file's address, so that a kept file of an earlier version is not used
+const MODEL = 'pronunciada.onnx?v=1';
+const DATA = '2.0.0';        // in the language file's address, so that a kept file of an earlier version is not used
 
 // A file as bytes: from Cache Storage when the browser has it, else downloaded and kept.
 async function download(url, onProgress) {
@@ -76,7 +76,7 @@ async function prune() {
     const cache = await caches.open(CACHE);
     for (const r of await cache.keys()) {
       const v = new URL(r.url).searchParams.get('v');
-      if (r.url.startsWith(FILES) && v !== DATA && r.url !== FILES + MODEL) await cache.delete(r);
+      if (r.url.startsWith(FILES.replace(/models-2\/$/, 'models')) && v !== DATA && r.url !== FILES + MODEL) await cache.delete(r);
     }
   } catch (e) {
     // no Cache Storage
@@ -94,8 +94,8 @@ let said = '';                 // the last line the module wrote: the reason whe
 
 // options:
 //   lang        one of LANGUAGES (required unless `bundle` is given as bytes)
-//   model       URL or bytes of the speech model (default: FILES + 'model.onnx', 52 MB)
-//   bundle      URL or bytes of the language file (default: FILES + 'pronunciada-<lang>.bin', 6 to 15 MB)
+//   model       URL or bytes of the speech model (default: FILES + 'pronunciada.onnx', 31 MB)
+//   bundle      URL or bytes of the language file (default: FILES + 'pronunciada-<lang>.bin', 4 to 14 MB)
 //   onProgress  called with {url, loaded, total} while a file downloads
 //   locateFile  where pronunciada-module.wasm is, if your bundler moves it: (name) => url
 export async function createScorer(options = {}) {

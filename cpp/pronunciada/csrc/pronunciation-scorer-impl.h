@@ -194,6 +194,10 @@ class PronunciationScorer::Impl {
   double seq_weight_ = 0.0, seq_sound_weight_ = 0.0, seq_word_weight_ = 0.0;
   std::vector<std::string> nat_layers_;
   std::vector<double> nat_mu_, nat_sd_, nat_w_, nat_ref_, nat_calib_, nat_penalty_;
+  // the learner-accent model (nativeness.py learner_step)
+  std::vector<std::string> lrn_layers_;
+  std::vector<double> lrn_mu_, lrn_sd_, lrn_w_, lrn_ref_, lrn_step_;
+  double lrn_b_ = 0.0;
   double nat_b_ = 0.0;
   std::map<std::string, std::vector<double>> recal_;  // score -> ridge coefficients
 

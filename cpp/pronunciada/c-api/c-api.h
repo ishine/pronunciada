@@ -9,7 +9,7 @@
 //
 //   PronunciadaScorerConfig config;
 //   memset(&config, 0, sizeof(config));
-//   config.model = "model.q4.onnx";
+//   config.model = "pronunciada.onnx";
 //   config.bundle = "pronunciada-en.bin";
 //   const PronunciadaScorer *scorer = PronunciadaCreateScorer(&config);
 //   if (!scorer) { ... the reason is on standard error ... }
@@ -60,8 +60,7 @@ extern "C" {
 /// built from the same version of this header: a program built with an older
 /// header passes a shorter struct than a newer library reads.
 typedef struct PronunciadaScorerConfig {
-  /// The speech model, model.q4.onnx. A language that scores tones needs
-  /// model.q4.scoring.onnx.
+  /// The speech model, pronunciada.onnx (scripts/export_model.py).
   const char *model;
   /// The language bundle, pronunciada-<lang>.bin. pronunciada-ipa.bin is the
   /// bundle of the IPA tier (any language): it scores a target of lang "ipa",

@@ -6,7 +6,8 @@ Writes results/tables/learner_benchmark_{systems,tests,summary,cost,coverage}.js
 results/tables/learner_benchmark_tables.md.
 
 Systems (category, what is read from the cache):
-  A  pronunciada-q4 (the default 52 MB model since 1.1.5) and pronunciada-fp32 (the full 260 MB model)
+  A  pronunciada-q4 (the package's own model: Ciada and the add-on, the 52 MB file up to 1.6.0) and
+     pronunciada-fp32 (the full 260 MB model)
      (bench.learnerbench.run_pronunciada; the 71 MB int8 model was removed in 1.1.5); a further Pronunciada
      variant scored with --backbone is picked up when its outputs exist (LEARNERBENCH_EXTRA=<name>).
   A  openpronounce-1.1.0 (default mode) and openpronounce-1.1.0-student (distilled English phone model):

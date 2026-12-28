@@ -28,7 +28,7 @@ CFGS = {
 
 @lru_cache(maxsize=None)
 def tok_id() -> dict:
-    from pronunciada.acoustic import load_tokens
+    from bench.zipa_model import load_tokens
 
     return {t: i for i, t in enumerate(load_tokens())}
 

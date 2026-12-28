@@ -23,8 +23,9 @@ target, and text raises an `ImportError` that names the extra and the layer-1 al
 
 Installed sizes measured in fresh virtual environments (`uv venv`, Python 3.12, macOS arm64,
 `du -sk` of site-packages, 2026-11-23). The core includes NumPy, ONNX Runtime,
-kaldi-native-fbank, soundfile and the pronunciada package itself (36.9 MB, of which 10 MB are the
-European lexicons); the acoustic model is downloaded separately at first use.
+Ciada, soundfile and the pronunciada package itself. On that day the package was 36.9 MB and Ciada was not part of it. Now the
+package is 95 MB with all 35 languages and Ciada adds 22 MB, so the core install is about 80 MB larger than in the table. What the extras
+add has not changed.
 
 | install | site-packages | added by the extra |
 |---|---|---|

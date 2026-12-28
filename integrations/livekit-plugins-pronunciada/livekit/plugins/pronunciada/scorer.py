@@ -15,7 +15,7 @@ from .log import logger
 class TurnScorer:
     """Scores what the user said in their last turn against a reference text.
 
-    It runs on the machine the agent runs on, with Pronunciada: a 52 MB model, no API key,
+    It runs on the machine the agent runs on, with Pronunciada: 31 MB of speech models, no API key,
     35 languages. Use it in three steps::
 
         class Tutor(Agent):
@@ -129,7 +129,7 @@ class TurnScorer:
         """Score the user's last turn against ``text``.
 
         Returns a ``pronunciada.SentenceResult``, or None when there is too little audio.
-        Scoring runs in a worker thread. The model is downloaded on first use.
+        Scoring runs in a worker thread.
         """
         x, rate = self.turn_audio()
         self._scored_to = self._total

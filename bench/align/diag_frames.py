@@ -1,7 +1,7 @@
 """How often does ZIPA's best non-blank token at a frame agree with the hand label of that frame?"""
 import json, sys, numpy as np
 from labels import *
-from pronunciada.acoustic import load_tokens
+from bench.zipa_model import load_tokens
 tok = load_tokens(); cls = [ipa39(t) if i >= 4 else None for i, t in enumerate(tok)]
 man, cache = sys.argv[1], sys.argv[2]
 hit = tot = blankdom = 0; hb = tb = 0

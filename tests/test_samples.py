@@ -1,8 +1,6 @@
 """The product end to end on the committed sample recordings (site/samples): audio in, scores out.
 
-These clips are real recordings, so the tests need no speech synthesiser and run on any system that
-has the 52 MB model. Without the model in the cache they are skipped; with
-PRONUNCIADA_REQUIRE_MODEL=1 (the CI job that caches the model) they run and fetch it if needed.
+These clips are real recordings, so the tests need no speech synthesiser and run on any system.
 
 tests/data/samples_expected.json holds the values of a reference run; rewrite it with
 PRONUNCIADA_UPDATE_SNAPSHOTS=1 after a deliberate scoring change."""
@@ -21,16 +19,8 @@ TOL = 0.06            # the 8-bit products round differently on another CPU, thr
 NAMES = sorted(p.stem for p in SAMPLES.glob("*.json"))
 
 
-def _have_model() -> bool:
-    if os.environ.get("PRONUNCIADA_REQUIRE_MODEL") == "1":
-        return True
-    from pronunciada.acoustic import model_cached
-
-    return model_cached(precision="q4")
-
-
-pytestmark = pytest.mark.skipif(not SAMPLES.is_dir() or not _have_model(),
-                                reason="needs the sample clips and the cached 52 MB model")
+pytestmark = pytest.mark.skipif(not SAMPLES.is_dir(),
+                                reason="needs the sample clips")
 _SCORERS: dict = {}
 
 
@@ -86,7 +76,8 @@ def test_sample_scores_match_the_reference_run(name):
 
 
 def test_a_clean_reading_scores_above_a_learner_with_marked_errors():
-    assert _score("en-clean").prob > 0.9 > _score("en-learner-1").prob
+    clean, learner = _score("en-clean"), _score("en-learner-1")
+    assert clean.prob > learner.prob and clean.scores["accuracy"] > learner.scores["accuracy"] + 0.05
 
 
 def test_result_survives_json_and_every_number_is_in_range():

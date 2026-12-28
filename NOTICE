@@ -4,14 +4,17 @@ docs/LICENSING.md.
 
 Third-party material this project uses or ships
 
-Acoustic model (downloaded at first use, not in this repository)
+Speech models
+  Ciada (Apache-2.0, github.com/moglearn/ciada), a dependency: its speech model is used unchanged.
+  pronunciada/data/addon.onnx reads Ciada's output and is made from the later layers of ZIPA (CC BY 4.0), cut down and
+  quantized. Both were trained to imitate the predictions of ZIPA,
   anyspeech/zipa-small-crctc-500k, CC BY 4.0. Zhu et al., "ZIPA: A family of efficient models for
   multilingual phone recognition", github.com/lingjzhu/zipa. The "-ns-" ZIPA variants are
   CC BY-NC-SA and are not used.
-  model.q4-fast.onnx (precision "q4", the default; downloaded from huggingface.co/kimitonatsu/pronunciada) is a modified
-  copy of that model's model.onnx: weights stored in 4, 8 or 16 bits, six identical tables merged,
-  some operations rewritten to run faster.
-  CC BY 4.0, same attribution.
+  Speech the add-on was trained on: FLEURS (Google, CC BY 4.0), LibriSpeech and Multilingual LibriSpeech
+  (CC BY 4.0), Common Voice (Mozilla, CC0) and VoxPopuli (CC0; recordings of the European Parliament), both also with foreign accents,
+  Zeroth-Korean (CC BY 4.0), AISHELL-1 and AISHELL-3 (Apache-2.0), speechocean762 train (CC BY 4.0), Russian
+  LibriSpeech and LibriVox (public domain), with background sound from MUSAN (CC BY 4.0).
 
 Shipped data files with their own licenses (pronunciada/data/lex; per-file list in LICENSE.txt there)
   en        CMUdict, BSD-2-Clause-style, (C) Carnegie Mellon University
@@ -75,6 +78,10 @@ Models trained for this project (pronunciada/data; details per file in docs/LICE
   re-hosts the same corpus), Common Voice zh-TW (CC0), FLEURS zh train. One-syllable tone head
   (data/prosody/tone_zh_isolated.npz): AISHELL-3 train (Apache License 2.0) and Common Voice 22.0
   zh-CN one-character recordings (CC0).
+
+  Accent step of the sentence total in French, German, Spanish and Italian (data/calib/nativeness.npz): Common Voice
+  (CC0), FLEURS train (CC BY 4.0) and the part of L3HK (Kang et al., Scientific Data 2023, CC BY 4.0, osf.io/djc69) set
+  aside for fitting.
 
   Second scoring network (data/judge): FLEURS train (CC BY 4.0), Common Voice (CC0), AISHELL-3 train (Apache
   License 2.0), speechocean762 train (CC BY 4.0), OMPAL dev (CC BY 4.0). Trained on references from the

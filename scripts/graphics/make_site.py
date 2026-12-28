@@ -17,12 +17,19 @@ from make_charts import detection, english, system_tally, systems, table, tally,
 
 PAGE = ROOT / "site/index.html"
 esc = html.escape
+SPEECH = ("speech.onnx", "addon.onnx")          # the two files of the speech model: Ciada's and the add-on
 NUMBER = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven"}
 
 
 def times_real_time(q: dict) -> int:
     """How many times faster than real time: seconds of audio scored per second of computing, over the whole timing run."""
     return round(1 / q["rtf"])
+
+
+def many_at_once() -> int:
+    """The same with many recordings at once: the best of the runs of bench.many_at_once."""
+    runs = json.loads((ROOT / "results/tables/speed_many/2026-12-28.json").read_text(encoding="utf-8"))["runs"]
+    return round(max(r["times_real_time"] for r in runs))
 
 
 def language_count() -> int:
@@ -37,16 +44,16 @@ def stats() -> str:
     """The figures under the headline, read from the scoreboard and the timing run."""
     rows = tally()
     total, better, same = (sum(r[k] for r in rows) for k in (1, 2, 3))
-    quiet = ROOT / "results/tables/learner_benchmark_cost/2026-12-25/pronunciada-q4__t6.json"       # the benchmark page's own timing
+    quiet = ROOT / "results/tables/learner_benchmark_cost/2026-12-28/pronunciada-q4__t6.json"       # the benchmark page's own timing
     q = json.loads(quiet.read_text(encoding="utf-8"))
-    size = round(next(w["mb"] for w in q["weight_files"] if w["file"].startswith("model")))
+    size = round(sum(w["mb"] for w in q["weight_files"] if w["file"] in SPEECH))
     st = system_tally()
     wins, losses = sum(r[2] for r in st), sum(r[4] for r in st)
     cells = [
         (f"{wins}–{losses}", "significant wins and losses against five other systems"),
         (f"{language_count()}", "languages"),
         (f"{size}<small> MB</small>", "model"),
-        (f"{times_real_time(q)}<small> ×</small>", "faster than real time on a laptop CPU"),
+        (f"{many_at_once()}<small> ×</small>", "faster than real time in batches on a laptop CPU"),
     ]
     return '<div class="stats">' + "".join(f"<div><b>{n}</b><span>{label}</span></div>" for n, label in cells) + "</div>"
 
@@ -182,11 +189,11 @@ def figure_pipeline() -> str:
 
     W, H = 920, 400
     y, yt, yb = 214, 128, 300
-    X = dict(audio=70, zipa=196, adapter=322, lattice=520, calib=694, scores=850)
+    X = dict(audio=70, ciada=196, addon=322, lattice=520, calib=694, scores=850)
     own, given = "#fff", "rgba(255,255,255,.62)"
     line = "stroke='rgba(255,255,255,.5)' stroke-width='1.2' fill='none'"
     s = [f"<path d='M{X['audio']} {y} H{X['scores']}' {line}/>",
-         f"<path d='M{X['zipa']} {y} V{yt + 14} Q{X['zipa']} {yt} {X['zipa'] + 14} {yt} H{X['calib'] - 14} Q{X['calib']} {yt} {X['calib']} {yt + 14} V{y}' {line}/>",
+         f"<path d='M{X['addon']} {y} V{yt + 14} Q{X['addon']} {yt} {X['addon'] + 14} {yt} H{X['calib'] - 14} Q{X['calib']} {yt} {X['calib']} {yt + 14} V{y}' {line}/>",
          f"<path d='M{X['audio']} {yb} H{X['lattice'] - 14} Q{X['lattice']} {yb} {X['lattice']} {yb - 14} V{y}' {line}/>"]
 
     def dot(x, yy, mine):
@@ -196,17 +203,17 @@ def figure_pipeline() -> str:
     def label(x, yy, text, mine, anchor="middle"):
         return f"<text x='{x}' y='{yy}' text-anchor='{anchor}' class='lb' fill='{own if mine else given}'>{text}</text>"
 
-    for key, name, mine in (("audio", "Audio", 0), ("zipa", "ZIPA", 0), ("adapter", "Adapter", 1), ("lattice", "Lattice scoring", 1),
+    for key, name, mine in (("audio", "Audio", 0), ("ciada", "Ciada", 0), ("addon", "Add-on", 1), ("lattice", "Lattice scoring", 1),
                             ("calib", "Calibration", 1), ("scores", "Scores", 0)):
         s.append(dot(X[key], y, mine))
         if key == "lattice":            # the line from the lexicon comes up into this dot: the name sits to its left
             s.append(label(X[key] - 14, y + 34, name, mine, "end"))
         else:
             s.append(label(X[key], y + 34, name, mine, "start" if key == "audio" else "end" if key == "scores" else "middle"))
-    mid = (X["zipa"] + X["calib"]) // 2
+    mid = (X["addon"] + X["calib"]) // 2
     s += [dot(mid, yt, 1), label(mid, yt - 16, "Prosody heads", 1), dot(X["audio"], yb, 0), label(X["audio"], yb + 34, "Text", 0, "start"),
-          dot(X["adapter"], yb, 1), label(X["adapter"], yb + 34, "Lexicon", 1),
-          f"<text x='{X['zipa']}' y='{y + 54}' text-anchor='middle' class='fz'>frozen</text>",
+          dot(X["addon"], yb, 1), label(X["addon"], yb + 34, "Lexicon", 1),
+          f"<text x='{X['ciada']}' y='{y + 54}' text-anchor='middle' class='fz'>unchanged</text>",
           f"<circle cx='{W - 300}' cy='{H - 34}' r='4.5' fill='#fff'/><text x='{W - 288}' y='{H - 30}' class='lg'>added by Pronunciada</text>",
           f"<circle cx='{W - 132}' cy='{H - 34}' r='4.5' fill='none' stroke='rgba(255,255,255,.8)' stroke-width='1.2'/>"
           f"<text x='{W - 120}' y='{H - 30}' class='lg'>as given</text>"]
@@ -220,8 +227,7 @@ COST = ROOT / "results/tables/learner_benchmark_cost"
 
 def figure_runs() -> str:
     """Where it runs, in the key-figures strip's own form."""
-    quiet = json.loads((COST / "2026-12-25/pronunciada-q4__t6.json").read_text(encoding="utf-8"))
-    cells = [(f"{times_real_time(quiet)}<small>×</small>", "faster than real time on a laptop CPU"),
+    cells = [(f"{many_at_once()}<small>×</small>", "faster than real time in batches on a laptop CPU"),
              (f"{IPHONE_TIMES_REAL_TIME}<small>×</small>", "faster than real time in an app on an iPhone"),
              ("0<small>bytes</small>", "of audio leave the device")]
     return ('<div class="card stats" style="grid-template-columns:1fr 1.15fr 1fr">'
@@ -286,9 +292,9 @@ def hero_wave() -> str:
 
 
 def runs() -> str:
-    """Where it runs: three figures as page text on the gradient. The time per sentence is in the key figures and in the chart below."""
-    quiet = json.loads((COST / "2026-12-25/pronunciada-q4__t6.json").read_text(encoding="utf-8"))
-    cells = [(f"{quiet['peak_rss_mb'] / 1000:.2f}<small> GB</small>", "of memory while it scores"),
+    """Where it runs: three figures as page text on the gradient. The speed in batches is in the key figures, memory in the chart below."""
+    quiet = json.loads((COST / "2026-12-28/pronunciada-q4__t6.json").read_text(encoding="utf-8"))
+    cells = [(f"{times_real_time(quiet)}<small> ×</small>", "faster than real time on a laptop, one sentence at a time"),
              (f"{IPHONE_TIMES_REAL_TIME}<small> ×</small>", "faster than real time in an app on an iPhone"),
              ("0<small> bytes</small>", "of audio leave the device")]
     return '<div class="runs">' + "".join(f"<div><b>{n}</b><span>{label}</span></div>" for n, label in cells) + "</div>"
@@ -296,7 +302,7 @@ def runs() -> str:
 
 def chart_cost() -> str:
     """What each open system needs to run: size on disk, memory, time per sentence (bench.ondevice, 6 threads)."""
-    files = [("Pronunciada", "2026-12-25/pronunciada-q4__t6.json"), ("OpenPronounce distilled", "2026-12-05/openpronounce-student__t6.json"),
+    files = [("Pronunciada", "2026-12-28/pronunciada-q4__t6.json"), ("OpenPronounce distilled", "2026-12-05/openpronounce-student__t6.json"),
              ("OpenPronounce", "2026-12-05/openpronounce-default__t6.json")]
     rows = []
     for name, f in files:
@@ -319,10 +325,10 @@ def figure_stats() -> str:
     rows = tally()
     st = system_tally()
     ahead, behind = sum(r[2] for r in st), sum(r[4] for r in st)
-    quiet = json.loads((ROOT / "results/tables/learner_benchmark_cost/2026-12-25/pronunciada-q4__t6.json").read_text(encoding="utf-8"))
-    size = round(next(w["mb"] for w in quiet["weight_files"] if w["file"].startswith("model")))
+    quiet = json.loads((ROOT / "results/tables/learner_benchmark_cost/2026-12-28/pronunciada-q4__t6.json").read_text(encoding="utf-8"))
+    size = round(sum(w["mb"] for w in quiet["weight_files"] if w["file"] in SPEECH))
     cells = [(f"{ahead}–{behind}", "significant wins and losses against five other systems"), (f"{language_count()}", "languages"),
-             (f"{size}<small>MB</small>", "model"), (f"{times_real_time(quiet)}<small>×</small>", "faster than real time on a laptop CPU")]
+             (f"{size}<small>MB</small>", "model"), (f"{many_at_once()}<small>×</small>", "faster than real time in batches on a laptop CPU")]
     return '<div class="card stats">' + "".join(f"<div><b>{n}</b><span>{label}</span></div>" for n, label in cells) + "</div>"
 
 
@@ -337,10 +343,10 @@ def readme_images() -> None:
     head = f"<!doctype html><html><head><meta charset='utf-8'><style>{font_css()}{css}{dark}</style></head><body>"
     gradient = (ROOT / "site/assets/gradient.jpg").as_uri()
     card = f"<!doctype html><html><head><meta charset='utf-8'><style>{font_css()}{CARD_CSS.replace('GRADIENT', gradient)}</style></head><body>"
-    render(card + figure_stats() + "</body></html>", ROOT / "docs/assets/key-figures-128-35.jpg", 920, 196)
+    render(card + figure_stats() + "</body></html>", ROOT / "docs/assets/key-figures-ciada.jpg", 920, 196)
     render(card + figure_runs() + "</body></html>", ROOT / "docs/assets/runs-rt.jpg", 920, 196)
     pipe = card.replace("</style>", PIPE_CSS + "</style>") + figure_pipeline() + "</body></html>"
-    render(pipe, ROOT / "docs/assets/pipeline-line-3.jpg", 920, 400)
+    render(pipe, ROOT / "docs/assets/pipeline-line-4.jpg", 920, 400)
     langs = re.search(r'<div class="langs">.*?</div>', page, re.S).group(0)
     card_html = head.replace("url(assets/gradient.jpg)", f"url('{(ROOT / 'site/assets/gradient.jpg').as_uri()}')") + langs + "</body></html>"
     render(card_html, ROOT / "docs/assets/languages-35.jpg", 920, height_of(card_html, 920))
@@ -362,4 +368,4 @@ if __name__ == "__main__":
     space.write_text(re.sub(r"(<!-- gen:stats -->).*?(<!-- /gen:stats -->)", lambda m: f"{m.group(1)}\n{stats()}\n{m.group(2)}", text, flags=re.S),
                      encoding="utf-8")
     readme_images()
-    print(f"filled {len(BLOCKS)} blocks in site/index.html and the figures in huggingface/space_static/index.html; wrote docs/assets/key-figures-128-35.jpg, runs-rt.jpg, pipeline-line-3.jpg and languages-35.jpg")
+    print(f"filled {len(BLOCKS)} blocks in site/index.html and the figures in huggingface/space_static/index.html; wrote docs/assets/key-figures-ciada.jpg, runs-rt.jpg, pipeline-line-4.jpg and languages-35.jpg")

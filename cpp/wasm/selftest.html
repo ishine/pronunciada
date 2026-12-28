@@ -35,7 +35,7 @@
         const targets = q.get('targets') || undefined;
         const collect = targets ? [] : null;
         const summary = await runSelfTest(Module, log, {threads, ort, manifest, targets, collect});
-        log('DONE ' + JSON.stringify(summary.map((r) => [r.lang, r.failed ? 'failed' : r.max_diff])));
+        log('DONE ' + JSON.stringify(summary.map((r) => [r.lang, r.failed ? 'failed' : r.mean_word_diff])));
         // a local server started with --results keeps the log; any other server refuses it
         const name = (targets ? 'typed' : 'browser') + '-threads-' + threads + (manifest ? '-' + manifest.replace(/[^a-z0-9]/gi, '_') : '');
         const body = targets ? JSON.stringify({summary, clips: collect}) : lines.join('\n') + '\n';

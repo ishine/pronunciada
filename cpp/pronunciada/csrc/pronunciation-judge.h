@@ -52,7 +52,10 @@ class Judge {
   // What is taken off the log-odds of a sound, of a tone, and of a word.
   double SoundShift() const;
   double ToneShift() const;
-  double WordShift(int32_t num_words, bool omitted) const;
+  double WordShift(int32_t num_words) const;
+
+  // The probability of a word that may not have been said at all.
+  double Said(double prob, double present) const;
 
   // The two answers averaged in log-odds; shift: how far the judge's moves
   // with the strictness.
@@ -67,12 +70,21 @@ class Judge {
   double Grade(const std::string &kind, double released,
                const Result &result) const;
 
+  // The 0-1 grade of a `kind` ("word" or "sound") of a sentence averaged with
+  // the network's; unchanged for a language it was not taught.
+  double PartGrade(const std::string &kind, double released,
+                   double judged) const;
+  bool HasPartGrades() const;
+  // how much of a sound's grade comes from the sound model's own answer to
+  // "would the experts give this the full 2"; 0 without such an answer
+  double FullWeight() const;
+
   // Log-odds that a Mandarin character was right: its tone and its sounds.
   static double Character(double tone, const double *sounds, int32_t n);
 
   // Probability of a sentence of two or more words from the sentence heads'
   // and the average sound's (judge.py sentence).
-  static double Sentence(double prob, double sound);
+  double Sentence(double prob, double sound) const;
 
  private:
   Judge();

@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 
 from pronunciada import delivery as D
-from pronunciada.acoustic import EMBED_OUTPUTS, add_graph_outputs
 
 
 def _lev(a, b):
@@ -65,42 +64,6 @@ def test_project_and_pool():
     p = D.pool_embeddings(emb, Ev())
     assert np.allclose(p["final"], np.r_[emb["final"][2:6].mean(0), emb["final"][2:6].std(0)])
     assert D.pool_embeddings(None, Ev()) is None
-
-
-def test_add_graph_outputs_tiny_model():
-    onnx = pytest.importorskip("onnx")
-    ort = pytest.importorskip("onnxruntime")
-    from onnx import TensorProto, helper
-
-    x = helper.make_tensor_value_info("x", TensorProto.FLOAT, [None, 3])
-    y = helper.make_tensor_value_info("y", TensorProto.FLOAT, [None, 3])
-    g = helper.make_graph([helper.make_node("Relu", ["x"], ["h"]), helper.make_node("Neg", ["h"], ["y"])],
-                          "g", [x], [y])
-    m = helper.make_model(g, opset_imports=[helper.make_opsetid("", 13)])
-    b = add_graph_outputs(m.SerializeToString(), ["h"])
-    m2 = onnx.load_from_string(b)
-    onnx.checker.check_model(m2)
-    assert [o.name for o in m2.graph.output] == ["y", "h"]
-    s = ort.InferenceSession(b, providers=["CPUExecutionProvider"])
-    v = np.array([[-1.0, 0.5, 2.0]], dtype=np.float32)
-    yy, hh = s.run(["y", "h"], {"x": v})
-    assert np.array_equal(hh, np.maximum(v, 0)) and np.array_equal(yy, -hh)
-
-
-@pytest.mark.model
-def test_embedding_outputs_leave_logprobs_bit_identical():
-    from pronunciada.acoustic import AcousticModel
-
-    x = np.random.default_rng(0).standard_normal((300, 80)).astype(np.float32) - 5
-    for prec in ("fp32", "q4"):
-        a = AcousticModel(precision=prec, threads=2)
-        b = AcousticModel(precision=prec, threads=2, embeddings=True)
-        assert b.embeddings
-        lp, emb = b.posteriors_from_features(x, return_embeddings=True)
-        assert np.array_equal(lp, a.posteriors_from_features(x))
-        assert set(emb) == set(EMBED_OUTPUTS) and all(len(v) == len(lp) for v in emb.values())
-        # without embeddings the same session returns (lp, None) when asked
-        assert a.posteriors_from_features(x, return_embeddings=True)[1] is None
 
 
 @pytest.mark.model

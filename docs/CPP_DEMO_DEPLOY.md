@@ -33,18 +33,14 @@ The last command adds the text reader (section 5). The page is then in `cpp/buil
 | `text-worker.js`, `text-engine.mjs`, `text/` | 81 MB in all | the text reader for typed sentences; a visitor downloads 17 MB plus the language's part, and only after typing a sentence |
 | `_headers` | small | the two headers below, for hosts that read this file |
 
-Leave out `models/model.onnx` when the host limits file size (Cloudflare static assets: 25 MiB per
-file), and always leave out `tests/` (the WebAssembly check, about 185 MB), `selftest.html` and
+Always leave out `tests/` (the WebAssembly check, about 185 MB), `selftest.html` and
 `selftest.js`.
 
 ## 3. The model
 
-The speech model (`model.onnx`, 52.3 MB) is too large for hosts with a per-file limit. Put it in
-object storage or on a model hub and set `MODEL_URL` at the top of `app.js` to its address. The
-page fetches it with a CORS request and no credentials, so the place it comes from must send
-`Access-Control-Allow-Origin` (for the page's origin, or `*`). Under the isolation headers a
-download without CORS is blocked. The file is the scoring copy of the model
-(`model.q4.scoring.onnx`, the one `make_cpp_demo.py` copies), not the plain `model.q4.onnx`.
+The speech model (`models/pronunciada.onnx`, 31 MB: Ciada's speech model and the add-on in one file) is served with the
+page. To keep it elsewhere, set `MODEL_URL` at the top of `app.js` to its address. The page fetches it with a CORS request
+and no credentials, so the other place must send `Access-Control-Allow-Origin` (for the page's origin, or `*`).
 
 ## 4. The two headers
 

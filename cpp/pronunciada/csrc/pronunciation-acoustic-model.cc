@@ -163,6 +163,43 @@ class AcousticModel::Impl {
   }
 
   ModelOutput Forward(const ModelRun &run, const std::vector<std::string> &extra) const {
+    int32_t rows = NumOutputFrames(run.num_fbank);
+    if (rows <= kMaxRows) return Hear(run, extra);
+    // The speech model takes 20 s at a time. A longer recording is heard in
+    // windows of 10 s with 2 s more on each side, as in Python.
+    ModelOutput out;
+    for (int32_t at = 0; at < rows;) {
+      int32_t end = rows - at <= kWindowRows + kContextRows ? rows : at + kWindowRows;
+      int32_t a = std::max(0, at - kContextRows), b = std::min(rows, end + kContextRows);
+      ModelRun part;
+      part.num_fbank = std::min(run.num_fbank, 2 * b + 7) - 2 * a;
+      const float *from = run.features.data() + static_cast<size_t>(2 * a) * kNumMelBins;
+      part.features.assign(from, from + static_cast<size_t>(part.num_fbank) * kNumMelBins);
+      ModelOutput o = Hear(part, extra);
+      if (o.num_frames < end - a) {
+        throw std::runtime_error("the model gave fewer rows than its input has");
+      }
+      auto append = [&](const std::vector<float> &v, int32_t dim, std::vector<float> *to) {
+        to->insert(to->end(), v.begin() + static_cast<size_t>(at - a) * dim,
+                   v.begin() + static_cast<size_t>(end - a) * dim);
+      };
+      append(o.log_probs, o.vocab, &out.log_probs);
+      out.vocab = o.vocab;
+      for (const auto &kv : o.layers) {
+        int32_t dim = o.layer_dim.at(kv.first);
+        append(kv.second, dim, &out.layers[kv.first]);
+        out.layer_dim[kv.first] = dim;
+      }
+      at = end;
+    }
+    out.num_frames = rows;
+    return out;
+  }
+
+ private:
+  static constexpr int32_t kMaxRows = 1000, kWindowRows = 500, kContextRows = 100;
+
+  ModelOutput Hear(const ModelRun &run, const std::vector<std::string> &extra) const {
     auto mem = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
     std::array<int64_t, 3> shape = {1, run.num_fbank, kNumMelBins};
     int64_t len = run.num_fbank;
@@ -200,7 +237,6 @@ class AcousticModel::Impl {
     return out;
   }
 
- private:
   Ort::Env env_;
   std::unique_ptr<Ort::Session> sess_;
   std::vector<std::string> outputs_;

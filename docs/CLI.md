@@ -64,7 +64,7 @@ Options:
 | `--json` | off | the full result as JSON (below) |
 | `--no-color` | off | plain text |
 | `--width` | terminal (max 100) | wrap width |
-| `--precision`, `--threads` | q4, auto | model file: `q4` (52 MB, the default), `fp32` (the full 260 MB model), `fp16` (half precision); CPU threads |
+| `--threads` | auto | CPU threads |
 
 Color is used only when stdout is a terminal, `--no-color` is not given and `NO_COLOR` is
 unset or empty (see no-color.org); `FORCE_COLOR=1` forces it on. Piped output never contains
@@ -83,7 +83,7 @@ pronunciada check clip.wav "It was a beautiful day for a float" --json
 {
  "lang": "en",
  "text": "It was a beautiful day for a float",
- "prob": 0.7308185971166279,
+ "prob": 0.7100097410393599,
  "strictness": 0.5,
  "words": [
   ...

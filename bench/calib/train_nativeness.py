@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 
 LAYERS = ("enc1", "enc3", "enc5", "final")
-ALPHA = 2e4
+ALPHA = 3e3  # of 1e3 to 1e5, best on the speaker folds with the add-on's layers (2e4 with the 52 MB model of 1.6.0)
 LOCALES = ("de", "fr", "en")
 
 

@@ -1,7 +1,7 @@
 """Cache ZIPA log-posteriors (at 0 / 5 / 10 / 15 ms shifts) and the expected phones for a manifest.
 Compact form: only the columns of blank and of the tokens the text expects."""
 import json, os, sys, numpy as np
-from pronunciada.acoustic import AcousticModel, load_tokens
+from bench.zipa_model import AcousticModel, load_tokens
 from pronunciada.audio import load_audio
 from pronunciada.core import phones_for
 man, cache = sys.argv[1], sys.argv[2]

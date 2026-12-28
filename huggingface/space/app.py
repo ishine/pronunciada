@@ -42,7 +42,7 @@ THEME = gr.themes.Base(
 
 @lru_cache(maxsize=3)
 def scorer(lang: str) -> Scorer:
-    return Scorer(lang)        # the 52 MB model; PRONUNCIADA_PRECISION=fp32 selects the full one
+    return Scorer(lang)        # the models come with the package
 
 
 def _f(p) -> str:
@@ -133,7 +133,7 @@ with gr.Blocks(title="Pronunciada") as demo:
     if rows:
         gr.Examples(rows, inputs=[audio, text, language, strictness], label="Samples from speechocean762, OMPAL and FLEURS (CC BY 4.0)")
     gr.Markdown(
-        "Recordings are scored on this Space's CPU and are not stored. The acoustic model is ZIPA (CC BY 4.0)."
+        "Recordings are scored on this Space's CPU and are not stored. The speech model is Ciada's with an add-on taught by ZIPA (CC BY 4.0)."
     )
     go.click(assess, [audio, text, language, strictness], [report, raw])
 

@@ -73,14 +73,21 @@ class Judge::Impl {
     single_weight_ = single_ ? b.Scalar("judge/single_weight") : weight_;
     word_ = b.Scalar("judge/word_shift");
     one_word_ = b.Scalar("judge/one_word_shift");
-    skipped_ = b.Scalar("judge/skipped_shift");
+    absent_ = b.Doubles("judge/absent");
     sound_ = b.Scalar("judge/sound_shift");
     if (b.Has("judge/tone_shift")) tone_ = b.Scalar("judge/tone_shift");
+    sentence_line_ = b.Scalar("judge/sentence_line");
     if (b.Has("judge/grades")) {
+      grade_weight_ = b.Scalar("judge/grade_weight");
       for (const std::string &k : b.Lines("judge/grades")) {
         grades_[k] = b.Doubles("judge/grade/" + k);
       }
     }
+    for (const char *k : {"word", "sound"}) {
+      std::string name = std::string("judge/part_grade/") + k;
+      if (b.Has(name)) part_grades_[k] = b.Doubles(name);
+    }
+    if (b.Has("judge/full_weight")) full_weight_ = b.Scalar("judge/full_weight");
   }
 
   bool Run(const float *lp, int32_t T, int32_t V, const Target &target,
@@ -221,12 +228,16 @@ class Judge::Impl {
   std::unique_ptr<Ort::Session> sess_;
   std::unique_ptr<Ort::Session> single_;  // reads prompts of one word; may be missing
   std::vector<std::string> layers_, columns_;
-  std::vector<double> scales_;
-  double weight_ = 0.5, single_weight_ = 0.5;
-  double word_ = 0.0, one_word_ = 0.0, skipped_ = 0.0, sound_ = 0.0, tone_ = 0.0;
+  std::vector<double> scales_, absent_;
+  double weight_ = 0.5, single_weight_ = 0.5, grade_weight_ = 0.5, sentence_line_ = 0.0;
+  double word_ = 0.0, one_word_ = 0.0, sound_ = 0.0, tone_ = 0.0;
   // kind -> index in the output, mean and spread of the released grade, mean
   // and spread of the network's
   std::map<std::string, std::vector<double>> grades_;
+  // kind -> factor and offset of the network's probability, and what is taken
+  // off its log-odds first
+  std::map<std::string, std::vector<double>> part_grades_;
+  double full_weight_ = 0.0;
 };
 
 Judge::Judge() : impl_(std::make_unique<Impl>()) {}
@@ -259,8 +270,15 @@ double Judge::SoundShift() const { return impl_->sound_; }
 
 double Judge::ToneShift() const { return impl_->tone_; }
 
-double Judge::WordShift(int32_t num_words, bool omitted) const {
-  return (num_words == 1 ? impl_->one_word_ : impl_->word_) + (omitted ? impl_->skipped_ : 0.0);
+double Judge::WordShift(int32_t num_words) const {
+  return num_words == 1 ? impl_->one_word_ : impl_->word_;
+}
+
+double Judge::Said(double prob, double present) const {
+  double p = Clip(prob, 1e-6, 1 - 1e-6), q = Clip(present, 1e-6, 1 - 1e-6);
+  double z = std::log(p / (1 - p)) +
+             impl_->absent_.at(0) * std::min(std::log(q / (1 - q)) - impl_->absent_.at(1), 0.0);
+  return 1.0 / (1.0 + std::exp(-z));
 }
 
 double Judge::Mix(double prob, double judged, double shift) const {
@@ -281,14 +299,25 @@ double Judge::Grade(const std::string &kind, double released, const Result &r) c
   auto it = impl_->grades_.find(kind);
   if (it == impl_->grades_.end()) return released;
   const std::vector<double> &g = it->second;
-  double w = impl_->weight_;
+  double w = impl_->grade_weight_;
   double j = r.sentence.at(static_cast<size_t>(g[0]));
   return Clip((1 - w) * released + w * (g[1] + g[2] * (j - g[3]) / g[4]), 0.0, 1.0);
 }
 
-double Judge::Sentence(double prob, double sound) {
-  constexpr double kLine = 2.8;  // judge.py SENTENCE_LINE
-  double z = -kLine;
+bool Judge::HasPartGrades() const { return !impl_->part_grades_.empty(); }
+
+double Judge::FullWeight() const { return impl_->full_weight_; }
+
+double Judge::PartGrade(const std::string &kind, double released, double judged) const {
+  auto it = impl_->part_grades_.find(kind);
+  if (it == impl_->part_grades_.end()) return released;
+  double w = impl_->grade_weight_;
+  double p = 1.0 / (1.0 + std::exp(-Clip(judged - it->second[2], -30.0, 30.0)));
+  return Clip((1 - w) * released + w * (it->second[0] * p + it->second[1]), 0.0, 1.0);
+}
+
+double Judge::Sentence(double prob, double sound) const {
+  double z = -impl_->sentence_line_;
   for (double p : {prob, sound}) {
     p = std::min(std::max(p, 1e-4), 1 - 1e-4);
     z += std::log(p / (1 - p));

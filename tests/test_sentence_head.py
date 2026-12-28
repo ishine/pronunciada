@@ -5,15 +5,6 @@ import pytest
 
 from pronunciada import delivery as D
 from pronunciada import sentence_head as SH
-from pronunciada.acoustic import ALL_LAYER_OUTPUTS, EMBED_OUTPUTS, embed_outputs_for
-
-
-def test_embed_output_selection():
-    assert embed_outputs_for(True) == EMBED_OUTPUTS
-    assert list(embed_outputs_for("all")) == list(ALL_LAYER_OUTPUTS)
-    sel = embed_outputs_for(["enc0", "enc2"])
-    assert set(sel) == {"enc0", "enc1", "enc2", "enc3", "enc5", "final"}
-    assert list(sel) == [k for k in ALL_LAYER_OUTPUTS if k in sel]      # graph order kept
 
 
 def test_pooled_part_and_projection():
@@ -39,19 +30,6 @@ def test_voice_cues_follow_spectrum():
 
 def test_word_pos():
     assert SH.word_pos([0, 0, 0, 1, 2, 2]).tolist() == [1, 2, 3, 4, 1, 3]
-
-
-@pytest.mark.model
-def test_all_layer_outputs_leave_logprobs_bit_identical():
-    from pronunciada.acoustic import AcousticModel
-
-    x = np.random.default_rng(0).standard_normal((300, 80)).astype(np.float32) - 5
-    for prec in ("fp32", "q4"):
-        a = AcousticModel(precision=prec, threads=2)
-        b = AcousticModel(precision=prec, threads=2, embeddings="all")
-        lp, emb = b.posteriors_from_features(x, return_embeddings=True)
-        assert np.array_equal(lp, a.posteriors_from_features(x))
-        assert list(emb) == list(ALL_LAYER_OUTPUTS) and all(len(v) == len(lp) for v in emb.values())
 
 
 @pytest.mark.model

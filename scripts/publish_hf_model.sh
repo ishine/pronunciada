@@ -9,7 +9,7 @@ REPO="${1:-kimitonatsu/pronunciada}"
 OUT="$(mktemp -d)"
 cp huggingface/model/README.md "$OUT/"
 for d in adapters calib coach prosody length native judge; do cp -R "pronunciada/data/$d" "$OUT/$d"; done
-cp pronunciada/data/zipa_tokens.txt "$OUT/"
+cp pronunciada/data/zipa_tokens.txt pronunciada/data/addon.onnx "$OUT/"
 find "$OUT" -name ".DS_Store" -delete
 hf upload "$REPO" "$OUT" . --repo-type model --commit-message "Pronunciada $(python3 -c 'import re;print(re.search(r"version = \"(.*?)\"", open("pyproject.toml").read()).group(1))')"
 rm -rf "$OUT"

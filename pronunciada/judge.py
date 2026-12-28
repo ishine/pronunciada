@@ -4,27 +4,27 @@ The calibrators of `scorer.py` work from one row of evidence per sound. The judg
 speech model's 20 ms rows around the sound (three inner layers, the sound probabilities, pitch and
 loudness), so it sees how a sound was said and not only which symbol won. It was trained on native
 recordings with the right text and with texts where one sound, tone, stress or word is wrong, on
-single words, and on rated learners. Two networks trained apart are averaged in one file,
-data/judge/judge.onnx (3.8 MB). Mandarin reads mandarin.onnx, the same networks with the sentence
-grades of version 1.5.0. In the other nine of the first ten languages a prompt of one word reads
-single.onnx (2.2 MB). The added languages read files of their own (OWN, 2.2 MB each), the same
-networks taught on with more speech of theirs.
+single words, and on rated learners. Two networks trained apart are averaged in each file,
+all in data/judge. English and Mandarin read files of their own, the added languages share seven
+(FILES), and judge.onnx is for the rest. A prompt of one word in the first ten languages, Mandarin
+aside, reads single.onnx.
 
-The probabilities of words, sounds and Mandarin tones are the mean of the calibrators' and the
-judge's in log-odds, and so are the 0-1 sentence grades in English and Mandarin. The two make
-different mistakes, and the mean beats both. The 0-1 grades of single sounds and words stay the
-calibrators' own: the judge's made them worse on L2-ARCTIC and EpaDB. PRONUNCIADA_JUDGE=0 turns
-it off.
+The probabilities of words, sounds and Mandarin tones are a mean of the calibrators' and the
+judge's in log-odds in which the judge has three parts of five (WEIGHT), nine of ten in the added
+languages. The 0-1 grades of sentences in English and Mandarin, and of sounds and words in English,
+are averaged with it too (GRADES, PART_GRADES). The two make different mistakes, and the mean beats both.
+PRONUNCIADA_JUDGE=0 turns it off.
 """
 from __future__ import annotations
 
 import functools
 import math
+import os
 from importlib import resources
 
 import numpy as np
 
-WEIGHT = 0.5
+WEIGHT = 0.6
 # Languages with a network of their own: the same network, taught on with more native speech of the language
 # (results/extended_languages.md). It counts for more, because the calibrators know nothing about these languages.
 OWN = {**dict.fromkeys(("ar", "da", "he", "ro", "vi"), "added.onnx"),
@@ -35,31 +35,32 @@ OWN = {**dict.fromkeys(("ar", "da", "he", "ro", "vi"), "added.onnx"),
        **dict.fromkeys(("ca", "hr", "tr"), "added6.onnx"),
        **dict.fromkeys(("nb", "sv"), "added7.onnx")}
 OWN_WEIGHT = 0.9
-# The networks were taught to keep the sentence grades of version 1.5.0 while they learned more about words and sounds.
-# In English that held. In Mandarin the accuracy grade agreed slightly less with the teachers, so Mandarin's file also
-# holds the networks of 1.5.0 and takes the sentence grades from them (results/judge.md).
-SHARED = {"zh": "mandarin.onnx"}
+# English and Mandarin have one too: judge.onnx taught on with more native speech of the language and with its rated
+# learners. These two keep the usual weight.
+FILES = {**OWN, "en": "english.onnx", "zh": "mandarin.onnx"}
 # A prompt of one word has a network of its own, the same one taught on with single words only: real one-word
 # recordings, words cut out of sentences, and learners' words with their experts' grades (results/judge.md, One word).
-SINGLE = dict.fromkeys(("en", "de", "es", "fr", "it", "pt", "ru", "ja", "ko"), 0.7)
-SKIPPED = 2.0         # taken off the judge's log-odds for a word that looks left out
-# languages with a network of their own that needs nothing taken off
-_OWN_LINE = ("ar", "bg", "ca", "cs", "el", "fi", "fil", "he", "hi", "hr", "hu", "id", "ms", "nb", "nl", "pl", "ro", "sk", "sv",
-             "th", "tr", "uk", "vi")
+SINGLE = dict.fromkeys(("en", "de", "es", "fr", "it", "pt", "ru", "ja", "ko"), 0.85)
+# The judge has not been taught what a word left out looks like. So the log-odds of the word go down by ABSENT[0] times
+# what the log-odds that it was said at all (WordResult.present_prob) fall short of ABSENT[1]. Set on practice sentences
+# with a word put into the text that was not said: 80 % of those words fail instead of 69 %, as many right ones as before.
+ABSENT = (2.0, 1.0)
 # taken off it for every word and every sound, so that about as many right ones fall under 0.5 as did before the
 # judge (words 1 in 80, sounds 1 in 350). Core: set on native recordings of the ten languages and on rated learners of
-# English, all kept out of the judge's training. For 1.6.0 the word line of the ten was set again, to flag as many right
-# native words as 1.5.0 did (results/judge.md). The languages read by spelling rules: set on their dev recordings.
-STRICTER = {"word": {"core": 2.15, "en": 2.55, "zh": 2.1, "pt": 1.4, "ru": 1.4, "ko": 1.4, "extended": 1.0, "sw": 0.5,
-                     "da": -0.5, **dict.fromkeys(_OWN_LINE, 0.0)},
-            "sound": {"core": 1.75, "extended": 1.5, "da": 0.0, **dict.fromkeys(_OWN_LINE, 0.0)},
-            "tone": {"core": 3.0, "extended": 3.0}}       # Mandarin (results/judge.md, Tones)
+# English, all kept out of the judge's training (results/judge.md). The languages with a network of their own share one
+# line, set on their practice recordings; Polish and Danish failed too many right words with it.
+STRICTER = {"word": {"core": 2.1, "en": 3.4, "zh": 2.0, "es": 1.4, "fr": 1.7, "de": 2.6, "it": 2.2, "pt": 2.0, "ru": 1.8,
+                     "extended": 1.0, "sw": -0.4, "own": -1.6, "pl": -2.6, "da": -2.2},
+            "sound": {"core": 1.6, "en": 2.4, "zh": 1.95, "fr": 1.3, "it": 1.3, "ru": 2.3, "extended": 1.5, "own": -0.8},
+            "tone": {"core": 3.55, "extended": 3.55, "own": 3.55}}       # Mandarin (results/judge.md, Tones)
 # the same for a prompt of one word, set on single recorded words in six languages (Common Voice)
 ONE_WORD = -0.75
-# with the network for single words: about as many right words fail as in 1.6.0 on kept-out practice recordings of each
-# language (at most one more; Italian and Korean have too few and take the middle of the others)
-SINGLE_ONE_WORD = {"en": -0.9, "de": -1.4, "es": -1.4, "fr": -0.6, "pt": -0.6, "ru": -1.2, "ja": -0.3, "it": -1.2, "ko": -1.2}
-OWN_ONE_WORD = -3.0           # languages with a network of their own: set on 171 recorded Arabic words (Common Voice)
+# with the network for single words: about as many right words fail as before (1.6.0 and after) on kept-out recordings of each
+# language; Italian and Korean have too few and lean on the middle of the others
+SINGLE_ONE_WORD = {"en": -1.5, "de": -1.8, "es": -1.0, "fr": -0.9, "pt": -1.45, "ru": -0.6, "ja": 0.15, "it": -1.0, "ko": -1.5}
+# languages with a network of their own: as many right words fail as before on 1,151 recorded words in eleven of them
+# (Common Voice)
+OWN_ONE_WORD = -3.6
 # inner layers, and the size each is divided by to bring them to a common range
 LAYERS = (("enc0", 1.05), ("enc1", 0.62), ("enc5", 0.094))
 COLUMNS = ("llr_sub", "llr_del", "n_frames", "peak_post", "llr_sub_per_frame", "can_mean", "can_max", "comp_mean",
@@ -70,8 +71,6 @@ LENGTH = {"long": 2, "short": 1}
 
 
 def enabled() -> bool:
-    import os
-
     from .contrast_heads import permissive
 
     if permissive():                  # trained on references from the share-alike lexicons (docs/LICENSING.md)
@@ -83,7 +82,7 @@ def network(lang: str, words: int = 2) -> str:
     """The file in data/judge that judges a prompt of so many words in a language."""
     if words == 1 and lang in SINGLE:
         return "single.onnx"
-    return OWN.get(lang) or SHARED.get(lang, "judge.onnx")
+    return FILES.get(lang, "judge.onnx")
 
 
 def weight(lang: str, words: int = 2) -> float:
@@ -92,14 +91,16 @@ def weight(lang: str, words: int = 2) -> float:
     return OWN_WEIGHT if lang in OWN else WEIGHT
 
 
-@functools.lru_cache(maxsize=4)
+@functools.lru_cache(maxsize=8)
 def session(threads: int = 1, name: str = "judge.onnx"):
     import onnxruntime as ort
 
     so = ort.SessionOptions()
     so.intra_op_num_threads = threads
     so.log_severity_level = 3
-    data = resources.files("pronunciada").joinpath(f"data/judge/{name}").read_bytes()
+    folder = os.environ.get("PRONUNCIADA_JUDGES")               # other networks, for experiments
+    data = (open(f"{folder}/{name}", "rb").read() if folder and os.path.exists(f"{folder}/{name}")
+            else resources.files("pronunciada").joinpath(f"data/judge/{name}").read_bytes())
     return ort.InferenceSession(data, so, providers=["CPUExecutionProvider"])
 
 
@@ -114,16 +115,16 @@ def pitch_rows(track, rows: int) -> np.ndarray:
     return np.clip(f, -5.08, 5.08).astype(np.float32)
 
 
-def inputs(lp: np.ndarray, emb: dict, track, ref, dur: float) -> dict:
+def inputs(lp: np.ndarray, emb: dict, track, ref, dur: float, ev=None) -> dict:
     """The network's inputs for one recording and one text. lp: the speech model's own log
-    probabilities (before the language adapter)."""
+    probabilities (before the language adapter); ev: their align.score_reference, where it is at hand."""
     from . import features as F
     from .align import score_reference
     from .text.ipa import to_ids
 
     lp = np.asarray(lp, np.float32)
     rows, n = len(lp), len(ref.phones)
-    ev = score_reference(lp, ref)
+    ev = ev or score_reference(lp, ref)
     table = F.phone_rows(lp, ref, ev, None, dur)
     start = np.array([q.start_frame for q in ev.slots])
     end = np.array([q.end_frame for q in ev.slots])
@@ -159,8 +160,6 @@ def inputs(lp: np.ndarray, emb: dict, track, ref, dur: float) -> dict:
 # A sentence passes when its own log-odds and those of its average sound add up to more than this. Set on Common Voice
 # practice clips: as many good recordings pass as before (results/judge.md, Sentences).
 SENTENCE_LINE = 2.8
-
-
 def sentence(prob: float, sounds, tones=(), less: float = 0.0) -> float:
     """Sentence probability of two or more words: the log-odds of the sentence heads and of the average sound, added.
     The heads were trained on whole sentences and hardly notice one wrong word. In Mandarin the tones count as sounds,
@@ -176,23 +175,30 @@ def sentence(prob: float, sounds, tones=(), less: float = 0.0) -> float:
     return min(max(1 / (1 + math.exp(-z)), 1e-4), 1 - 1e-4)
 
 
+def said(prob: float, present: float | None) -> float:
+    """The probability of a word that may not have been said at all (see ABSENT)."""
+    if present is None:
+        return float(prob)
+    p, q = (min(max(float(x), 1e-6), 1 - 1e-6) for x in (prob, present))
+    z = math.log(p / (1 - p)) + ABSENT[0] * min(math.log(q / (1 - q)) - ABSENT[1], 0.0)
+    return 1 / (1 + math.exp(-z))
+
+
 def stricter(kind: str, lang: str, tier: str, words: int = 2) -> float:
     if kind == "word" and words == 1:
         return OWN_ONE_WORD if lang in OWN else SINGLE_ONE_WORD.get(lang, ONE_WORD)
     t = STRICTER[kind]
-    return t.get(lang, t[tier])
+    return t.get(lang, t["own" if lang in OWN else tier])
 
 
-def judge(lp, emb: dict, track, ref, dur: float, threads: int = 1) -> dict | None:
+def judge(lp, emb: dict, track, ref, dur: float, threads: int = 1, ev=None) -> dict | None:
     """word, sound, tone: log-odds that each word, sound, and the tone on each vowel was said right.
     The grades are on the judge's own scales (see GRADES). None when there is nothing to judge."""
     if not ref.phones or len(lp) < 2 or any(k not in emb for k, _ in LAYERS):
         return None
-    sound, word, sentence = session(threads, network(ref.lang, len(ref.words))).run(
-        None, inputs(lp, emb, track, ref, dur))
-    sound = sound.astype(np.float64)
-    return {"word": -word[:, 1].astype(np.float64), "sound": -sound[:, 3], "tone": -sound[:, 4],
-            "sentence": sentence}
+    sound, word, sentence = session(threads, network(ref.lang, len(ref.words))).run(None, inputs(lp, emb, track, ref, dur, ev))
+    return {"word": -word[:, 1].astype(np.float64), "sound": -sound[:, 3].astype(np.float64),
+            "tone": -sound[:, 4].astype(np.float64), "sentence": sentence.astype(np.float64)}
 
 
 def mix(prob, judged, shift=0.0, weight: float = WEIGHT):
@@ -206,17 +212,37 @@ def mix(prob, judged, shift=0.0, weight: float = WEIGHT):
 # Sentence grades (0-1): mean and spread of the released grade and of the judge's on the same training speakers,
 # who were kept out of the judge's own training. Only the two languages with human grades to learn from.
 GRADES = {
-    "en": {"accuracy": (0, 0.771, 0.175, 0.203, 1.422), "fluency": (1, 0.786, 0.157, 0.280, 1.390),
-           "prosodic": (2, 0.754, 0.150, 0.019, 1.313), "total": (3, 0.728, 0.173, -0.200, 1.455)},
-    "zh": {"accuracy": (4, 0.783, 0.104, 0.720, 0.922), "fluency": (1, 0.737, 0.093, 0.679, 0.730),
-           "prosodic": (2, 0.752, 0.071, 0.538, 0.699)}}
+    "en": {"accuracy": (0, 0.773, 0.170, 0.258, 1.449), "fluency": (1, 0.791, 0.153, 0.328, 1.389),
+           "prosodic": (2, 0.760, 0.146, 0.042, 1.308), "total": (3, 0.730, 0.168, -0.156, 1.467)},
+    "zh": {"accuracy": (4, 0.782, 0.103, 0.771, 0.937), "fluency": (1, 0.730, 0.093, 0.672, 0.788),
+           "prosodic": (2, 0.750, 0.070, 0.528, 0.772)}}
+# the judge's share; in Mandarin it is much the better of the two on the kept-out speakers (accuracy .76 against .61)
+GRADE_WEIGHT = {"en": 0.5, "zh": 0.75}
+# The 0-1 grades of words and sounds in a sentence, same share: the judge's probability, with its log-odds lowered by the third
+# number, times the first plus the second, a straight line to the experts' grades, fitted on the same kept-out speakers.
+PART_GRADES = {"en": {"word": (0.594, 0.392, 3.25), "sound": (0.730, 0.246, 2.5)}}
+# the experts give four sounds in five the full 2, so what puts sounds in the right order is mostly whether one is below 2.
+# The English sound model has a head for that question (lt2), and it joins the grade of the sound with this weight.
+FULL_WEIGHT = {"en": 0.15}
 
 
 def grade(released, judged, kind: str, lang: str):
     """The released 0-1 grade and the judge's, averaged after the judge's is brought to the same scale."""
     _, m, sd, mj, sj = GRADES[lang][kind]
-    return np.clip((1 - WEIGHT) * np.asarray(released, np.float64)
-                   + WEIGHT * (m + sd * (np.asarray(judged, np.float64) - mj) / sj), 0.0, 1.0)
+    w = GRADE_WEIGHT[lang]
+    return np.clip((1 - w) * np.asarray(released, np.float64)
+                   + w * (m + sd * (np.asarray(judged, np.float64) - mj) / sj), 0.0, 1.0)
+
+
+def part_grades(released, judged, kind: str, lang: str):
+    """The released 0-1 grades of the words or sounds of a sentence, averaged with the judge's. Unchanged in a
+    language without human grades to learn from."""
+    if lang not in PART_GRADES:
+        return released
+    a, b, less = PART_GRADES[lang][kind]
+    w = GRADE_WEIGHT[lang]
+    p = 1 / (1 + np.exp(-np.clip(np.asarray(judged, np.float64) - less, -30.0, 30.0)))
+    return np.clip((1 - w) * np.asarray(released, np.float64) + w * (a * p + b), 0.0, 1.0)
 
 
 def sentence_grades(scores: dict, judged, lang: str) -> dict:

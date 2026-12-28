@@ -53,7 +53,8 @@ def test_reported_sound_score_only(tts, monkeypatch):
     old_sc = pronunciada.Scorer("en", threads=2)
     assert old_sc.sound_rank is None
     old_res = old_sc.score((wav, 16000), text)
-    assert not np.allclose(new, np.asarray(old_sc.details(old_res)["phone_score"], float))
+    # in a sentence the reported grade is the sound model's and the judge's: the older heads do not enter it
+    assert np.allclose(new, np.asarray(old_sc.details(old_res)["phone_score"], float))
     # nothing else reads it: probabilities, the 0-10 word scores and the sentence scores are the same
     assert [w.prob for w in res.words] == [w.prob for w in old_res.words] and res.prob == old_res.prob
     assert res.scores == old_res.scores

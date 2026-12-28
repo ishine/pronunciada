@@ -94,7 +94,7 @@ def server_url(cfg: dict) -> str:
     except OSError as e:
         raise RuntimeError(f"Could not start Pronunciada ({e}).\n\n{INSTALL_HINT}") from e
     url = f"http://127.0.0.1:{port}"
-    deadline = time.time() + 120          # the first start may download the 52 MB model
+    deadline = time.time() + 120          # the first start loads the models
     while time.time() < deadline:
         if proc.poll() is not None:
             raise RuntimeError("Pronunciada stopped right after starting.\n\n" + INSTALL_HINT)

@@ -13,7 +13,7 @@
 <h1>Pronunciada in the browser</h1>
 <p>Everything on this page runs on this device. Files it reads, all from its own folder:
 <code>pronunciada-wasm-main.js</code>, <code>pronunciada-wasm-main.wasm</code>, <code>pronunciada.js</code>,
-<code>models/model.onnx</code>, <code>models/pronunciada-ja.bin</code>, <code>example-targets.json</code>.</p>
+<code>models/pronunciada.onnx</code>, <code>models/pronunciada-ja.bin</code>, <code>example-targets.json</code>.</p>
 
 <p><select id="sentence"></select></p>
 <p>
@@ -78,7 +78,7 @@ function score(samples, target) {
 
 async function start() {
   const [model, bundle, list] = await Promise.all([
-    bytes('models/model.onnx'), bytes('models/pronunciada-' + LANG + '.bin'), fetch(TARGETS).then((r) => r.json())]);
+    bytes('models/pronunciada.onnx'), bytes('models/pronunciada-' + LANG + '.bin'), fetch(TARGETS).then((r) => r.json())]);
   scorer = createPronunciationScorer(Module, model, bundle);
   targets = list;
   for (const [i, t] of targets.entries()) el('sentence').add(new Option(t.text, i));

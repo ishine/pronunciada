@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.28 FATAL_ERROR)
 #   cmake -S cpp/ios-bench -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
 #       -DONNXRUNTIME_XCFRAMEWORK=<onnxruntime.xcframework> -DBENCH_DATA=<folder>
 #
-# BENCH_DATA holds model.q4.onnx, pronunciada-en.bin and clips/NNN.wav with
+# BENCH_DATA holds pronunciada.onnx, pronunciada-en.bin and clips/NNN.wav with
 # clips/NNN.json (16 kHz mono recordings and their pronunciada-target files).
 project(PronunciadaBench LANGUAGES C CXX OBJCXX)
 
@@ -24,7 +24,7 @@ include(kaldi-native-fbank)
 
 file(GLOB core ${CPP}/pronunciada/csrc/pronunciation-*.cc)
 file(GLOB clips ${BENCH_DATA}/clips/*)
-set(data ${BENCH_DATA}/model.q4.onnx ${BENCH_DATA}/pronunciada-en.bin)
+set(data ${BENCH_DATA}/pronunciada.onnx ${BENCH_DATA}/pronunciada-en.bin)
 
 add_executable(PronunciadaBench MACOSX_BUNDLE
   main.mm

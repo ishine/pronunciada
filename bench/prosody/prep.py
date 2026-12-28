@@ -26,7 +26,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "4")
 import numpy as np  # noqa: E402
 
 from bench import postcache  # noqa: E402
-from pronunciada.acoustic import cache_root  # noqa: E402
+from bench.zipa_model import cache_root  # noqa: E402
 from pronunciada.align import _spans, emission_table  # noqa: E402
 from pronunciada.audio import load_audio  # noqa: E402
 from pronunciada.lattice import build_lattice, slots_from_reference  # noqa: E402

@@ -35,20 +35,3 @@ def test_scoring_path_does_not_import_scipy():
             "print(any(m == 'scipy' or m.startswith('scipy.') for m in sys.modules))")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "False"
-
-
-def test_write_with_graph_outputs_matches_in_memory(tmp_path):
-    onnx = pytest.importorskip("onnx")
-    from onnx import TensorProto, helper
-
-    from pronunciada.acoustic import add_graph_outputs, write_with_graph_outputs
-
-    x = helper.make_tensor_value_info("x", TensorProto.FLOAT, [1])
-    y = helper.make_tensor_value_info("y", TensorProto.FLOAT, [1])
-    g = helper.make_graph([helper.make_node("Relu", ["x"], ["h"]), helper.make_node("Neg", ["h"], ["y"])],
-                          "g", [x], [y])
-    b = helper.make_model(g, producer_name="t").SerializeToString()
-    (tmp_path / "a.onnx").write_bytes(b)
-    write_with_graph_outputs(str(tmp_path / "a.onnx"), str(tmp_path / "b.onnx"), ["h"])
-    assert (tmp_path / "b.onnx").read_bytes() == add_graph_outputs(b, ["h"])
-    assert [o.name for o in onnx.load(str(tmp_path / "b.onnx")).graph.output] == ["y", "h"]

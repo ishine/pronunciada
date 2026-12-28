@@ -121,7 +121,7 @@ def run_child(job: dict, tmp_path: Path, pythonpath: Path = ROOT, env_extra=None
     jp.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k not in ("AZURE_SPEECH_KEY", "AZURE_SPEECH_REGION",
                                                             "LINGOLIX_API_KEY")}
-    env["PYTHONPATH"] = str(pythonpath)
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(pythonpath), os.environ.get("PYTHONPATH"))))
     env.update(env_extra or {})
     out = subprocess.run([sys.executable, "-m", "pronunciada.tools.core_child", str(jp)], capture_output=True,
                          text=True, env=env, cwd=tmp_path, timeout=600)

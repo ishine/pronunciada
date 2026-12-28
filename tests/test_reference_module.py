@@ -30,17 +30,17 @@ ROOT = Path(__file__).resolve().parents[1]
 GOLD = ROOT / "tests" / "data" / "reference_golden"
 LANGS = ("en", "de", "es", "fr", "it", "pt", "ru", "ja", "ko", "zh")
 PEAK_BOUND = 5.97e-8          # one float32 ulp just below 1.0 (peak_post <= 1)
-# The golden vectors were written on macOS arm64, where the reference reproduces them to the last
-# bit. Other platforms have a different C math library and NumPy kernels (exp, log), so results
-# there differ in the last bits; the same checks then allow a small tolerance.
-EXACT = sys.platform == "darwin" and platform.machine() == "arm64"
-TOL = 1e-5
-if not EXACT:
+# The golden vectors were written on macOS arm64. The product adds up the same probabilities in another order than the
+# reference, so they agree to about 1e-12 there. Other platforms have a different C math library and NumPy kernels
+# (exp, log), which moves the last bits of the float32 values before that.
+SAME_PLATFORM = sys.platform == "darwin" and platform.machine() == "arm64"
+TOL = 1e-9 if SAME_PLATFORM else 1e-5
+if not SAME_PLATFORM:
     PEAK_BOUND = TOL
 
 
 def _near(a, b):
-    """Deep equality. Floats are compared exactly on the platform the vectors were written on, within TOL elsewhere."""
+    """Deep equality. Floats may differ by TOL."""
     if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
         return len(a) == len(b) and all(_near(x, y) for x, y in zip(a, b))
     if isinstance(a, dict) and isinstance(b, dict):
@@ -51,7 +51,7 @@ def _near(a, b):
     a, b = float(a), float(b)
     if math.isnan(a) or math.isnan(b):
         return math.isnan(a) and math.isnan(b)
-    if EXACT or math.isinf(a) or math.isinf(b):
+    if math.isinf(a) or math.isinf(b):
         return a == b
     return abs(a - b) <= TOL * max(1.0, abs(a), abs(b))
 
@@ -262,11 +262,7 @@ def test_scorer_formulas_match_production():
 
 
 def test_live_practice_clips_match_production():
-    """One practice clip per language not in the golden set, straight from the fp32 backbone."""
-    from pronunciada.acoustic import model_cached
-
-    if not model_cached():
-        pytest.skip("fp32 backbone not in the model cache")
+    """One practice clip per language not in the golden set, straight from the listening models."""
     try:
         from bench.opt.common import practice_clips
 
@@ -282,7 +278,7 @@ def test_live_practice_clips_match_production():
     from pronunciada.text import get_g2p
 
     toks = load_tokens()
-    am = AcousticModel(precision="fp32", threads=2)
+    am = AcousticModel(threads=2)
     for lang, c in clips.items():
         lpa = Adapter.load(lang)(am.posteriors(load_audio(c["audio"])))
         ref = get_g2p(lang)(c["text"])

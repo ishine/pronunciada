@@ -20,7 +20,7 @@ import json
 from pathlib import Path
 
 from bench.data import load
-from pronunciada.acoustic import cache_root
+from bench.zipa_model import cache_root
 
 OUT = Path(cache_root()) / "prosody" / "tone_agree.json"
 

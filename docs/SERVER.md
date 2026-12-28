@@ -19,7 +19,7 @@ language after its first request, and request bodies above `--max-mb` (default 2
 
 | method, path | |
 |---|---|
-| `GET /healthz` | `{"status": "ok", "version": "1.6.0", "azure_compat": true}` |
+| `GET /healthz` | `{"status": "ok", "version": "2.0.0", "azure_compat": true}` |
 | `GET /v1/languages` | `{"languages": [...]}` as `pronunciada langs --json` |
 | `POST /v1/score` | score one recording → the `pronunciada check --json` document |
 | `POST /speech/recognition/{conversation,interactive,dictation}/cognitiveservices/v1` | only with `--azure-compat`: Azure-shaped result ([AZURE_COMPAT.md](AZURE_COMPAT.md)) |
@@ -43,11 +43,11 @@ your own backend, or put a proxy in front of it that adds them.
 
 ```
 $ curl -s localhost:8765/healthz
-{"status": "ok", "version": "1.6.0", "azure_compat": true}
+{"status": "ok", "version": "2.0.0", "azure_compat": true}
 
 $ curl -s -X POST "http://127.0.0.1:8765/v1/score?text=It%20was%20a%20beautiful%20day%20for%20a%20float&lang=en" \
        -H "Content-Type: audio/wav" --data-binary @clip.wav
-{"lang": "en", "text": "It was a beautiful day for a float", "prob": 0.730..., "words": [...], ...}
+{"lang": "en", "text": "It was a beautiful day for a float", "prob": 0.710..., "words": [...], ...}
 
 $ curl -s -F audio=@clip.wav --form-string "text=It was a beautiful night for a float" \
        --form-string lang=en http://127.0.0.1:8765/v1/score
@@ -86,33 +86,19 @@ port = srv.server_address[1]
 
 This is how `tests/test_entrypoints.py` runs it.
 
-## The model file, offline machines and containers
+## Offline machines and containers
 
-The package holds everything except the speech model (52 MB), which is downloaded once, on the first
-`Scorer(...)`, to `~/.cache/pronunciada/models/zipa-small-crctc-500k/model.q4-fast.onnx`. The download is
-checked against a recorded SHA-256 and retried twice; nothing else is fetched at run time.
+The installation holds everything, the speech model included. Nothing is downloaded at run time, and the server
+works without a network and on a read-only file system.
 
-- **A different folder:** set `PRONUNCIADA_CACHE`. On first use the scorer also saves its own
-  prepared copy of the model there. If it cannot write (a read-only image), it prepares that copy in
-  memory on each start; the scores are the same.
-- **No internet access (or a read-only home folder):** fetch the file on another machine and copy it
-  to the path above, or bake it into the image at build time:
-
-      RUN python -c "import pronunciada; pronunciada.Scorer('en')"
-
-- **When it fails**, `pronunciada.ModelDownloadError` names the address it tried and the path where
-  the file belongs.
-- **Several workers starting together** each download to their own temporary file, so they cannot
-  damage each other's copy.
 - **Errors:** a request that fails inside the server gets a short JSON error; the cause and a
-  traceback go to the server's own output. A model that is missing and cannot be downloaded is a 503.
+  traceback go to the server's own output.
 - **Slow clients:** a connection that sends nothing for 60 seconds is closed.
 
 ## Container image
 
 Each release from 1.4.0 on is also published as an image of this server with all
-languages and the speech model inside, for linux/amd64 and linux/arm64. Nothing is downloaded when it
-starts and it needs no network access.
+languages, for linux/amd64 and linux/arm64. It needs no network access.
 
 ```
 docker run --rm -p 127.0.0.1:8765:8765 ghcr.io/moglearn/pronunciada

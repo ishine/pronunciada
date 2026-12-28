@@ -49,7 +49,7 @@ def main():
         os.environ[v] = "1"
     from bench.pipeline.common import records
     from bench.round19_encoder import cut as C
-    from pronunciada.acoustic import AcousticModel
+    from bench.zipa_model import AcousticModel
     from pronunciada.audio import load_audio
 
     ap = argparse.ArgumentParser()

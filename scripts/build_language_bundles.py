@@ -12,10 +12,10 @@ and English sentence-head networks). The bundle is written to `<out>/<lang>/pron
 whether the file is shared by every language, and why scoring reads it.
 
 --check proves sufficiency: a copy of the package's Python code with ONLY that bundle as its data
-folder, and a model cache holding only the backbone, scores the same clips in a fresh process; the
+folder scores the same clips in a fresh process; the
 outputs must equal the full installation's field for field (prints identical / differing per language).
 
-Nothing large is committed; the size table (backbone q4 / fp32 + one language) goes to --table.
+Nothing large is committed; the size table (Ciada's speech model + one language) goes to --table.
 """
 from __future__ import annotations
 
@@ -38,7 +38,8 @@ DIGIT_PROMPT = {"en": "I have 31 books.", "de": "Ich habe 31 Bücher.", "es": "T
                 "ja": "本が31冊あります。", "ko": "책이 31권 있어요.", "zh": "我有31本书。"}
 WHY = [  # (path prefix, why scoring reads it)
     ("zipa_tokens.txt", "token list (column order of the posteriors; IPA validation)"),
-    ("adapters/", "per-language output adapter on the backbone log-posteriors"),
+    ("adapters/", "per-language output adapter on the log-posteriors of the add-on"),
+    ("addon.onnx", "the listening add-on on Ciada's speech model"),
     ("native/", "native statistics per phone and position (feature z-scores)"),
     ("calib/sentence", "sentence-level calibrator / head"),
     ("calib/seqhead", "English sequence sentence head (network + normalisation)"),
@@ -89,12 +90,11 @@ def items_for(lang: str, n: int, tmp: Path) -> list[dict]:
     return out
 
 
-def run_child(pkg_root: Path, lang: str, items: list[dict], tmp: Path, cache: str | None = None,
-              kw: dict | None = None) -> dict:
+def run_child(pkg_root: Path, lang: str, items: list[dict], tmp: Path, kw: dict | None = None) -> dict:
     job = tmp / f"job_{lang}_{abs(hash(str(pkg_root))) % 10**8}.json"
     job.write_text(json.dumps({"lang": lang, "items": items, "kw": kw or {"threads": 2}, "rescore": [0.0, 1.0],
                                "details": True}, ensure_ascii=False), encoding="utf-8")
-    env = _clean_env({"PYTHONPATH": str(pkg_root)} | ({"PRONUNCIADA_CACHE": cache} if cache else {}))
+    env = _clean_env({"PYTHONPATH": str(pkg_root)})
     r = subprocess.run([sys.executable, "-m", "pronunciada.tools.core_child", str(job)], capture_output=True,
                        text=True, env=env, cwd=tmp, timeout=1800)
     if r.returncode != 0:
@@ -145,19 +145,15 @@ def main(argv=None) -> int:
     ap.add_argument("--n", type=int, default=6)
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--backbone-cache", default=None,
-                    help="PRONUNCIADA_CACHE holding only the backbone for --check (default: current cache)")
     ap.add_argument("--table", default=None)
     a = ap.parse_args(argv)
     langs = LANGS if a.langs == "all" else a.langs.split(",")
     out = Path(a.out).expanduser()
     data_dir = ROOT / "pronunciada" / "data"
     lic = licences()
-    from pronunciada.acoustic import cache_root, download_size
+    from ciada import models
 
-    mdir = Path(cache_root()) / "models" / "zipa-small-crctc-500k"
-    bb = {"q4": download_size("zipa-small-crctc-500k", "q4"), "fp32": download_size("zipa-small-crctc-500k", "fp32"),
-          "tokens": (mdir / "tokens.txt").stat().st_size}
+    ciada = os.path.getsize(models.path("speech"))
     table, sets = [], {}
     tmp = Path(tempfile.mkdtemp(prefix="bundles_"))
     for lang in langs:
@@ -189,23 +185,22 @@ def main(argv=None) -> int:
                "traced_on": [it["id"] for it in items], "peak_rss_bytes_trace": rep["peak_rss_bytes"]}
         (b / "manifest.json").write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         row = {"lang": lang, "files": len(rows), "bundle_bytes": total,
-               "backbone_q4_plus_bundle": bb["q4"] + bb["tokens"] + total,
-               "backbone_fp32_plus_bundle": bb["fp32"] + bb["tokens"] + total,
+               "ciada_speech_plus_bundle": ciada + total,
                "unlisted_licence": [r["file"] for r in rows if r["licence"] == "UNLISTED"],
                "share_alike_question": [r["file"] for r in rows if r["share_alike_question"]]}
         if a.check:
             pk = package_copy(tmp / f"pkg_{lang}", bd)
-            rep2 = run_child(pk, lang, items, tmp, cache=a.backbone_cache)
+            rep2 = run_child(pk, lang, items, tmp)
             same = json.dumps(rep2["results"], sort_keys=True) == json.dumps(rep["results"], sort_keys=True)
             outside = [p for p in rep2["opened"] if "/pronunciada/" in p and "/data/" in p
                        and not str(Path(p).resolve()).startswith(str(pk.resolve()))]
             row.update(check_identical=same, check_clips=len(items), check_outside_opens=outside[:5])
         table.append(row)
-        print(f"{lang}: {row['files']:3d} files {total / 1e6:6.2f} MB | + q4 backbone "
-              f"{row['backbone_q4_plus_bundle'] / 1e6:6.1f} MB | + fp32 {row['backbone_fp32_plus_bundle'] / 1e6:6.1f} MB"
+        print(f"{lang}: {row['files']:3d} files {total / 1e6:6.2f} MB | with Ciada's speech model "
+              f"{row['ciada_speech_plus_bundle'] / 1e6:6.1f} MB"
               + (f" | bundle-only run identical: {row['check_identical']}" if a.check else ""), flush=True)
-    res = {"backbone_bytes": bb, "languages": table, "shared_files": sorted(shared),
-           "note": "sizes of raw files (no compression); backbone = model file + tokens.txt"}
+    res = {"ciada_speech_bytes": ciada, "languages": table, "shared_files": sorted(shared),
+           "note": "sizes of raw files (no compression); the add-on is in every bundle, Ciada's speech model is not"}
     if a.table:
         Path(a.table).parent.mkdir(parents=True, exist_ok=True)
         Path(a.table).write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

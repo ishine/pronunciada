@@ -17,7 +17,7 @@ namespace pronunciada {
 
 bool PronunciationScorerConfig::Validate() const {
   if (model.empty()) {
-    fprintf(stderr, "Please provide --model (model.q4.onnx)\n");
+    fprintf(stderr, "Please provide --model (pronunciada.onnx)\n");
     return false;
   }
   if (bundle.empty()) {

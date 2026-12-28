@@ -6,9 +6,9 @@
 
 `score_phones(samples, sample_rate, target, lang)` returns the same `SentenceResult` as
 `Scorer(lang).score(audio, text)` and, given `phones_for(text, lang)`, the same values (checked field
-by field in tests/test_core.py and by `python -m pronunciada.tools.mobile_parity`).
+by field in tests/test_core.py and by `scripts/mobile_parity.py`).
 
-What `score_phones` loads: NumPy, ONNX Runtime, kaldi-native-fbank, the backbone, and the language's
+What `score_phones` loads: NumPy, ONNX Runtime, Ciada, the listening add-on, and the language's
 scoring data (adapter, calibration, native statistics, the per-language heads and the small stress /
 tone / sentence ONNX models). It never imports a text front-end (`pronunciada.text.<lang>`), num2words,
 soundfile, pyopenjtalk, sudachipy, jieba, pypinyin or opencc, and never opens a lexicon or other

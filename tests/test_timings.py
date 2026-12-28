@@ -1,9 +1,8 @@
 """pronunciada.timings: word and sound times of a recording, and a playback range for each word.
 
 The tests of clip_ranges need nothing. The others run on the sample clips of site/samples and are
-skipped without them or without the 52 MB model in the cache (PRONUNCIADA_REQUIRE_MODEL=1 runs them)."""
+skipped without them."""
 import json
-import os
 from pathlib import Path
 
 import numpy as np
@@ -17,16 +16,7 @@ NAMES = sorted(p.stem for p in SAMPLES.glob("*.json"))
 _SCORERS: dict = {}
 
 
-def _have_model() -> bool:
-    if os.environ.get("PRONUNCIADA_REQUIRE_MODEL") == "1":
-        return True
-    from pronunciada.acoustic import model_cached
-
-    return model_cached(precision="q4")
-
-
-needs_model = pytest.mark.skipif(not SAMPLES.is_dir() or not _have_model(),
-                                 reason="needs the sample clips and the cached 52 MB model")
+needs_model = pytest.mark.skipif(not SAMPLES.is_dir(), reason="needs the sample clips")
 
 
 def _scorer(lang):
@@ -185,54 +175,81 @@ def test_timing_module_imports_without_torch():
     assert out.stdout.strip() == "False", out.stderr
 
 
-def test_a_sound_is_described_by_how_it_is_made():
-    from pronunciada import transitions as X
-
-    pause, p, b = X.describe(None), X.describe("p"), X.describe("b")
-    assert pause[-1] == 1 and p[-1] == 0 and not np.array_equal(p, b)
-    assert np.array_equal(X.describe("ɡ"), X.describe("g"))               # two spellings of one sound
-    assert X.describe("tʃ")[-3] == 1 and X.describe("t")[-3] == 0         # two parts, one part
-    assert X.describe("☃")[-2] == 1                                       # unknown symbol
-
-
-def test_decoding_finds_the_planted_changes():
-    from pronunciada import transitions as X
-
-    T, word = 200, [0, 0, 1]                                              # a b | pause | c
-    pp, ps, sp = (np.full((k, T), -8.0, np.float32) for k in (3, 4, 3))
-    sp[0, 40] = pp[1, 80] = ps[2, 120] = sp[2, 150] = ps[3, 180] = 8.0
-    on, en = X._decode(pp, ps, sp, np.zeros(T, np.float32), word)
-    assert np.allclose(on, [0.2, 0.4, 0.75], atol=0.006) and np.allclose(en, [0.4, 0.6, 0.9], atol=0.006)
-    assert X._decode(pp[:, :8], ps[:, :8], sp[:, :8], np.zeros(8, np.float32), word) is None
-
-
 @needs_model
 def test_a_long_recording_done_in_pieces_gives_the_same_times(monkeypatch):
-    from pronunciada import transitions as X
     from pronunciada.audio import load_audio
 
     lang, text, path = _sample("en-clean")
     sc, wav = _scorer(lang), load_audio(path)
-    n = int(np.ceil(25 * 16000 / len(wav)))
+    n = int(np.ceil(35 * 16000 / len(wav)))                               # both paths cut at 30 s or before
     long, words = np.concatenate([wav] * n), " ".join([text.rstrip(".")] * n)
     a = sc.timings(long, words, check=False)
-    monkeypatch.setattr(X, "WHOLE", 1e9)
+    calls = []
+    from ciada import aligner
+
+    whole = aligner._align_short
+    monkeypatch.setattr(aligner, "LONG", 1e9)
+    monkeypatch.setattr(aligner, "_align_short", lambda *a: calls.append(1) or whole(*a))
     b = sc.timings(long, words, check=False)
+    assert calls                                                          # the second time in one piece
     d = [abs(x.start - y.start) for x, y in zip(a.words, b.words) if x.found and y.found]
     assert len(d) == len(a.words) and np.percentile(d, 95) < 0.02
 
 
 @needs_model
-def test_times_without_the_inner_layers():
-    """A model file that does not give its inner layers still gives times, from the first two steps."""
+def test_ciada_places_the_edges():
+    from pronunciada import timing
+
+    lang, text, path = _sample("en-clean")
+    sc = _scorer(lang)
+    new = sc.timings(path, text)
+    assert "model" not in new.timing_ms                                   # Ciada listens itself
+    ref = sc.g2p(text)
+    from pronunciada.audio import load_audio
+
+    direct = timing.ciada_edges(ref, load_audio(path))
+    assert new.words[1].start == pytest.approx(direct[ref.words[1].phones[0]][0], abs=1e-3)
+    left_out = timing.ciada_edges(ref, load_audio(path), skip_words=[0])
+    assert all(left_out[i] is None for i in range(*ref.words[0].phones))
+    assert all(left_out[i] is not None for i in range(*ref.words[1].phones))
+    assert not any(timing.ciada_edges(ref, load_audio(path)[8000:9600]))  # no room for the text
+    for nothing in (np.zeros(0), np.zeros(800), np.full(16000, 0.1)):
+        assert not any(timing.ciada_edges(ref, nothing))
+
+
+@needs_model
+def test_a_fault_inside_ciada_is_not_taken_for_a_wrong_text(monkeypatch):
+    import ciada
+    from ciada.aligner import TOO_SHORT
+
+    lang, text, path = _sample("en-clean")
+    sc = _scorer(lang)
+
+    def fails(message):
+        def align(*args, **kwargs):
+            raise ValueError(message)
+        return align
+
+    monkeypatch.setattr(ciada, "align", fails("a fault"))
+    with pytest.raises(ValueError, match="a fault"):
+        sc.timings(path, text)
+    monkeypatch.setattr(ciada, "align", fails(TOO_SHORT))
+    assert sc.timings(path, text).fits is False
+
+
+@needs_model
+def test_threads_reach_ciada(monkeypatch):
+    from ciada import network, speech
+
     from pronunciada import timing
     from pronunciada.audio import load_audio
 
     lang, text, path = _sample("en-clean")
-    sc, wav = _scorer(lang), load_audio(path)
-    ref = sc.g2p(text)
-    old = timing.align(sc.am.posteriors(wav), ref, wav)
-    lp, layers = sc.am.posteriors_and_layers(wav, ["enc0", "enc1", "enc5"])
-    assert np.array_equal(lp, sc.am.posteriors(wav))
-    new = timing.align(lp, ref, wav, layers=layers)
-    assert [x is None for x in old] == [x is None for x in new] and old != new
+    ref, wav = _scorer(lang).g2p(text), load_audio(path)
+    for module in (network, speech):
+        monkeypatch.setattr(module, "THREADS", None)
+    timing.ciada_edges(ref, wav)
+    assert (network.THREADS, speech.THREADS) == (None, None)
+    timing.ciada_edges(ref, wav, threads=2)
+    timing.ciada_edges(ref, wav, threads=3)                               # the first limit stays
+    assert (network.THREADS, speech.THREADS) == (2, 2)

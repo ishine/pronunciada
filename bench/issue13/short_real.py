@@ -47,7 +47,7 @@ def clips(lang: str, split: str, n: int) -> list[dict]:
 
 def row(sc, wav, text, **meta) -> dict:
     from pronunciada import features as F
-    from pronunciada.acoustic import greedy_tokens
+    from bench.zipa_model import greedy_tokens
     from pronunciada.align import score_reference
 
     try:

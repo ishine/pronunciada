@@ -279,33 +279,6 @@ def carriers(lang: str, paths=None, opt_in: bool = False) -> list:
     return _CARRIERS[key]
 
 
-def _fbank_options():
-    import kaldi_native_fbank as knf
-
-    o = knf.FbankOptions()
-    fo = o.frame_opts
-    fo.samp_freq = SAMPLE_RATE
-    fo.frame_shift_ms = 10.0
-    fo.frame_length_ms = 25.0
-    fo.dither = 0.0
-    fo.preemph_coeff = 0.97
-    fo.remove_dc_offset = True
-    fo.window_type = "povey"
-    fo.round_to_power_of_two = True
-    fo.snip_edges = False
-    mo = o.mel_opts
-    mo.num_bins = NUM_MEL_BINS
-    mo.low_freq = 20.0
-    mo.high_freq = -400.0
-    o.use_energy = False
-    o.use_power = True
-    o.use_log_fbank = True
-    return o
-
-
-_OPTS = None
-
-
 def vtln_warp(fb: np.ndarray, alpha: float) -> np.ndarray:
     """Vocal-tract-length warp in the log-mel domain (round 19 experiment, off by default):
     the value of bin m becomes the (linearly interpolated) value of the original spectrum at
@@ -335,19 +308,9 @@ def num_fbank_frames(num_samples: int) -> int:
 
 
 def fbank(wav: np.ndarray) -> np.ndarray:
-    """80-bin log-mel fbank [T, 80] float32 matching lhotse Fbank(FbankConfig(num_filters=80,
-    dither=0.0, snip_edges=False)) on a [-1, 1] waveform."""
-    import kaldi_native_fbank as knf
+    """80 log-mel bands [T, 80] float32, 20 to 7600 Hz, every 10 ms, of a [-1, 1] waveform: the input of
+    Ciada's speech model, computed by Ciada."""
+    from ciada.speech import fbank as bands
 
-    global _OPTS
-    if _OPTS is None:
-        _OPTS = _fbank_options()
     wav = np.ascontiguousarray(wav, dtype=np.float32).reshape(-1)
-    f = knf.OnlineFbank(_OPTS)
-    f.accept_waveform(SAMPLE_RATE, wav)
-    f.input_finished()
-    n = f.num_frames_ready
-    out = np.empty((n, NUM_MEL_BINS), dtype=np.float32)
-    for i in range(n):
-        out[i] = f.get_frame(i)
-    return out
+    return bands(wav)[:num_fbank_frames(len(wav))]

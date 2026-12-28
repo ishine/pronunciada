@@ -1,18 +1,69 @@
 # The second scoring network
 
 Until 1.4.1 every sound was judged from one row of numbers: how well the expected sound fits the recording, how well
-its neighbors do, how long it is. `data/judge/judge.onnx` (3.9 MB) also reads the speech model's 20 ms rows around
-the sound, with pitch and loudness. Its answer is averaged with the earlier one in log-odds, half and half, for words,
-sounds and Mandarin tones, and for the sentence grades in English and Mandarin. The 0 to 1 grades of single words and sounds
-are unchanged.
+its neighbors do, how long it is. The scoring network also reads the speech model's 20 ms rows around the sound, with pitch and
+loudness. Its answer is mixed with the earlier one in log-odds. Since the change to Ciada it counts for three quarters
+(half before) for words, sounds and Mandarin tones, and for nine tenths in the added languages. It also counts in the 0 to 1 grades
+of words and sounds in English and of sentences in English and Mandarin.
 
-Since 1.6.0 Mandarin has a file of its own, `mandarin.onnx` (7.6 MB), and 24 of the 25 added languages use networks of their
-own ([extended_languages.md](extended_languages.md)). `judge.onnx` serves the other nine of the first ten, and Swahili. In those nine a prompt of one word reads `single.onnx`
-(2.2 MB, [Single words](#single-words)).
+| file (2.2 MB each) | read for |
+|---|---|
+| `english.onnx` | English |
+| `mandarin.onnx` | Mandarin |
+| `judge.onnx` | the other eight of the first ten languages, and Swahili |
+| `single.onnx` | prompts of one word in the first ten languages except Mandarin ([Single words](#single-words)) |
+| `added.onnx` to `added7.onnx` | the added languages, two to five each ([extended_languages.md](extended_languages.md)) |
 
-It was trained on native recordings in 35 languages, with the right text and with texts that have one mistake planted,
+They were trained on native recordings in 35 languages, with the right text and with texts that have one mistake planted,
 and on rated learners: the training half of speechocean762 and the development half of OMPAL. One in five speakers or
-sentences was kept out to choose settings on. `PRONUNCIADA_JUDGE=0` turns it off.
+sentences was kept out to choose settings on. `PRONUNCIADA_JUDGE=0` turns the network off.
+
+## Taught again on the rows of the add-on
+
+The scoring networks read the inner rows of the speech model, so with Ciada and the add-on in its place
+([addon.md](addon.md)) they were all taught again. Everything in this section was measured and chosen on practice recordings.
+
+English and Mandarin have files of their own because the rated learners are in those two languages. When that was decided, on
+an earlier add-on of 10 MB, speakers that no network had heard were graded better by them. Correlation with the raters, or area for
+wrong Mandarin sounds and tones:
+
+| kept-out speakers | `judge.onnx` | own file |
+|---|---|---|
+| English: sounds / words / sentence accuracy / total (26 speakers of speechocean762's training half) | .787 / .804 / .851 / .868 | .797 / .811 / .858 / .873 |
+| Mandarin: wrong sounds / wrong tones, area (6 speakers of OMPAL's development half) | .887 / .901 | .925 / .924 |
+| Mandarin: sentence accuracy (the same) | .659 | .759 |
+
+**More lessons.** `judge.onnx` was first taught on for two passes over the lessons, then again for eight. The table compares them with
+the last version on the 52 MB model, on 2,789 recordings in ten languages with the same share of right words failed (1.18 %).
+English and Mandarin read their own files, and English gained nothing from longer teaching.
+
+| | 52 MB model | two passes | eight passes |
+|---|---|---|---|
+| a word swapped for a similar one fails | 85.9 % | 87.2 % | 88.5 % |
+| a wrong Mandarin tone fails | 39.0 % | 45.8 % | 47.3 % |
+
+By language, 52 MB model and now: English 92.7 and 94.6 %, Mandarin 86.0 and 87.9 %, Japanese 85.9 and 87.4 %, Spanish 95.6 and 94.9 %,
+French 90.7 and 92.7 %, German 91.2 and 94.4 %, Italian 86.6 and 90.6 %, Portuguese 87.5 and 92.7 %, Russian 67.6 and 71.4 %, Korean 74.7
+and 78.7 %.
+
+**Words that were not said.** The network was never taught what a word left out looks like and rated four in ten of them as fine. A word
+now goes down by twice what the evidence that it was said at all falls short of.
+
+**Pass lines** were set so that as many right words, sounds and tones of native speakers fall under 0.5 as in the version before.
+
+**Prompts of one word.** `single.onnx` was taught on too, and now counts for 0.85 of the mean. The test of 679 recordings described under
+[Single words](#single-words), scored once with the final files. It had been used for reports on earlier versions, and nothing was
+chosen on it:
+
+| | 1.6.0 | now |
+|---|---|---|
+| right words failed | 4.0 % | 2.9 % |
+| one sound changed for a near one: caught | 64.8 % | 68.8 % |
+| a sound in the text that was not said: caught | 77.8 % | 84.4 % |
+| another word: caught | 98.1 % | 97.9 % |
+
+German catches fewer than 1.6.0 (71 % of the changed sounds, 77 % before; 86 % of the missing ones, 89 % before) and fails half as many right words. The other
+six languages catch more of both.
 
 ## 1.6.0: taught on with more native speech
 

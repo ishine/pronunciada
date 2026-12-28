@@ -102,7 +102,7 @@ class TreeEnsemble:
         self.left = np.where(leaf, idx, self.left)
         self.right = np.where(leaf, idx, self.right)
         self._f = np.maximum(self.feature, 0)
-        self._compile()
+        self._forest = None
 
     @property
     def n_trees(self) -> int:
@@ -140,116 +140,118 @@ class TreeEnsemble:
             node = np.where(go_left, self.left[node], self.right[node])
         return self.baseline + self.value[node].sum(axis=1)
 
-    # ------------------------------------------------------------------ compiled fast path
-    def _compile(self):
-        """Complete-binary-tree layout of depth D per tree, so one walk step is
-        ``g = 2g + off + go_right`` on global slot indices. Missing values: every numeric split
-        reads its own copy of the input column, column j (NaN -> -inf: NaN goes left) or
-        j + n_features (NaN -> +inf: NaN goes right). Categorical splits read a code column
-        (NaN -> 256) and look the decision up in a per-split 257-entry table. Shallow leaves get
-        always-left dummy splits (threshold +inf on the -inf copy)."""
-        D = max(self.depth, 1)
-        n_int, n_leaf = 2 ** D - 1, 2 ** D
-        T = self.n_trees
-        nfeat = int(self.feature.max()) + 1 if (self.feature >= 0).any() else 1
-        cat_feats = sorted({int(self.feature[g]) for g in np.flatnonzero(self.cat >= 0)})
-        self._nfeat, self._cat_feats = nfeat, np.array(cat_feats, dtype=np.int64)
-        code_col = np.zeros(max(nfeat, 1), dtype=np.int64)
-        for k, f in enumerate(cat_feats):
-            code_col[f] = 2 * nfeat + k
-        feat, thr, val = self.feature, self.threshold, self.value
-        # (tree, level, position) of every node, level by level from the roots (vectorised)
-        N = len(feat)
-        tree = np.repeat(np.arange(T), np.diff(np.r_[self.roots, N]))
-        lev = np.full(N, -1, dtype=np.int64)
-        pos = np.zeros(N, dtype=np.int64)
-        cur = self.roots.copy()
-        lev[cur], pos[cur] = 0, 0
-        for d in range(D):
-            cur = cur[feat[cur] >= 0]
-            if not len(cur):
-                break
-            for child, add in ((self.left[cur], 0), (self.right[cur], 1)):
-                lev[child] = d + 1
-                pos[child] = 2 * pos[cur] + add
-            cur = np.r_[self.left[cur], self.right[cur]]
-        assert (lev >= 0).all()
-        F = np.zeros((T, n_int), dtype=np.int64)
-        TH = np.full((T, n_int), np.inf)
-        CB = np.full((T, n_int), -1, dtype=np.int64)        # base offset into LUT, -1 = numeric
-        LV = np.zeros((T, n_leaf))
-        leaf = feat < 0
-        LV[tree[leaf], pos[leaf] << (D - lev[leaf])] = val[leaf]
-        inner = np.flatnonzero(~leaf)
-        slot = (1 << lev[inner]) - 1 + pos[inner]
-        ti = tree[inner]
-        isc = self.cat[inner] >= 0
-        miss = self.missing_left[inner]
-        big = np.finfo(np.float64).max
-        fnum = np.where(miss, feat[inner], feat[inner] + nfeat)
-        tnum = np.where(miss | (thr[inner] != np.inf), thr[inner], big)
-        F[ti, slot] = np.where(isc, code_col[np.maximum(feat[inner], 0)], fnum)
-        TH[ti, slot] = np.where(isc, np.inf, tnum)
-        cn = inner[isc]
-        if len(cn):
-            codes = np.arange(256)
-            words = self.bitsets[self.cat[cn]]                                   # [n_cat, 8]
-            inset = ((words[:, codes // 32] >> (codes % 32).astype(np.uint32)) & 1).astype(bool)
-            # 0 / 1 decisions: uint8, not int64 (the English sound models carry ~1.5 M entries)
-            lut = np.concatenate([~inset, ~self.missing_left[cn][:, None]], axis=1).astype(np.uint8)
-            CB[ti[isc], slot[isc]] = 257 * np.arange(len(cn))
-            luts = [lut.ravel()]
-        else:
-            luts = []
-        off = np.arange(T) * n_int
-        self._D, self._F, self._TH, self._CB = D, F.ravel(), TH.ravel(), CB.ravel()
-        self._LUT = luts[0] if luts else np.zeros(1, dtype=np.uint8)
-        self._has_cat = bool(luts)
-        self._LV = LV.ravel()
-        self._root = off[None, :]
-        self._step_off = (1 - off)[None, :]               # g' = 2g + (1 - off) + right
-        self._leaf_off = (np.arange(T) * n_leaf - n_int - off)[None, :]
-        self._ncol = 2 * nfeat + len(cat_feats)
-
-    def _inputs(self, X: np.ndarray) -> np.ndarray:
-        n = len(X)
-        Xm = X[:, :self._nfeat]
-        nan = np.isnan(Xm)
-        X2 = np.empty((n, self._ncol))
-        X2[:, :self._nfeat] = np.where(nan, -np.inf, Xm)
-        X2[:, self._nfeat:2 * self._nfeat] = np.where(nan, np.inf, Xm)
-        if len(self._cat_feats):
-            c = X[:, self._cat_feats]
-            X2[:, 2 * self._nfeat:] = np.where(np.isnan(c), 256, c)
-        return X2
-
     def raw(self, X: np.ndarray) -> np.ndarray:
         """baseline + sum of the leaf values (sklearn HistGradientBoosting semantics)."""
-        X = self._mask_unknown(X)
-        n = len(X)
-        if n == 0 or self.n_trees == 0:
-            return np.full(n, self.baseline)
-        X2 = self._inputs(X).ravel()
-        T = self.n_trees                                 # one flat array of n x T walks, updated in place
-        base = np.repeat(np.arange(n) * self._ncol, T)
-        off = np.tile(self._step_off[0], n)
-        g = np.tile(self._root[0], n)
-        F, TH, CB, LUT = self._F, self._TH, self._CB, self._LUT
-        for _ in range(self._D):
-            f = F[g]
+        if self._forest is None:
+            self._forest = Forest([self])
+        return self._forest.raw(X)[0]
+
+
+class Forest:
+    """Several TreeEnsembles that read the same columns, walked together.
+
+    Every tree is laid out as a complete binary tree of one depth, so a step of the walk is ``g = 2g + off + go_right``
+    on slot indices, for all rows and trees at once, and every split asks whether a column is above a threshold.
+    Missing values: a numeric split reads its own copy of the input, column j (NaN -> -inf: NaN goes left) or
+    j + n_features (NaN -> +inf: NaN goes right). A categorical split reads a column that holds 0 or 1, whether the
+    row's code goes right there; splits with the same set of codes share it. Shallow leaves get always-left splits."""
+
+    def __init__(self, ensembles: list[TreeEnsemble]):
+        self.ensembles = ensembles
+        first = ensembles[0]
+        if not all(np.array_equal(e.known_cols, first.known_cols) and np.array_equal(e.known, first.known)
+                   for e in ensembles):
+            raise ValueError("the ensembles were fitted on different categories")
+        nf = self.n_features = max([int(e.feature.max()) + 1 for e in ensembles if len(e.feature)] + [1])
+        self.depth = max([e.depth for e in ensembles] + [1])
+        big = np.finfo(np.float64).max
+        n_inner, n_leaf = 2 ** self.depth - 1, 2 ** self.depth
+        codes = np.arange(256)
+        columns, wanted = [], []                       # per ensemble: the column each inner node reads; categorical nodes
+        for e in ensembles:
+            inner = np.flatnonzero(e.feature >= 0)
+            is_cat = e.cat[inner] >= 0
+            columns.append(np.where(e.missing_left[inner], e.feature[inner], e.feature[inner] + nf))
+            node = inner[is_cat]
+            inset = ((e.bitsets[e.cat[node]][:, codes // 32] >> (codes % 32).astype(np.uint32)) & 1).astype(bool)
+            goes_right = np.concatenate([~inset, ~e.missing_left[node][:, None]], axis=1)      # code 256: missing
+            wanted.append((np.flatnonzero(is_cat), e.feature[node], goes_right))
+        self.categorical = []                          # (input column, first and last + 1 of its 0/1 columns, [257, count])
+        at = 2 * nf
+        for f in sorted({int(f) for _, fs, _ in wanted for f in fs}):
+            sets = np.concatenate([g[fs == f] for _, fs, g in wanted])
+            kinds, which = np.unique(np.packbits(sets, axis=1), axis=0, return_inverse=True)
+            table = np.unpackbits(kinds, axis=1, count=257).T.astype(np.float64)
+            k = 0
+            for c, (w, fs, _) in zip(columns, wanted):
+                mine = w[fs == f]
+                c[mine] = at + which.ravel()[k:k + len(mine)]
+                k += len(mine)
+            self.categorical.append((f, at, at + len(kinds), np.ascontiguousarray(table)))
+            at += len(kinds)
+        self.n_columns = at
+        F, TH, LV = [], [], []
+        for e, column in zip(ensembles, columns):
+            T, N = e.n_trees, len(e.feature)
+            tree = np.repeat(np.arange(T), np.diff(np.r_[e.roots, N]))
+            level, pos = np.full(N, -1, dtype=np.int64), np.zeros(N, dtype=np.int64)
+            cur = e.roots.copy()
+            level[cur] = 0
+            for d in range(self.depth):                # position of every node, level by level from the roots
+                cur = cur[e.feature[cur] >= 0]
+                for child, add in ((e.left[cur], 0), (e.right[cur], 1)):
+                    level[child] = d + 1
+                    pos[child] = 2 * pos[cur] + add
+                cur = np.r_[e.left[cur], e.right[cur]]
+            assert (level >= 0).all()
+            f, th, lv = np.zeros((T, n_inner), np.int64), np.full((T, n_inner), np.inf), np.zeros((T, n_leaf))
+            leaf = e.feature < 0
+            lv[tree[leaf], pos[leaf] << (self.depth - level[leaf])] = e.value[leaf]
+            inner = np.flatnonzero(~leaf)
+            slot = (1 << level[inner]) - 1 + pos[inner]
+            f[tree[inner], slot] = column
+            th[tree[inner], slot] = np.where(e.cat[inner] >= 0, 0.5, np.where(
+                e.missing_left[inner] | (e.threshold[inner] != np.inf), e.threshold[inner], big))
+            F.append(f), TH.append(th), LV.append(lv)
+        self._F, self._TH, self._LV = (np.concatenate(a).ravel() for a in (F, TH, LV))
+        self.cut = np.cumsum([0] + [e.n_trees for e in ensembles])
+        T = int(self.cut[-1])
+        self._root = np.arange(T) * n_inner
+        self._step = 1 - self._root                    # g' = 2g + (1 - root) + right
+        self._leaf = np.arange(T) * n_leaf - n_inner - self._root
+
+    def _inputs(self, X: np.ndarray) -> np.ndarray:
+        nf = self.n_features
+        num = X[:, :nf]
+        nan = np.isnan(num)
+        X2 = np.empty((len(X), self.n_columns))
+        for a, missing in ((X2[:, :nf], -np.inf), (X2[:, nf:2 * nf], np.inf)):
+            a[:] = num
+            a[nan] = missing
+        for f, a, b, table in self.categorical:
+            c = X[:, f]
+            X2[:, a:b] = table[np.where(np.isnan(c), 256, c).astype(np.int64)]
+        return X2
+
+    def raw(self, X: np.ndarray) -> list[np.ndarray]:
+        """TreeEnsemble.raw of each ensemble."""
+        n, T = len(X), int(self.cut[-1])
+        if n == 0 or T == 0:
+            return [np.full(n, e.baseline) for e in self.ensembles]
+        X2 = self._inputs(self.ensembles[0]._mask_unknown(X)).ravel()
+        base = np.repeat(np.arange(n) * self.n_columns, T)
+        step = np.tile(self._step, n)
+        g = np.tile(self._root, n)                     # one flat array of n x T walks, updated in place
+        for _ in range(self.depth):
+            f = self._F[g]
             f += base
-            x = X2[f]
-            right = x > TH[g]
-            if self._has_cat:
-                cb = CB[g]
-                i = np.flatnonzero(cb >= 0)
-                if len(i):
-                    right[i] = LUT[cb[i] + x[i].astype(np.int64)]
+            right = X2[f] > self._TH[g]
             g *= 2
-            g += off
+            g += step
             g += right
-        g += np.tile(self._leaf_off[0], n)
-        return self.baseline + self._LV[g].reshape(n, T).sum(axis=1)
+        g += np.tile(self._leaf, n)
+        v = self._LV[g].reshape(n, T)
+        return [e.baseline + v[:, a:b].sum(axis=1) for e, a, b in zip(self.ensembles, self.cut, self.cut[1:])]
 
 
 class CalibMap:
@@ -280,7 +282,10 @@ class Head:
     def predict(self, X: np.ndarray) -> np.ndarray:
         """Regression heads: the prediction (clipped to the label range); probability heads: the
         calibrated probability."""
-        r = self.trees.raw(X)
+        return self.finish(self.trees.raw(X))
+
+    def finish(self, r: np.ndarray) -> np.ndarray:
+        """The output from the trees' sum."""
         if self.kind == "reg":
             return r if self.clip is None else np.clip(r, *self.clip)
         return self.calib(r)
@@ -300,6 +305,7 @@ class LevelModel:
         self.vocab: dict[str, list[str]] = self.meta.get("vocab", {})
         self.encoding: str = self.meta.get("encoding", "codes")
         self.heads: dict[str, Head] = {}
+        self._forests: dict[tuple, Forest] = {}
         for name, h in self.meta["heads"].items():
             g = {k[len(name) + 1:]: v for k, v in arr.items() if k.startswith(name + "/")}
             trees = TreeEnsemble(g)
@@ -320,7 +326,11 @@ class LevelModel:
         """{head: output} (all heads, or only `heads`); P(strict) is capped at P(lenient) when
         both are computed."""
         X = self.matrix(t) if X is None else X
-        out = {k: h.predict(X) for k, h in self.heads.items() if heads is None or k in heads}
+        names = tuple(k for k in self.heads if heads is None or k in heads)
+        forest = self._forests.get(names)
+        if forest is None:                             # laid out when first asked for
+            forest = self._forests[names] = Forest([self.heads[k].trees for k in names])
+        out = {k: self.heads[k].finish(r) for k, r in zip(names, forest.raw(X))}
         if "len" in out and "str" in out:
             out["str"] = np.minimum(out["str"], out["len"])
         return out
