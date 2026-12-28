@@ -74,7 +74,7 @@ target of the WebAssembly build:
 ```bash
 ./build-wasm-simd.sh                      # builds pronunciada-module.mjs and .wasm with the rest
 cd npm && npm pack                        # copies them in (prepack) and makes the tarball
-node test/node.mjs <folder>               # folder with model.onnx, models/pronunciada-<lang>.bin, samples/<lang>.wav and .target.json
+node test/node.mjs <folder>               # folder with pronunciada.onnx, models/pronunciada-<lang>.bin, samples/<lang>.wav and .target.json
 ```
 
 ## Errors and limits
