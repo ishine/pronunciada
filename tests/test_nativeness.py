@@ -38,6 +38,7 @@ def test_sentence_total_adjustment_and_switch(tts, monkeypatch):
     wav = tts(text)                       # an English voice reading German: not native-like
     sc = pronunciada.Scorer("de", threads=2)
     assert sc.nativeness is not None and sc.nativeness_adjust["max"] == 1.0
+    sc.learner_accent = None              # the other term, tested below
     res = sc.score((wav, 16000), text)
     u = res._pronunciada["nativeness_u"]
     assert u is not None and np.isfinite(u)
@@ -53,3 +54,29 @@ def test_sentence_total_adjustment_and_switch(tts, monkeypatch):
     for k in ("accuracy", "fluency", "prosodic"):                         # only the total reads it
         assert res.scores[k] == old.scores[k]
     assert res.prob == old.prob and [w.prob for w in res.words] == [w.prob for w in old.words]
+
+
+def test_learner_step_goes_down_with_accent_and_unclear_sounds():
+    from pronunciada.nativeness import learner_step
+
+    a = {"accent": 0.2, "sounds": 0.04, "median": 6.0, "spread": 0.4}
+    assert learner_step(0.0, 6.0, a) == 0.0                       # the middle of the native speakers
+    assert learner_step(-8.0, 6.0, a) == pytest.approx(-0.2)
+    assert learner_step(0.0, 5.6, a) == pytest.approx(-0.04)
+    assert learner_step(9.0, 9.0, a) == pytest.approx(0.2 / 8 + 0.04)      # little to gain above it
+    assert learner_step(-99.0, -99.0, a) == pytest.approx(-0.2 * 30 / 8 - 0.04 * 6)
+
+
+@pytest.mark.model
+def test_learner_accent_moves_the_total_only(monkeypatch):
+    from pronunciada import Scorer
+
+    sc = Scorer("de", threads=1)
+    assert sc.learner_accent is not None and Scorer("en", threads=1).learner_accent is None
+    clip, text = "site/samples/de-native.mp3", json.loads(open("site/samples/de-native.json", encoding="utf-8").read())["meta"]["text"]
+    on = sc.score(clip, text)
+    monkeypatch.setattr(sc, "learner_accent", None)
+    off = sc.score(clip, text)
+    assert [w.prob for w in on.words] == [w.prob for w in off.words] and on.prob == off.prob
+    assert abs(on.scores["total"] - off.scores["total"]) < 0.1
+    assert {k: v for k, v in on.scores.items() if k != "total"} == {k: v for k, v in off.scores.items() if k != "total"}

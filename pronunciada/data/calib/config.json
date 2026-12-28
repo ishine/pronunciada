@@ -146,5 +146,35 @@
   "en": "sound_E2_rank"
  },
  "sound_rank_model_note": "English: a head on the sound_E2 inputs for \"the experts' score is below 2\"; the reported 0-2 sound score is (blend + weight * 2 * (1 - P)) / (1 + weight), weight in the model's meta (bench/calib/train_sound_rank.py, results/tables/calib_sound_rank.json). The word and sentence scores read the blend without it. PRONUNCIADA_SOUND_RANK=0 turns it off.",
- "generic_note": "_generic: lang='ipa' (docs/LANGUAGES.md), which has no language data: no adapter, no native statistics, the universal sound model, the sentence and word-score models every core language but English uses"
+ "generic_note": "_generic: lang='ipa' (docs/LANGUAGES.md), which has no language data: no adapter, no native statistics, the universal sound model, the sentence and word-score models every core language but English uses",
+ "learner_accent": {
+  "model": "learner_accent",
+  "langs": {
+   "de": {
+    "accent": 0.2,
+    "sounds": 0.04,
+    "median": 5.804,
+    "spread": 0.4101
+   },
+   "fr": {
+    "accent": 0.2,
+    "sounds": 0.04,
+    "median": 6.4791,
+    "spread": 0.3418
+   },
+   "es": {
+    "accent": 0.2,
+    "sounds": 0.04,
+    "median": 6.0354,
+    "spread": 0.4189
+   },
+   "it": {
+    "accent": 0.2,
+    "sounds": 0.04,
+    "median": 5.9784,
+    "spread": 0.3604
+   }
+  },
+  "note": "pronunciada/nativeness.py, learner_step: a linear model on the pooled activations of the listener, taught on Common Voice speakers with a declared accent and on the fitting part of L3HK (74 French, 78 German, 75 Spanish learners with ratings, results/prereg_2026-11-28.md, amendment 4), in units of each language's FLEURS-train natives. Its score and the mean sound of the sentence are added to the sentence total in these languages."
+ }
 }

@@ -110,3 +110,16 @@ def test_a_damaged_add_on_is_reported(tmp_path, monkeypatch):
             A.sessions(1)
     finally:
         A._load.cache_clear()
+
+
+@pytest.mark.model
+def test_the_second_opinion_travels_with_the_layers(tts):
+    from pronunciada.acoustic import SECOND, SECOND_LAYERS
+
+    wav = tts("Hello there.")
+    lp, plain = AcousticModel(threads=1, embeddings=True).posteriors_from_features(fbank(wav), return_embeddings=True)
+    lp2, both = AcousticModel(threads=1, embeddings=True, second=True).posteriors_from_features(fbank(wav), return_embeddings=True)
+    assert set(both) - set(plain) == {SECOND + "lp", *SECOND_LAYERS}
+    np.testing.assert_array_equal(lp, lp2)
+    assert both[SECOND + "lp"].shape == lp.shape and not np.allclose(both[SECOND + "lp"], lp, atol=0.1)
+    np.testing.assert_allclose(np.logaddexp.reduce(both[SECOND + "lp"], axis=1), 0.0, atol=1e-3)
