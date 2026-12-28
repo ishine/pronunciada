@@ -485,7 +485,7 @@ class Scorer:
         _second (internal, round 20): a word-level re-scoring pass of pronunciada.r20 on cached posteriors;
         skips the sentence-only delivery features and sequence head and any further round-20 pass.
         _edge (internal): False for the live scorer's updates, whose cut audio is never given room at its edges."""
-        from .align import score_reference
+        from .align import score_reference, score_references
         from .audio import SAMPLE_RATE, load_audio
 
         t_all = time.perf_counter()
@@ -549,16 +549,19 @@ class Scorer:
 
         from . import identity as _IDr
 
-        ev = score_reference(lpa, ref, insertion=self.lang == "ko" or (self.lang == "ja" and _r19("step"))
-                             or (self.lang != "de" and _IDr.needs_insertion(self.lang)))
+        ins = self.lang == "ko" or (self.lang == "ja" and _r19("step")) \
+            or (self.lang != "de" and _IDr.needs_insertion(self.lang))
+        # the judge reads the alignment of the model's own output, the other steps that of the adapted one
+        judging = bool(getattr(self, "judge", False) and emb)
+        ev, *plain = score_references([lpa, emb.lp] if judging else [lpa], ref, insertion=(ins, False))
         timing["align"] = (time.perf_counter() - t) * 1e3
         if not np.isfinite(ev.L_can) or ev.L_can <= -1e5:
             warnings.append("the text is too long for the audio (the expected sounds cannot all fit)")
         judged = None
-        if getattr(self, "judge", False) and emb and np.isfinite(ev.L_can) and ev.L_can > -1e5:
+        if judging and np.isfinite(ev.L_can) and ev.L_can > -1e5:
             from . import judge as _J
 
-            judged = Ahead(lambda: _J.judge(emb.lp, emb, pitch(), ref, dur, self._judge_threads), start=ahead)
+            judged = Ahead(lambda: _J.judge(emb.lp, emb, pitch(), ref, dur, self._judge_threads, plain[0]), start=ahead)
         t = time.perf_counter()
         tab = F.phone_table(lpa, ref, ev, self.native, dur)
         if self.sound_aux is not None:

@@ -106,7 +106,7 @@ def label(x, y, text, size, weight=420, color="white", anchor="start", tracking=
 
 def proof_points(layout):
     import make_benchmarks as bench
-    from make_site import CARD_CSS, times_real_time
+    from make_site import CARD_CSS, many_at_once
 
     # Use the same task and metric on both datasets.
     groups = {
@@ -121,21 +121,20 @@ def proof_points(layout):
             if delta is None or delta <= 0 or p is None or p >= 0.05:
                 raise ValueError(f"Recheck the {dataset} sentence accuracy ranking")
     losses, _, wins, _, _ = bench.tally()
-    timing = ROOT / "results/tables/learner_benchmark_cost/2026-12-28/pronunciada-q4__t6.json"
-    speed = times_real_time(json.loads(timing.read_text(encoding="utf-8")))
+    speed = many_at_once()
     # Reuse the original strip's type, margins and background.
     captions = {
         "wide": (
             "significant wins and losses<br>on learner speech",
             "sentence accuracy on<br>speechocean762 &amp; OMPAL",
-            "real time on an<br>Apple M3 Pro CPU",
+            "real time in batches<br>on an M3 Pro CPU",
         ),
         "medium": (
             "significant wins<br>and losses",
             "sentence accuracy on<br>speechocean762 &amp; OMPAL",
-            "real time on an<br>Apple M3 Pro CPU",
+            "real time in batches<br>on an M3 Pro CPU",
         ),
-        "compact": ("significant<br>wins &amp; losses", "speechocean762<br>&amp; OMPAL", "real time on<br>M3 Pro CPU"),
+        "compact": ("significant<br>wins &amp; losses", "speechocean762<br>&amp; OMPAL", "real time in batches<br>on M3 Pro CPU"),
     }
     numbers = (f"{wins}–{len(losses)}", "#1", f"{speed}<small>×</small>")
     cells = "".join(

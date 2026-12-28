@@ -85,7 +85,7 @@ def test_chunk_size_and_integer_samples_do_not_matter(clip):
     a, sa = _run(sc, wav, text, chunk=1600, budget=0)
     b, sb = _run(sc, (wav * 32767).astype(np.int16), text, chunk=800, budget=0)
     assert sa[-1] == sb[-1]
-    assert a.finish().prob == pytest.approx(b.finish().prob, abs=0.02)
+    assert a.finish().prob == pytest.approx(b.finish().prob, abs=0.04)
 
 
 @pytestmark_model

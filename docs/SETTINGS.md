@@ -25,8 +25,21 @@ published figures were all measured with them unset.
 - Recent official builds of ONNX Runtime send usage events to Microsoft unless `ORT_DISABLE_TELEMETRY=1` is set before
   they start. `import pronunciada` sets it. If your program imports `onnxruntime` first, set it yourself.
 - One `Scorer` can be used from several threads. Calls give the same results as one after the other.
-  They do not run faster in parallel than ONNX Runtime's own threads allow, so for throughput use one
-  process per CPU group and set `threads=`.
+- For many recordings use `score_many`. It starts several processes and scores the recordings side by side, which is
+  about four times as fast on a laptop as one after the other ([results/speed_2026-12-28.md](../results/speed_2026-12-28.md)):
+
+  ```python
+  from pronunciada import score_many
+
+  if __name__ == "__main__":
+      jobs = [("one.wav", "It was a beautiful day"), ("two.wav", "See you tomorrow")]
+      for result in score_many(jobs, lang="en"):
+          print(result if isinstance(result, Exception) else round(result.prob, 2))
+  ```
+
+  A recording that cannot be scored gives its exception in the list, and the others go on. `workers=` sets how many
+  recordings are scored at a time. The default is one for each core, at most 16. Every two take about 0.5 GB of memory.
+  To mix languages, give `(audio, text, lang)`.
 - The same recording gives the same numbers every time on one machine with the same `threads=`. The
   speech models compute in 8 bits, so another thread count or another CPU rounds differently. Set `threads=` where
   a test compares exact scores, and leave a margin around a pass mark.

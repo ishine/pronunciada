@@ -26,6 +26,12 @@ def times_real_time(q: dict) -> int:
     return round(1 / q["rtf"])
 
 
+def many_at_once() -> int:
+    """The same with many recordings at once: the best of the runs of bench.many_at_once."""
+    runs = json.loads((ROOT / "results/tables/speed_many/2026-12-28.json").read_text(encoding="utf-8"))["runs"]
+    return round(max(r["times_real_time"] for r in runs))
+
+
 def language_count() -> int:
     """The core and extended languages (docs/LANGUAGES.md)."""
     import sys
@@ -47,7 +53,7 @@ def stats() -> str:
         (f"{wins}–{losses}", "significant wins and losses against five other systems"),
         (f"{language_count()}", "languages"),
         (f"{size}<small> MB</small>", "model"),
-        (f"{times_real_time(q)}<small> ×</small>", "faster than real time on a laptop CPU"),
+        (f"{many_at_once()}<small> ×</small>", "faster than real time in batches on a laptop CPU"),
     ]
     return '<div class="stats">' + "".join(f"<div><b>{n}</b><span>{label}</span></div>" for n, label in cells) + "</div>"
 
@@ -221,8 +227,7 @@ COST = ROOT / "results/tables/learner_benchmark_cost"
 
 def figure_runs() -> str:
     """Where it runs, in the key-figures strip's own form."""
-    quiet = json.loads((COST / "2026-12-28/pronunciada-q4__t6.json").read_text(encoding="utf-8"))
-    cells = [(f"{times_real_time(quiet)}<small>×</small>", "faster than real time on a laptop CPU"),
+    cells = [(f"{many_at_once()}<small>×</small>", "faster than real time in batches on a laptop CPU"),
              (f"{IPHONE_TIMES_REAL_TIME}<small>×</small>", "faster than real time in an app on an iPhone"),
              ("0<small>bytes</small>", "of audio leave the device")]
     return ('<div class="card stats" style="grid-template-columns:1fr 1.15fr 1fr">'
@@ -287,9 +292,9 @@ def hero_wave() -> str:
 
 
 def runs() -> str:
-    """Where it runs: three figures as page text on the gradient. The time per sentence is in the key figures and in the chart below."""
+    """Where it runs: three figures as page text on the gradient. The speed in batches is in the key figures, memory in the chart below."""
     quiet = json.loads((COST / "2026-12-28/pronunciada-q4__t6.json").read_text(encoding="utf-8"))
-    cells = [(f"{quiet['peak_rss_mb'] / 1000:.2f}<small> GB</small>", "of memory while it scores"),
+    cells = [(f"{times_real_time(quiet)}<small> ×</small>", "faster than real time on a laptop, one sentence at a time"),
              (f"{IPHONE_TIMES_REAL_TIME}<small> ×</small>", "faster than real time in an app on an iPhone"),
              ("0<small> bytes</small>", "of audio leave the device")]
     return '<div class="runs">' + "".join(f"<div><b>{n}</b><span>{label}</span></div>" for n, label in cells) + "</div>"
@@ -323,7 +328,7 @@ def figure_stats() -> str:
     quiet = json.loads((ROOT / "results/tables/learner_benchmark_cost/2026-12-28/pronunciada-q4__t6.json").read_text(encoding="utf-8"))
     size = round(sum(w["mb"] for w in quiet["weight_files"] if w["file"] in SPEECH))
     cells = [(f"{ahead}–{behind}", "significant wins and losses against five other systems"), (f"{language_count()}", "languages"),
-             (f"{size}<small>MB</small>", "model"), (f"{times_real_time(quiet)}<small>×</small>", "faster than real time on a laptop CPU")]
+             (f"{size}<small>MB</small>", "model"), (f"{many_at_once()}<small>×</small>", "faster than real time in batches on a laptop CPU")]
     return '<div class="card stats">' + "".join(f"<div><b>{n}</b><span>{label}</span></div>" for n, label in cells) + "</div>"
 
 

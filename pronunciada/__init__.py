@@ -50,6 +50,10 @@ def __getattr__(name):
         from . import acoustic
 
         return acoustic.ModelDownloadError
+    if name == "score_many":
+        from . import many
+
+        return many.score_many
     if name in ("score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin", "phones_from_ipa"):  # .core
         from . import core
 
@@ -57,7 +61,7 @@ def __getattr__(name):
     raise AttributeError(f"module 'pronunciada' has no attribute {name!r}")
 
 
-__all__ = ["Scorer", "score", "timings", "score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin",
+__all__ = ["Scorer", "score", "score_many", "timings", "score_phones", "phones_for", "phones_from_kana", "phones_from_pinyin",
            "phones_from_ipa",
            "SentenceResult", "WordResult", "SyllableResult",
            "PhoneResult", "TimingResult", "WordTiming", "SoundTiming",

@@ -123,8 +123,8 @@ def track(wav: np.ndarray, sr: int = SR, fmin: float = 50.0, fmax: float = 600.0
     fr, pad, starts = _frames(x, T, WIN + L)          # [T, WIN+L]
     r = _correlation(fr, L)                                       # r[tau] = sum_j a_j b_{j+tau}
     C = np.concatenate([[0.0], np.cumsum(pad.astype(np.float64) ** 2)])
-    pos = starts[:, None] + np.arange(L + 1)[None, :]
-    et = C[pos + WIN] - C[pos]                                   # energy of b[tau:tau+WIN]
+    C = np.lib.stride_tricks.sliding_window_view(C, WIN + L + 1)[starts]
+    et = C[:, WIN:] - C[:, :L + 1]                               # energy of b[tau:tau+WIN]
     e0 = et[:, 0].copy()
     d = np.maximum(e0[:, None] + et - 2.0 * r, 0.0)
     d[:, 0] = 0.0
@@ -137,14 +137,16 @@ def track(wav: np.ndarray, sr: int = SR, fmin: float = 50.0, fmax: float = 600.0
     is_min = (mid <= dn[:, :-2]) & (mid < dn[:, 2:])
     lag = np.arange(1, L)
     is_min &= (lag >= lmin) & (lag <= lmax)
-    # parabolic interpolation
-    y0, y1, y2 = dn[:, :-2], mid, dn[:, 2:]
+    # parabolic interpolation, at those minima
+    at = np.nonzero(is_min)
+    y0, y1, y2 = dn[:, :-2][at], mid[at], dn[:, 2:][at]
     den = y0 - 2 * y1 + y2
     off = np.where(np.abs(den) > 1e-12, 0.5 * (y0 - y2) / np.where(den == 0, 1, den), 0.0)
     off = np.clip(off, -0.5, 0.5)
-    val = y1 - 0.25 * (y0 - y2) * off
-    tau_f = lag + off
-    cost = np.where(is_min, np.clip(val, 0, 2) + OCTAVE_COST * np.log2(np.maximum(tau_f, 1) / (FS / fmax)), np.inf)
+    val, tau_f, cost = np.ones(is_min.shape), np.ones(is_min.shape), np.full(is_min.shape, np.inf)
+    val[at] = v = y1 - 0.25 * (y0 - y2) * off
+    tau_f[at] = lags = lag[at[1]] + off
+    cost[at] = np.clip(v, 0, 2) + OCTAVE_COST * np.log2(np.maximum(lags, 1) / (FS / fmax))
     idx = np.argpartition(cost, K, axis=1)[:, :K] if cost.shape[1] > K else np.argsort(cost, 1)[:, :K]
     ccost = np.take_along_axis(cost, idx, 1)                    # [T, K]
     cval = np.take_along_axis(val, idx, 1)

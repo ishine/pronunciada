@@ -115,16 +115,16 @@ def pitch_rows(track, rows: int) -> np.ndarray:
     return np.clip(f, -5.08, 5.08).astype(np.float32)
 
 
-def inputs(lp: np.ndarray, emb: dict, track, ref, dur: float) -> dict:
+def inputs(lp: np.ndarray, emb: dict, track, ref, dur: float, ev=None) -> dict:
     """The network's inputs for one recording and one text. lp: the speech model's own log
-    probabilities (before the language adapter)."""
+    probabilities (before the language adapter); ev: their align.score_reference, where it is at hand."""
     from . import features as F
     from .align import score_reference
     from .text.ipa import to_ids
 
     lp = np.asarray(lp, np.float32)
     rows, n = len(lp), len(ref.phones)
-    ev = score_reference(lp, ref)
+    ev = ev or score_reference(lp, ref)
     table = F.phone_rows(lp, ref, ev, None, dur)
     start = np.array([q.start_frame for q in ev.slots])
     end = np.array([q.end_frame for q in ev.slots])
@@ -191,12 +191,12 @@ def stricter(kind: str, lang: str, tier: str, words: int = 2) -> float:
     return t.get(lang, t["own" if lang in OWN else tier])
 
 
-def judge(lp, emb: dict, track, ref, dur: float, threads: int = 1) -> dict | None:
+def judge(lp, emb: dict, track, ref, dur: float, threads: int = 1, ev=None) -> dict | None:
     """word, sound, tone: log-odds that each word, sound, and the tone on each vowel was said right.
     The grades are on the judge's own scales (see GRADES). None when there is nothing to judge."""
     if not ref.phones or len(lp) < 2 or any(k not in emb for k, _ in LAYERS):
         return None
-    sound, word, sentence = session(threads, network(ref.lang, len(ref.words))).run(None, inputs(lp, emb, track, ref, dur))
+    sound, word, sentence = session(threads, network(ref.lang, len(ref.words))).run(None, inputs(lp, emb, track, ref, dur, ev))
     return {"word": -word[:, 1].astype(np.float64), "sound": -sound[:, 3].astype(np.float64),
             "tone": -sound[:, 4].astype(np.float64), "sentence": sentence.astype(np.float64)}
 
