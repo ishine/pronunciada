@@ -6,37 +6,18 @@
   "worker_modules": [
    "pronunciada",
    "pronunciada._overrides",
-   "pronunciada.acoustic",
    "pronunciada.align",
-   "pronunciada.articulatory",
    "pronunciada.audio",
-   "pronunciada.coach",
    "pronunciada.hangul",
-   "pronunciada.ja_round19",
    "pronunciada.lattice",
    "pronunciada.r20",
-   "pronunciada.reading",
-   "pronunciada.reading.ja",
-   "pronunciada.reading.zh",
    "pronunciada.text",
    "pronunciada.text._cjk_common",
-   "pronunciada.text._eu_base",
-   "pronunciada.text._eu_common",
-   "pronunciada.text._eu_lts",
-   "pronunciada.text._ja_context",
+   "pronunciada.text._ko_latin",
+   "pronunciada.text._zh_ja_ko_latin",
    "pronunciada.text.base",
-   "pronunciada.text.de",
-   "pronunciada.text.en",
-   "pronunciada.text.es",
-   "pronunciada.text.fr",
    "pronunciada.text.ipa",
-   "pronunciada.text.it",
-   "pronunciada.text.ja",
    "pronunciada.text.ko",
-   "pronunciada.text.numbers",
-   "pronunciada.text.pt",
-   "pronunciada.text.ru",
-   "pronunciada.text.zh",
    "pronunciada.types"
   ]
  },
@@ -1775,35 +1756,35 @@
    "test": "ko far AUC",
    "n": 150,
    "pronunciada": {
-    "value": 0.9958315789473684,
+    "value": 0.9958210526315789,
     "ci": [
-     0.9897454258405871,
-     0.9997845089530986
+     0.9897389742276839,
+     0.9997706683569509
     ]
    },
    "gop": {
-    "value": 0.9932842105263158,
+    "value": 0.993059649122807,
     "ci": [
-     0.9877151503319016,
-     0.9974753223623155
+     0.9874033863751419,
+     0.997193986882041
     ]
    },
    "match": {
-    "value": 0.9723070175438596,
+    "value": 0.9712491228070176,
     "ci": [
-     0.9613200133863363,
-     0.9811244146195223
+     0.9598727510718263,
+     0.9805961742960227
     ]
    },
-   "delta": 0.0025473684210526315,
-   "p": 0.03396603396603397,
+   "delta": 0.0027614035087719646,
+   "p": 0.027972027972027972,
    "unit": "AUC",
    "delta_ci": [
-    0.00016529657176659332,
-    0.005191838225104231
+    0.0003252859298498473,
+    0.005536584824530287
    ],
    "lang": "ko",
-   "pronunciada_table": 0.9958315789473684,
+   "pronunciada_table": 0.9958210526315789,
    "pronunciada_matches_table": true,
    "verdict": "ahead (significant)"
   },
@@ -1812,35 +1793,35 @@
    "test": "ko near AUC",
    "n": 150,
    "pronunciada": {
-    "value": 0.9738912280701755,
+    "value": 0.9749017543859649,
     "ci": [
-     0.9592618773461917,
-     0.9859335905367316
+     0.9607500133121467,
+     0.9864612399933316
     ]
    },
    "gop": {
-    "value": 0.8376456140350877,
+    "value": 0.8418,
     "ci": [
-     0.8053456435016568,
-     0.8691374146300644
+     0.8093372012475161,
+     0.8739300683080414
     ]
    },
    "match": {
-    "value": 0.6945543859649123,
+    "value": 0.7061894736842105,
     "ci": [
-     0.6570326156278264,
-     0.7312411941163683
+     0.6669163505227246,
+     0.7437817975353219
     ]
    },
-   "delta": 0.13624561403508773,
+   "delta": 0.13310175438596494,
    "p": 0.001998001998001998,
    "unit": "AUC",
    "delta_ci": [
-    0.11046273379038912,
-    0.1627827503041201
+    0.10764422753991627,
+    0.15926210585495915
    ],
    "lang": "ko",
-   "pronunciada_table": 0.9738912280701755,
+   "pronunciada_table": 0.9749017543859649,
    "pronunciada_matches_table": true,
    "verdict": "ahead (significant)"
   },
@@ -1849,35 +1830,35 @@
    "test": "ko near hit@5 %",
    "n": 150,
    "pronunciada": {
-    "value": 0.8733333333333333,
+    "value": 0.88,
     "ci": [
-     0.82,
+     0.8266666666666667,
      0.9266666666666666
     ]
    },
    "gop": {
-    "value": 0.3,
+    "value": 0.34,
     "ci": [
-     0.22,
-     0.43333333333333335
+     0.24666666666666667,
+     0.4533333333333333
     ]
    },
    "match": {
-    "value": 0.14212962962962963,
+    "value": 0.16076923076923078,
     "ci": [
-     0.09529559403153154,
-     0.20057882882882883
+     0.11046804388422035,
+     0.22520536151960788
     ]
    },
-   "delta": 0.5733333333333333,
+   "delta": 0.54,
    "p": 0.001998001998001998,
    "unit": "%",
    "delta_ci": [
-    0.4533333333333333,
-    0.66
+    0.43333333333333335,
+    0.6266666666666667
    ],
    "lang": "ko",
-   "pronunciada_table": 0.8733333333333333,
+   "pronunciada_table": 0.88,
    "pronunciada_matches_table": true,
    "verdict": "ahead (significant)"
   },
@@ -2342,36 +2323,36 @@
    "test": "ko/A",
    "n": 22,
    "pronunciada": {
-    "value": 0.7851239669421488,
+    "value": 0.768595041322314,
     "ci": [
-     0.5454545454545454,
-     0.9747951680672269
+     0.5307478632478633,
+     0.9592425431711142
     ]
    },
    "gop": {
-    "value": 0.8264462809917356,
+    "value": 0.8181818181818182,
     "ci": [
-     0.6153846153846154,
-     0.9848484848484849
+     0.6057692307692307,
+     0.981489898989899
     ]
    },
    "match": {
-    "value": 0.859504132231405,
+    "value": 0.8347107438016529,
     "ci": [
-     0.6666071428571428,
+     0.6345833333333333,
      1.0
     ]
    },
-   "delta": -0.04132231404958675,
-   "p": 0.7616191904047976,
+   "delta": -0.04958677685950419,
+   "p": 0.7176411794102948,
    "unit": "ROC AUC",
    "delta_ci": [
-    -0.2596354166666666,
-    0.12248299319727875
+    -0.26497668997669005,
+    0.12729603729603722
    ],
    "n_pos": 11,
    "n_neg": 11,
-   "pronunciada_table": 0.7851239669421488,
+   "pronunciada_table": 0.768595041322314,
    "pronunciada_matches_table": true,
    "verdict": "behind (not significant)"
   }
@@ -2453,7 +2434,7 @@
    }
   },
   "cv-real": {
-   "ours_fingerprint": "3f4c59ba53aa995f",
+   "ours_fingerprint": "e68ee1cde8d20333",
    "en/A": {
     "n": 400,
     "baseline_failed": 0,

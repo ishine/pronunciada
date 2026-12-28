@@ -3,7 +3,7 @@
 Each release has full notes, with the measurements behind every change, on the
 [releases page](https://github.com/moglearn/pronunciada/releases). This file is the short version.
 
-## Unreleased
+## 2.0.0 (2026-12-28)
 
 - Pronunciada now listens with [Ciada](https://github.com/moglearn/ciada). Ciada's speech model, unchanged, and a 20 MB add-on
   that comes with the package replace the 52 MB model, and the word and sound times are Ciada's. Nothing is downloaded at run
@@ -35,6 +35,8 @@ Each release has full notes, with the measurements behind every change, on the
 - Mandarin: 为 is wéi or wèi by its sentence (it was always wèi), 率, 藏, 茄, 佛, 朝鲜 and about sixty other readings are fixed,
   and 为 is no longer glued to the word beside it. Japanese: about ninety more words read by context (店, 種, 灯り, 所謂).
   Russian: -его and -ого keep their г where they should (строго, много), and X-нибудь, X-либо, кое-X are one word.
+- Korean: the possessive 의 is expected as [e] (나의, 대부분의), which is how native readers nearly always say it. [i] and [ɯi] are still
+  accepted, and nouns such as 주의 and 회의 keep [i] (#25).
 - Letters of other languages (Yōko, Łódź, Şahin) are read as the nearest letter. They used to be dropped.
 
 ## 1.6.0 (2026-12-25)

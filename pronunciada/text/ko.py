@@ -173,6 +173,17 @@ def _respell(word: str, sy: list[list[str]]) -> None:
             sy[i + 1][2] = "ㄹ"                                      # 여덟시: no tense s
 
 
+# Words that end in the syllable 의 without the possessive particle: [i], also [ɯi]. A final 의 of any other word is the particle: [e].
+_NOUN_UI = set("""주의 부주의 회의 본회의 강의 정의 동의 부동의 논의 문의 건의 고의 호의 예의 무예의 편의 창의 토의 모의 심의 성의 무성의 성의 유의 의의 이의 제의
+사의 상의 하의 수의 내의 외의 명의 지의 거의 여의 도의 결의 대의 민의 자의 타의 경의 본의 후의 선의 악의 적의 신의 불신의 살의 열의 전의 무의 조의
+주치의 전문의 수련의 개업의 한의 양의 군의 숙의 협의 합의 항의 발의 질의 임의 격의 결의 재심의 재논의 열린회의 정상회의 국무회의 대책회의 화상회의""".split())
+
+
+def _possessive(word: str) -> bool:
+    """Is the final 의 of a written word the possessive particle (나의, 우리의)? 민주주의 and the other -주의 words are nouns."""
+    return len(word) > 1 and word.endswith("의") and word not in _NOUN_UI and not (word.endswith("주의") and len(word) > 3)
+
+
 # units after a number
 _UNIT_NAMES = {"km": "킬로미터", "kg": "킬로그램", "cm": "센티미터", "mm": "밀리미터", "m": "미터", "g": "그램", "°C": "도", "℃": "도", "°F": "도", "°": "도",
                "mg": "밀리그램", "ml": "밀리리터", "mL": "밀리리터", "L": "리터", "ha": "헥타르", "GB": "기가바이트", "MB": "메가바이트", "TB": "테라바이트",
@@ -438,15 +449,15 @@ class KoG2P(G2P):
         prev_raw = None
         for wi, ((span, blocks), sy) in enumerate(zip(phrase, canon)):
             wd = Wd(text=text[span[0]:span[1]], span=span)
+            possessive = _possessive("".join(c for c, _ in blocks))
             for si, ((orig, raw), (l, v, t)) in enumerate(zip(blocks, sy)):
                 prev_t = sy[si - 1][2] if si > 0 else (canon[wi - 1][-1][2] if wi > 0 else None)
                 first_of_word = si == 0
                 phones = self._syl(l, v, t, raw, prev_t, first_of_word, wi == 0 and si == 0,
+                                   possessive=(si == len(blocks) - 1 and possessive) or (orig == "의" and si > 0 and "/" in wd.text),
                                    last_of_word=si == len(blocks) - 1)
                 if nins and si > 0 and raw[0] == "ㅇ" and raw[1] in NINS_VOWELS and blocks[si - 1][1][2]:
                     _n_insertion_alt(blocks[si - 1][1][2], phones)
-                if orig == "의" and "/" in wd.text:             # 1/2: 이분의 일
-                    phones[-1].alt("e", -0.5)
                 if orig == "육" and si and raw[0] == "ㅇ" and l in "ㄴㄹ":
                     phones[0].alt("", -0.3)            # 십육 is also said [시뷱]: b for m n
                     coda = wd.syls[-1].phones[-1]
@@ -462,7 +473,7 @@ class KoG2P(G2P):
         return out
 
     def _syl(self, l: str, v: str, t: str, raw, prev_t, first_of_word: bool, utt_initial: bool,
-             last_of_word: bool) -> list[Ph]:
+             possessive: bool, last_of_word: bool) -> list[Ph]:
         out: list[Ph] = []
         voiced_ctx = prev_t is not None and (prev_t in ("", "ㄴ", "ㄹ", "ㅁ", "ㅇ"))
         if l != "ㅇ":
@@ -496,7 +507,9 @@ class KoG2P(G2P):
             out.append(p)
         glide, nuc = VOWEL_IPA[v]
         if v == "ㅢ":
-            if l != "ㅇ":
+            if possessive:
+                nuc = "e"                              # 나의 -> 나에, 대부분의 -> 대부부네 (ɯi also standard)
+            elif l != "ㅇ":
                 glide, nuc = "", "i"                   # 희 -> hi
             elif not first_of_word:
                 nuc = "i"                             # 주의 -> 주이 (ɯi also standard)
@@ -522,9 +535,10 @@ class KoG2P(G2P):
             if l in ("ㅅ", "ㅆ", "ㅎ", "ㅋ", "ㅌ", "ㅍ", "ㅊ"):
                 n.alt("", -1.0)                        # devoiced / deleted after voiceless C
         if v == "ㅢ":
-            n.alt("ɯi" if nuc == "i" else "i", -0.5)
-            if l == "ㅇ" and last_of_word and not first_of_word:
-                n.alt("e", -0.5)                       # genitive 의 -> 에
+            for a in {"e": ("i", "ɯi"), "i": ("ɯi",)}.get(nuc, ("i",)):
+                n.alt(a, -0.5)
+            if nuc == "i" and l == "ㅇ" and last_of_word:
+                n.alt("e", -0.5)                       # 신의, 도의: a noun, or 신 + 의
         out.append(n)
         if t:
             out.append(Ph(CODA_IPA[t]))

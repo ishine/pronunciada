@@ -1,6 +1,6 @@
 [project]
 name = "pronunciada"
-version = "1.6.0"
+version = "2.0.0"
 description = "On-device pronunciation assessment in 35 languages: phoneme, word and sentence scores, tones and stress"
 readme = "README.md"
 requires-python = ">=3.10"

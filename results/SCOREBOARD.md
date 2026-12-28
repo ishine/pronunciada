@@ -108,7 +108,7 @@ Pronunciada vs gop over 60 rows: significantly ahead 51, not different 9, signif
 | it | 0.999 / 0.999 / 0.978, +0.001 ahead, n.s. (0.09) | 0.997 / 0.951 / 0.837, +0.046 **ahead** (0.002) | 0.980 / 0.733 / 0.065, +0.247 **ahead** (0.002) |
 | pt | 0.999 / 0.996 / 0.966, +0.003 **ahead** (0.004) | 0.987 / 0.920 / 0.782, +0.067 **ahead** (0.002) | 0.940 / 0.540 / 0.183, +0.400 **ahead** (0.002) |
 | ru | 0.997 / 0.992 / 0.959, +0.005 **ahead** (0.002) | 0.956 / 0.858 / 0.716, +0.098 **ahead** (0.002) | 0.800 / 0.380 / 0.112, +0.420 **ahead** (0.002) |
-| ko | 0.996 / 0.993 / 0.972, +0.003 **ahead** (0.03) | 0.974 / 0.838 / 0.695, +0.136 **ahead** (0.002) | 0.873 / 0.300 / 0.142, +0.573 **ahead** (0.002) |
+| ko | 0.996 / 0.993 / 0.971, +0.003 **ahead** (0.03) | 0.975 / 0.842 / 0.706, +0.133 **ahead** (0.002) | 0.880 / 0.340 / 0.161, +0.540 **ahead** (0.002) |
 
 **cv-real test A, AUC of the sentence score (speaker bootstrap).**
 
@@ -124,7 +124,7 @@ Pronunciada vs gop over 60 rows: significantly ahead 51, not different 9, signif
 | it/A | 398 | 0.784 [0.738, 0.828] | 0.715 [0.662, 0.767] | 0.716 [0.667, 0.766] | +0.070 [+0.037, +0.101] | < 0.001 | **ahead** |
 | pt/A | 400 | 0.776 [0.730, 0.821] | 0.687 [0.635, 0.739] | 0.722 [0.673, 0.771] | +0.089 [+0.049, +0.132] | < 0.001 | **ahead** |
 | ru/A | 400 | 0.817 [0.774, 0.857] | 0.756 [0.707, 0.805] | 0.730 [0.680, 0.779] | +0.061 [+0.024, +0.100] | 0.002 | **ahead** |
-| ko/A | 22 | 0.785 [0.545, 0.975] | 0.826 [0.615, 0.985] | 0.860 [0.667, 1.000] | -0.041 [-0.260, +0.122] | 0.76 | behind, n.s. |
+| ko/A | 22 | 0.769 [0.531, 0.959] | 0.818 [0.606, 0.981] | 0.835 [0.635, 1.000] | -0.050 [-0.265, +0.127] | 0.72 | behind, n.s. |
 
 **cv-real test B, AUC of the sentence score (speaker bootstrap).**
 
@@ -224,7 +224,7 @@ Word level: AUC of Pronunciada's score per character (since 28 November 2026 `Sy
 | it | 0.999 / 0.990 **ahead** (0.002) | 0.997 / 0.970 **ahead** (0.002) | 0.980 / 0.913 **ahead** (0.008) | 0.993 / 0.929 **ahead** (0.002) | 0.015 / 0.037 **ahead** (0.002) |
 | pt | 0.999 / 0.991 **ahead** (0.002) | 0.987 / 0.938 **ahead** (0.002) | 0.940 / 0.724 **ahead** (0.002) | 0.980 / 0.906 **ahead** (0.002) | 0.016 / 0.020 ahead, n.s. (0.20) |
 | ru | 0.997 / 0.982 **ahead** (0.002) | 0.956 / 0.909 **ahead** (0.002) | 0.800 / 0.342 **ahead** (0.002) | 0.973 / 0.761 **ahead** (0.002) | 0.023 / 0.054 **ahead** (0.002) |
-| ko | 0.996 / 0.995 ahead, n.s. (0.41) | 0.974 / 0.937 **ahead** (0.002) | 0.873 / 0.708 **ahead** (0.004) | 0.980 / 0.973 ahead, n.s. (0.44) | 0.028 / 0.045 **ahead** (0.01) |
+| ko | 0.996 / 0.995 ahead, n.s. (0.42) | 0.975 / 0.937 **ahead** (0.002) | 0.880 / 0.708 **ahead** (0.004) | 0.980 / 0.973 ahead, n.s. (0.44) | 0.028 / 0.045 **ahead** (0.01) |
 
 ### cv-real: real Common Voice recordings judged by volunteers (test half)
 
@@ -244,7 +244,7 @@ Test A: clips the Common Voice reviewers rejected vs clips they accepted; Test B
 | it/A | 199 / 199 | 0.784 [0.738, 0.828] | 0.755 [0.705, 0.803] | +0.029 [-0.017, +0.077] | 0.22 | ahead, n.s. |
 | pt/A | 200 / 200 | 0.776 [0.730, 0.821] | 0.760 [0.709, 0.806] | +0.016 [-0.036, +0.069] | 0.55 | ahead, n.s. |
 | ru/A | 200 / 200 | 0.817 [0.774, 0.857] | 0.809 [0.766, 0.851] | +0.008 [-0.035, +0.050] | 0.73 | ahead, n.s. |
-| ko/A | 11 / 11 | 0.785 [0.545, 0.975] | 0.926 [0.765, 1.000] | -0.140 [-0.392, +0.112] | 0.30 | behind, n.s. |
+| ko/A | 11 / 11 | 0.769 [0.531, 0.959] | 0.926 [0.765, 1.000] | -0.157 [-0.413, +0.108] | 0.25 | behind, n.s. |
 
 ### Native speakers are not punished (FLEURS test, default strictness 0.5; no Azure column)
 
@@ -439,7 +439,7 @@ Longer clips next to Azure (not a controlled comparison: different clip sets of 
 | it | 369 ms (13.9 s) | 2.95 s (13.3 s) |
 | pt | 878 ms (12.1 s) | 2.17 s (12.2 s) |
 | ru | 799 ms (11.1 s) | 2.25 s (10.9 s) |
-| ko | 364 ms (12.3 s) | 1.82 s (11.7 s) |
+| ko | 385 ms (12.3 s) | 1.82 s (11.7 s) |
 
 What runs where: everything runs on the device (numpy + ONNX Runtime, no network after the first model download, no audio leaves the device). Shipped package data ≈ 77 MB for 35 languages (second networks ≈ 27 MB; word-check models ≈ 13 MB; pronunciation dictionaries ≈ 18 MB; adapters, calibrators, tone / stress models ≈ 13 MB; the rest ≈ 6 MB). There is no packaged phone library; the C++ core was timed in a test app on an iPhone (docs/CPP_PHONE_MEASUREMENT.md).
 
