@@ -7,9 +7,9 @@ and stress results, all controlled by one `strictness` parameter.
 
 ## Verified facts about the model (measured on this machine)
 
-- Speech model: Ciada's `speech.onnx` (10.2 MB), unchanged, from the `ciada` package, and `data/addon.onnx` (10 MB)
+- Speech model: Ciada's `speech.onnx` (10.2 MB), unchanged, from the `ciada` package, and `data/addon.onnx` (20 MB)
   on top of it. The add-on reads Ciada's inner layers and its sound probabilities and returns sound probabilities and
-  the inner layers the scoring networks read. Both were taught to imitate
+  the inner layers the scoring networks read. It is made from the later layers of ZIPA, cut down. Both were taught to imitate
   `anyspeech/zipa-small-crctc-500k` (64 M params, CC BY 4.0), so the token list, the frame rate and the conventions
   below are ZIPA's ([results/addon.md](../results/addon.md)). Until 1.6.0 the speech model was a 52 MB copy of ZIPA itself.
 - Inputs `x` float32 `[N, T, 80]`, `x_lens` int64 `[N]`. Outputs `log_probs` `[N, T', 127]`

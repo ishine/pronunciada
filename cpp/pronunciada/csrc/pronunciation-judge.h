@@ -22,10 +22,8 @@ namespace pronunciada {
 // The second scoring network (pronunciada/judge.py). It reads the speech
 // model's 20 ms rows around every expected sound (three inner layers, the
 // sound probabilities before the language adapter, pitch and loudness) next
-// to the alignment evidence. A second listener, when the speech model file has
-// one (outputs "second.*"), is read by a network of its own, and the answers of
-// the two are averaged. They are then averaged with the calibrators' in
-// log-odds.
+// to the alignment evidence. Its answers are averaged with the calibrators'
+// in log-odds.
 class Judge {
  public:
   struct Result {

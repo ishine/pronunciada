@@ -9,9 +9,6 @@ all in data/judge. English and Mandarin read files of their own, the added langu
 (FILES), and judge.onnx is for the rest. A prompt of one word in the first ten languages, Mandarin
 aside, reads single.onnx.
 
-Every recording is judged twice, from the rows of the add-on and from those of the second opinion
-(acoustic.py), which has the same set of files in data/judge/second. The two are averaged.
-
 The probabilities of words, sounds and Mandarin tones are a mean of the calibrators' and the
 judge's in log-odds in which the judge has three parts of five (WEIGHT), nine of ten in the added
 languages. The 0-1 grades of sentences in English and Mandarin, and of sounds and words in English,
@@ -26,8 +23,6 @@ import os
 from importlib import resources
 
 import numpy as np
-
-from .ahead import Ahead
 
 WEIGHT = 0.6
 # Languages with a network of their own: the same network, taught on with more native speech of the language
@@ -88,14 +83,11 @@ def enabled() -> bool:
     return os.environ.get("PRONUNCIADA_JUDGE", "1").strip().lower() not in ("0", "off", "false", "no")
 
 
-def network(lang: str, words: int = 2, second: bool = False) -> str:
-    """The file in data/judge that judges a prompt of so many words in a language. The networks that read
-    the second opinion are in a folder of their own."""
+def network(lang: str, words: int = 2) -> str:
+    """The file in data/judge that judges a prompt of so many words in a language."""
     if words == 1 and lang in SINGLE:
-        name = "single.onnx"
-    else:
-        name = FILES.get(lang, "judge.onnx")
-    return "second/" + name if second else name
+        return "single.onnx"
+    return FILES.get(lang, "judge.onnx")
 
 
 def weight(lang: str, words: int = 2) -> float:
@@ -209,21 +201,9 @@ def judge(lp, emb: dict, track, ref, dur: float, threads: int = 1) -> dict | Non
     The grades are on the judge's own scales (see GRADES). None when there is nothing to judge."""
     if not ref.phones or len(lp) < 2 or any(k not in emb for k, _ in LAYERS):
         return None
-    heard = [(lp, emb, False)]
-    if "second.lp" in emb:
-        heard.append((emb["second.lp"], {k: emb["second." + k] for k, _ in LAYERS}, True))
-
-    def opinion(q, layers, second):
-        sound, word, sentence = session(threads, network(ref.lang, len(ref.words), second)).run(
-            None, inputs(q, layers, track, ref, dur))
-        return {"word": -word[:, 1].astype(np.float64), "sound": -sound[:, 3].astype(np.float64),
-                "tone": -sound[:, 4].astype(np.float64), "sentence": sentence.astype(np.float64)}
-
-    others = [Ahead(lambda h=h: opinion(*h), start=threads > 1) for h in heard[1:]]
-    out = [opinion(*heard[0])] + [o() for o in others]
-    judged = {k: np.mean([o[k] for o in out], 0) for k in out[0]}
-    judged["each"] = out
-    return judged
+    sound, word, sentence = session(threads, network(ref.lang, len(ref.words))).run(None, inputs(lp, emb, track, ref, dur))
+    return {"word": -word[:, 1].astype(np.float64), "sound": -sound[:, 3].astype(np.float64),
+            "tone": -sound[:, 4].astype(np.float64), "sentence": sentence.astype(np.float64)}
 
 
 def mix(prob, judged, shift=0.0, weight: float = WEIGHT):

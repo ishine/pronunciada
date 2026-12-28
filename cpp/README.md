@@ -20,7 +20,7 @@ pins. On other platforms unpack an ONNX Runtime release (1.23 or newer) and pass
 ## Files it needs
 
 ```bash
-python scripts/export_model.py --out models                 # pronunciada.onnx (20 MB): Ciada's speech model and the add-on
+python scripts/export_model.py --out models                 # pronunciada.onnx (30 MB): Ciada's speech model and the add-on
 python scripts/export_cpp_bundle.py --lang en --out models  # pronunciada-en.bin (14 MB)
 ```
 

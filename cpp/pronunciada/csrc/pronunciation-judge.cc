@@ -20,7 +20,6 @@ namespace {
 
 constexpr int32_t kPitchDim = 14;  // 7 values at each of two 10 ms steps
 constexpr double kRow = 0.02;      // seconds
-constexpr char kSecond[] = "second.";  // before the names of the second listener's outputs
 
 float ClipF(float v, float lo, float hi) { return std::min(std::max(v, lo), hi); }
 
@@ -64,24 +63,11 @@ class Judge::Impl {
       const uint8_t *single = b.Bytes("judge/single_onnx", &n);
       single_ = std::make_unique<Ort::Session>(env_, single, n, so);
     }
-    if (b.Has("judge/second_onnx")) {
-      const uint8_t *second = b.Bytes("judge/second_onnx", &n);
-      second_ = std::make_unique<Ort::Session>(env_, second, n, so);
-      if (single_) {
-        const uint8_t *one = b.Bytes("judge/second_single_onnx", &n);
-        second_single_ = std::make_unique<Ort::Session>(env_, one, n, so);
-      }
-    }
     layers_ = b.Lines("judge/layers");
     scales_ = b.Doubles("judge/scales");
     columns_ = b.Lines("judge/columns");
     if (layers_.size() != scales_.size()) {
       throw std::runtime_error("bundle entries 'judge/layers' and 'judge/scales' differ in length");
-    }
-    wanted_ = layers_;
-    if (second_) {
-      wanted_.push_back(std::string(kSecond) + "lp");
-      for (const std::string &k : layers_) wanted_.push_back(kSecond + k);
     }
     weight_ = b.Scalar("judge/weight");
     single_weight_ = single_ ? b.Scalar("judge/single_weight") : weight_;
@@ -108,34 +94,6 @@ class Judge::Impl {
            const std::vector<Slot> &slots, const FeatureContext &ctx,
            const PitchTrack &track, const AcousticOutput &ac, double dur,
            Result *r) const {
-    bool one = target.words.size() == 1 && single_;
-    if (!Opinion(one ? single_.get() : sess_.get(), "", lp, T, V, target, slots, ctx, track, ac,
-                 dur, r)) {
-      return false;
-    }
-    if (!second_) return true;
-    auto it = ac.layers.find(std::string(kSecond) + "lp");
-    if (it == ac.layers.end() || it->second.size() != static_cast<size_t>(T) * V) return false;
-    Result q;
-    if (!Opinion(one ? second_single_.get() : second_.get(), kSecond, it->second.data(), T, V,
-                 target, slots, ctx, track, ac, dur, &q)) {
-      return false;
-    }
-    auto mean = [](std::vector<double> *a, const std::vector<double> &b) {
-      for (size_t i = 0; i != a->size(); ++i) (*a)[i] = ((*a)[i] + b.at(i)) / 2;
-    };
-    mean(&r->word, q.word);
-    mean(&r->sound, q.sound);
-    mean(&r->tone, q.tone);
-    mean(&r->sentence, q.sentence);
-    return true;
-  }
-
-  // What one network says about what one listener heard; `prefix` goes before
-  // the names of that listener's layers.
-  bool Opinion(Ort::Session *net, const std::string &prefix, const float *lp, int32_t T, int32_t V,
-               const Target &target, const std::vector<Slot> &slots, const FeatureContext &ctx,
-               const PitchTrack &track, const AcousticOutput &ac, double dur, Result *r) const {
     int64_t n = static_cast<int64_t>(target.sounds.size());
     int64_t nw = static_cast<int64_t>(target.words.size());
     if (n == 0 || T < 2) return false;
@@ -143,10 +101,10 @@ class Judge::Impl {
     std::vector<int32_t> D;
     int64_t dim = 0;
     for (const std::string &name : layers_) {
-      auto it = ac.layers.find(prefix + name);
+      auto it = ac.layers.find(name);
       if (it == ac.layers.end()) return false;
       L.push_back(&it->second);
-      D.push_back(ac.layer_dim.at(prefix + name));
+      D.push_back(ac.layer_dim.at(name));
       dim += D.back();
     }
     // the alignment on the model's own output, before the language adapter
@@ -249,6 +207,7 @@ class Judge::Impl {
     addf("words", words.data(), words.size(), {nw, n});
     addf("clip", clip.data(), clip.size(), {5});
     const char *outs[] = {"sound", "word", "sentence"};
+    Ort::Session *net = nw == 1 && single_ ? single_.get() : sess_.get();
     auto res = net->Run(Ort::RunOptions{nullptr}, names.data(), in.data(), in.size(), outs, 3);
     const float *s = res[0].GetTensorData<float>();
     const float *w = res[1].GetTensorData<float>();
@@ -268,8 +227,7 @@ class Judge::Impl {
   Ort::Env env_;
   std::unique_ptr<Ort::Session> sess_;
   std::unique_ptr<Ort::Session> single_;  // reads prompts of one word; may be missing
-  std::unique_ptr<Ort::Session> second_, second_single_;  // the same for the second listener
-  std::vector<std::string> layers_, columns_, wanted_;
+  std::vector<std::string> layers_, columns_;
   std::vector<double> scales_, absent_;
   double weight_ = 0.5, single_weight_ = 0.5, grade_weight_ = 0.5, sentence_line_ = 0.0;
   double word_ = 0.0, one_word_ = 0.0, sound_ = 0.0, tone_ = 0.0;
@@ -299,7 +257,7 @@ std::unique_ptr<Judge> Judge::Create(const Bundle &bundle, int32_t num_threads,
   return j;
 }
 
-const std::vector<std::string> &Judge::LayerOutputs() const { return impl_->wanted_; }
+const std::vector<std::string> &Judge::LayerOutputs() const { return impl_->layers_; }
 
 bool Judge::Run(const float *lp, int32_t T, int32_t V, const Target &target,
                 const std::vector<Slot> &slots, const FeatureContext &ctx,

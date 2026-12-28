@@ -6,7 +6,8 @@ Third-party material this project uses or ships
 
 Speech models
   Ciada (Apache-2.0, github.com/moglearn/ciada), a dependency: its speech model is used unchanged.
-  pronunciada/data/addon.onnx reads Ciada's output. Both were trained to imitate the predictions of ZIPA,
+  pronunciada/data/addon.onnx reads Ciada's output and is made from the later layers of ZIPA (CC BY 4.0), cut down and
+  quantized. Both were trained to imitate the predictions of ZIPA,
   anyspeech/zipa-small-crctc-500k, CC BY 4.0. Zhu et al., "ZIPA: A family of efficient models for
   multilingual phone recognition", github.com/lingjzhu/zipa. The "-ns-" ZIPA variants are
   CC BY-NC-SA and are not used.

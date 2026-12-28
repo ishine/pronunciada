@@ -8,8 +8,8 @@ for the owner are in [Open questions](#open-questions).
 Short version:
 
 - Code (`pronunciada/`, `bench/`, `scripts/`, `tests/`): Apache-2.0 ([LICENSE](../LICENSE)).
-- Speech model: Ciada's, a dependency (Apache-2.0), and `data/addon.onnx` on top of it (Apache-2.0). Both
-  were trained to imitate ZIPA (CC BY 4.0, credited).
+- Speech model: Ciada's, a dependency (Apache-2.0), and `data/addon.onnx` on top of it, made from
+  the later layers of ZIPA (CC BY 4.0, credited). Both were trained to imitate ZIPA.
 - Bundled data: everything in `pronunciada/data/` is project-made (Apache-2.0) **except** the
   lexicons in `pronunciada/data/lex/`, which keep their source licenses (BSD-2-Clause-style,
   MIT, and CC BY-SA for it / pt / ru), and the it / pt / ru output adapters, treated as CC BY-SA
@@ -40,7 +40,7 @@ Short version:
 | model | where | license | attribution | notes |
 |---|---|---|---|---|
 | Ciada's speech model (`speech.onnx`, 10.2 MB) | the `ciada` package, a dependency | Apache-2.0 | Ciada, github.com/moglearn/ciada; trained to imitate ZIPA (below) | used unchanged |
-| `data/addon.onnx` (10.0 MB) | in the package | Apache-2.0 | trained to imitate ZIPA: Zhu et al., "ZIPA: A family of efficient models for multilingual phone recognition", github.com/lingjzhu/zipa, `anyspeech/zipa-small-crctc-500k`, CC BY 4.0 | reads the output of Ciada's speech model. Trained on FLEURS, LibriSpeech, Multilingual LibriSpeech, Zeroth-Korean, speechocean762 train (CC BY 4.0), Common Voice, VoxPopuli (CC0), AISHELL-1 and AISHELL-3 (Apache-2.0), Russian LibriSpeech and LibriVox (public domain), background sound from MUSAN (CC BY 4.0). No share-alike data. `pronunciada/data/zipa_tokens.txt` is ZIPA's token list (CC BY 4.0) |
+| `data/addon.onnx` (20 MB) | in the package | CC BY 4.0 | made from the later layers of ZIPA, cut down, and trained to imitate it: Zhu et al., "ZIPA: A family of efficient models for multilingual phone recognition", github.com/lingjzhu/zipa, `anyspeech/zipa-small-crctc-500k`, CC BY 4.0 | reads the output of Ciada's speech model. Trained on FLEURS, LibriSpeech, Multilingual LibriSpeech, Zeroth-Korean, speechocean762 train (CC BY 4.0), Common Voice, VoxPopuli (CC0), AISHELL-1 and AISHELL-3 (Apache-2.0), Russian LibriSpeech and LibriVox (public domain), background sound from MUSAN (CC BY 4.0). No share-alike data. `pronunciada/data/zipa_tokens.txt` is ZIPA's token list (CC BY 4.0) |
 | Models trained for this project (everything in `pronunciada/data/` outside `lex/`) | in the package | Apache-2.0 (project), subject to §2–§3 | — | trained on the data listed in §2 |
 
 ## 2. Shipped data files and what they were fitted on

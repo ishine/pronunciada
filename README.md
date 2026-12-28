@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://pronunciada.dev/">
     <picture>
-      <source media="(max-width: 610px), (min-width: 768px) and (max-width: 872px)" srcset="docs/assets/readme-compact-20mb.jpg">
-      <img src="docs/assets/readme-cover-20mb.jpg" width="100%" alt="Pronunciada — On-device pronunciation scoring in 35 languages with a 20 MB model">
+      <source media="(max-width: 610px), (min-width: 768px) and (max-width: 872px)" srcset="docs/assets/readme-compact-30mb.jpg">
+      <img src="docs/assets/readme-cover-30mb.jpg" width="100%" alt="Pronunciada — On-device pronunciation scoring in 35 languages with a 30 MB model">
     </picture>
   </a>
 </p>
@@ -121,7 +121,7 @@ curl -fLO https://pronunciada.dev/samples/en-learner-1.mp3
 pronunciada check en-learner-1.mp3 "It was a beautiful day for a float" --lang en
 ```
 
-The [model](https://huggingface.co/kimitonatsu/pronunciada) downloads on first use. Save [score.py](docs/examples/score.py) beside the MP3 and run `python score.py`.
+Save [score.py](docs/examples/score.py) beside the MP3 and run `python score.py`.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (max-width: 579px), (prefers-reduced-motion: reduce) and (min-width: 768px) and (max-width: 849px)" srcset="docs/assets/readme-terminal-1-6-compact.png">
@@ -152,7 +152,7 @@ Reuse the same `Scorer` across recordings. [`prob`](docs/SCORES.md) estimates th
 
 ## How it works
 
-**All languages share one [20 MB speech model](results/addon.md), built on [Ciada](https://github.com/moglearn/ciada).** Ciada is our forced aligner. Its model is used unchanged and gives the time of every word and sound. A 10 MB add-on reads what Ciada heard and works out how each sound was said. The add-on was taught by [ZIPA](https://github.com/lingjzhu/zipa), a larger open model. In the ten core languages a [66–722 KB adapter](pronunciada/data/adapters/) then adjusts its predictions.
+**Pronunciada is an add-on to [Ciada](https://github.com/moglearn/ciada), our forced aligner.** Ciada's 10 MB speech model hears the recording and gives the time of every word and sound. It is used unchanged. Pronunciada's [20 MB add-on](results/addon.md) goes on from what Ciada heard and works out how each sound was said. It is made from the later layers of [ZIPA](https://github.com/lingjzhu/zipa), an open model. In the ten core languages a [66–722 KB adapter](pronunciada/data/adapters/) then adjusts the predictions.
 
 ![How it works. Audio goes to Ciada's speech model, which is used unchanged, then through Pronunciada's add-on, lattice scoring and calibration to the scores. The text goes through a lexicon into the lattice scoring, and prosody heads read from the add-on into the calibration.](docs/assets/pipeline-line-4.jpg)
 

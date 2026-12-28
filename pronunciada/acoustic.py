@@ -2,11 +2,10 @@
 and the inner values that the scoring networks read.
 
 Ciada (https://ciada.dev), the forced aligner this package is built on, does the listening with its
-own speech model, unchanged. Its two outputs and the mel bands it computes go into two networks of
-Pronunciada's own. The add-on (data/addon.onnx) goes on from Ciada's layers: a small correction, then the
-later layers of the speech model of Pronunciada 1.6, whose first layers are the ones Ciada was built
-from. The second opinion (data/second.onnx) is a smaller network that was taught apart from it and makes
-other mistakes. Nothing is downloaded.
+own speech model, unchanged. Its two outputs and the mel bands it computes go into one network of
+Pronunciada's own, the add-on (data/addon.onnx, 20 MB). It goes on from Ciada's layers: a small correction,
+then a cut-down copy of the later layers of the speech model of Pronunciada 1.6, whose first layers are the
+ones Ciada was built from.
 
 Frame timing: with T mel rows (10 ms, T = (num_samples + 80) // 160) there are T' = (T - 7) // 2 rows
 (needs T >= 9). `frame_to_time(j)` = 0.02 j + 0.03 is the START of the 20 ms interval of row j, so a
@@ -22,7 +21,6 @@ from importlib import resources
 
 import numpy as np
 
-from .ahead import Ahead
 from .audio import fbank, load_audio
 from .text.ipa import load_tokens
 
@@ -44,10 +42,6 @@ LAYERS = {
     "final": ("deep", 1280, 1792, 1.0),
 }
 USUAL_LAYERS = ("enc1", "enc3", "enc5", "final")
-# The second opinion (data/second.onnx): a smaller network that was taught on Ciada's layers alone to name the sounds.
-# Only the scoring networks read it (judge.py). Its values travel with the others under names that start with "second.".
-SECOND = "second."
-SECOND_LAYERS = {SECOND + k: LAYERS[k] for k in ("enc0", "enc1", "enc5")}
 _REMOVED = "the {0} model was removed: Pronunciada now listens with Ciada and an add-on of its own, which come with the package"
 
 
@@ -95,25 +89,10 @@ def _load(threads: int):
     return models.session(models.path("speech"), threads or None), models.session(data, threads or None)
 
 
-@functools.lru_cache(maxsize=2)
-def _load_second(threads: int):
-    from ciada import models
-
-    data = os.environ.get("PRONUNCIADA_SECOND")
-    if data == "0":
-        return None
-    return models.session(data or resources.files("pronunciada").joinpath("data/second.onnx").read_bytes(), threads or None)
-
-
 def sessions(threads: int | None = None):
     """(Ciada's speech model, the add-on), one pair in memory for all scorers with the same `threads`."""
     with _LOCK:
         return _load(int(threads or 0))
-
-
-def second_session(threads: int | None = None):
-    with _LOCK:
-        return _load_second(int(threads or 0))
 
 
 def windows(rows: int) -> list[tuple[int, int, int, int]]:
@@ -133,10 +112,8 @@ class AcousticModel:
     frame_shift = 0.02              # seconds per output row
     time_offset = 0.03              # start time of output row 0 (center at 0.04 s)
 
-    def __init__(self, threads: int | None = None, embeddings=False, second: bool = False):
+    def __init__(self, threads: int | None = None, embeddings=False):
         self.ciada, self.addon = sessions(threads)
-        self.second = second_session(threads) if second and embeddings else None
-        self._ahead = (threads or os.cpu_count() or 1) > 1
         self.embeddings = bool(embeddings)
         self.layers = layers_for(embeddings) if embeddings else ()
         self.tokens = load_tokens()
@@ -180,20 +157,12 @@ class AcousticModel:
         lp, inner = self.ciada.run(["log_probs", "layers"], {"x": x, "x_lens": np.array([x.shape[1]], np.int64)})
         names = ["log_probs"] + sorted({LAYERS[k][0] for k in layers})
         feeds = {"ciada_layers": inner, "ciada_log_probs": lp, "x": x}
-        second = None
-        if layers and self.second is not None:                    # on a second thread, beside the add-on
-            second = Ahead(lambda: self.second.run(["log_probs", "layers"], feeds), start=self._ahead)
         got = dict(zip(names, self.addon.run(names, feeds)))
         n = self.num_output_frames(x.shape[1])
         out = {}
         for k in layers:
             name, a, b, scale = LAYERS[k]
             out[k] = got[name][0, :n, a:b].astype(np.float32) * np.float32(scale)
-        if second is not None:
-            lp2, inner2 = second()
-            out[SECOND + "lp"] = lp2[0, :n].astype(np.float32, copy=False)
-            for k, (_, a, b, scale) in SECOND_LAYERS.items():
-                out[k] = inner2[0, :n, a:b].astype(np.float32) * np.float32(scale)
         return got["log_probs"][0, :n].astype(np.float32, copy=False), out
 
     def posteriors_from_features(self, x: np.ndarray, return_embeddings: bool = False):

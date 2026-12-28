@@ -204,7 +204,7 @@ class Scorer:
             want_emb = sorted(extra_layers)      # round 19: stacks beyond the round-5 outputs
         if want_emb and delivery is True and os.environ.get("PRONUNCIADA_ALL_LAYERS") == "1":
             want_emb = "all"                     # training extraction: every encoder stack
-        self.am = AcousticModel(threads, embeddings=want_emb, second=self.judge)       # the models themselves are shared by all scorers
+        self.am = AcousticModel(threads, embeddings=want_emb)       # the models themselves are shared by all scorers
         self._word_layers = tuple(sorted(set(
             (["enc1"] if delivery is True else []) + list((self.word_score_proj or {}).get("layers", [])))))
         self.universal_name = cfg["universal_sound_model"]

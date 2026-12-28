@@ -38,7 +38,7 @@ Always leave out `tests/` (the WebAssembly check, about 185 MB), `selftest.html`
 
 ## 3. The model
 
-The speech model (`models/pronunciada.onnx`, 20 MB: Ciada's speech model and the add-on in one file) is served with the
+The speech model (`models/pronunciada.onnx`, 30 MB: Ciada's speech model and the add-on in one file) is served with the
 page. To keep it elsewhere, set `MODEL_URL` at the top of `app.js` to its address. The page fetches it with a CORS request
 and no credentials, so the other place must send `Access-Control-Allow-Origin` (for the page's origin, or `*`).
 

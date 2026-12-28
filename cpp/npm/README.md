@@ -2,7 +2,7 @@
 
 Pronunciation scoring that runs in the browser and in Node. Give it a recording and the sounds the
 speaker was meant to say; it returns a score for the sentence, each word and each sound, with times.
-35 languages, one 20 MB model, no server. The audio never leaves the device.
+35 languages, one 30 MB model, no server. The audio never leaves the device.
 
 This is the WebAssembly build of [Pronunciada](https://github.com/moglearn/pronunciada). On a sample
 recording in each of them it returns the same scores as the Python
@@ -44,7 +44,7 @@ on your own server; only the text is sent to it.
 | File | Size | Loaded |
 |---|---|---|
 | `pronunciada-module.wasm` (in this package) | 13 MB | with the package |
-| `pronunciada.onnx` | 20 MB | once, for all languages |
+| `pronunciada.onnx` | 30 MB | once, for all languages |
 | `pronunciada-<lang>.bin` | 4 to 18 MB | once per language |
 
 The model and the language files come from the project's Hugging Face Space and are kept in

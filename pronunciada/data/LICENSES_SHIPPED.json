@@ -163,52 +163,12 @@
    "share_alike_question": false
   },
   {
-   "path": "second.onnx",
-   "licence": "Apache-2.0",
-   "source": "taught to imitate the ZIPA model of version 1.6 (CC BY 4.0) on open speech: FLEURS, LibriSpeech, Multilingual LibriSpeech, Zeroth-Korean, speechocean762 train (CC BY 4.0), Common Voice, VoxPopuli (CC0), AISHELL-1 and AISHELL-3 (Apache-2.0), Russian LibriSpeech and LibriVox (public domain), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/addon.md",
-   "notes": "Reads the outputs of Ciada's speech model (Apache-2.0). No share-alike data.",
-   "share_alike_question": false
-  },
-  {
    "path": "calib/learner_accent.npz",
    "licence": "Apache-2.0",
    "source": "Common Voice Corpus 22.0 (CC0-1.0) train split, self-declared accents; L3HK fitting part (CC BY 4.0); FLEURS (CC BY 4.0) train (reference statistics)",
    "basis": "results/addon.md",
    "notes": "",
    "share_alike_question": false
-  },
-  {
-   "path": "judge/second/judge.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/judge.md",
-   "notes": "Trained on references from the shipped lexicons. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  {
-   "path": "judge/second/english.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/judge.md",
-   "notes": "second/judge.onnx taught on with more English speech and the speechocean762 training recordings; read for English only. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  {
-   "path": "judge/second/mandarin.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/judge.md",
-   "notes": "second/judge.onnx taught on with more Mandarin speech and the AISHELL-3 and OMPAL development recordings; read for Mandarin only. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  {
-   "path": "judge/second/single.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/judge.md",
-   "notes": "second/judge.onnx taught on with single words; read for prompts of one word in nine languages. Trained on references from the shipped lexicons. Reads the rows of second.onnx.",
-   "share_alike_question": true
   },
   {
    "path": "judge/english.onnx",
@@ -3086,102 +3046,6 @@
    "source": "the later layers of huggingface.co/anyspeech/zipa-small-crctc-500k (CC BY 4.0), quantized, behind a small correction of Ciada's layers that was taught on the open speech listed for second.onnx",
    "basis": "results/addon.md",
    "notes": "Zhu et al., 'ZIPA: A family of efficient models for multilingual phone recognition', github.com/lingjzhu/zipa; attribution required. Reads the outputs of Ciada's speech model (Apache-2.0).",
-   "share_alike_question": false
-  },
-  "judge/second/added.onnx": {
-   "path": "judge/second/added.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/extended_languages.md",
-   "notes": "second/judge.onnx taught on with more FLEURS and Common Voice speech of Arabic, Danish, Hebrew, Romanian and Vietnamese; read for these languages only. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  "judge/second/added2.onnx": {
-   "path": "judge/second/added2.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/extended_languages.md",
-   "notes": "second/judge.onnx taught on with more FLEURS and Common Voice speech of Finnish, Hungarian and Indonesian, and more FLEURS speech of Malay; read for these languages only. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  "judge/second/added3.onnx": {
-   "path": "judge/second/added3.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/extended_languages.md",
-   "notes": "second/judge.onnx taught on with more FLEURS and Common Voice speech of Polish, Greek, Norwegian and Swedish; read for Polish and Greek only. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  "judge/second/added4.onnx": {
-   "path": "judge/second/added4.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/extended_languages.md",
-   "notes": "second/judge.onnx taught on with more FLEURS and Common Voice speech of Czech, Slovak, Ukrainian and Bulgarian; read for these languages only. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  "judge/second/added5.onnx": {
-   "path": "judge/second/added5.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/extended_languages.md",
-   "notes": "second/judge.onnx taught on with more FLEURS and Common Voice speech of Dutch, Hindi, Thai and Filipino (FLEURS only); read for these languages only. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  "judge/second/added6.onnx": {
-   "path": "judge/second/added6.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/extended_languages.md",
-   "notes": "second/judge.onnx taught on with more FLEURS and Common Voice speech of Catalan, Croatian (FLEURS only), Swahili and Turkish; read for Catalan, Croatian and Turkish only. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  "judge/second/added7.onnx": {
-   "path": "judge/second/added7.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/extended_languages.md",
-   "notes": "second/judge.onnx taught on with more FLEURS and Common Voice speech of Norwegian and Swedish, read with the NST word lists; read for these languages only. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  "judge/second/judge.onnx": {
-   "path": "judge/second/judge.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/judge.md",
-   "notes": "Trained on references from the shipped lexicons. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  "judge/second/english.onnx": {
-   "path": "judge/second/english.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/judge.md",
-   "notes": "second/judge.onnx taught on with more English speech and the speechocean762 training recordings; read for English only. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  "judge/second/mandarin.onnx": {
-   "path": "judge/second/mandarin.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/judge.md",
-   "notes": "second/judge.onnx taught on with more Mandarin speech and the AISHELL-3 and OMPAL development recordings; read for Mandarin only. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  "judge/second/single.onnx": {
-   "path": "judge/second/single.onnx",
-   "licence": "Apache-2.0",
-   "source": "FLEURS train (CC BY 4.0), Common Voice (CC0), VoxPopuli (CC0), AISHELL-3 train (Apache-2.0), speechocean762 train (CC BY 4.0), OMPAL development half (CC BY 4.0), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/judge.md",
-   "notes": "second/judge.onnx taught on with single words; read for prompts of one word in nine languages. Trained on references from the shipped lexicons. Reads the rows of second.onnx.",
-   "share_alike_question": true
-  },
-  "second.onnx": {
-   "path": "second.onnx",
-   "licence": "Apache-2.0",
-   "source": "taught to imitate the ZIPA model of version 1.6 (CC BY 4.0) on open speech: FLEURS, LibriSpeech, Multilingual LibriSpeech, Zeroth-Korean, speechocean762 train (CC BY 4.0), Common Voice, VoxPopuli (CC0), AISHELL-1 and AISHELL-3 (Apache-2.0), Russian LibriSpeech and LibriVox (public domain), with background sound from MUSAN (CC BY 4.0)",
-   "basis": "results/addon.md",
-   "notes": "Reads the outputs of Ciada's speech model (Apache-2.0). No share-alike data.",
    "share_alike_question": false
   },
   "calib/learner_accent.npz": {

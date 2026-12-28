@@ -2,15 +2,14 @@
 
     python scripts/export_model.py --out models          # models/pronunciada.onnx
 
-Python runs three files, Ciada's speech model, the add-on and the second opinion (pronunciada/acoustic.py). This joins
-them, unchanged, into one graph:
+Python runs two files, Ciada's speech model and the add-on (pronunciada/acoustic.py). This joins them, unchanged,
+into one graph:
 
   inputs   x [1, frames, 80] float32 log-mel, x_lens [1] int64
   outputs  log_probs [1, rows, 127], log_probs_len [1], and the inner layers under their names
-           (enc0 .. enc5, final, and those of the second opinion: second.lp, second.enc0, second.enc1,
-           second.enc5) [1, rows, width], float32, on the scale that Python uses
+           (enc0 .. enc5, final) [1, rows, width], float32, on the scale that Python uses
 
---verify runs the files and the joined file on the sample recordings and prints the largest difference.
+--verify runs the pair and the joined file on the sample recordings and prints the largest difference.
 Needs the `onnx` package.
 """
 from __future__ import annotations
@@ -31,28 +30,35 @@ def join():
     from onnx import TensorProto as T
     from onnx import compose, helper, numpy_helper
 
-    from pronunciada.acoustic import LAYERS, SECOND, SECOND_LAYERS
+    from pronunciada.acoustic import LAYERS
 
-    speech = compose.add_prefix(onnx.load(str(models.path("speech"))), "ciada/")
-    g = speech.graph
-    opsets = {o.domain: o.version for o in speech.opset_import}
-    for part, name in (("addon/", "addon.onnx"), ("second/", "second.onnx")):
-        more = compose.add_prefix(onnx.load(str(ROOT / "pronunciada/data" / name)), part)
-        speech.ir_version = max(speech.ir_version, more.ir_version)
-        for o in more.opset_import:
-            if o.domain not in opsets:
-                speech.opset_import.append(o)
-                opsets[o.domain] = o.version
-            # versions 13 to 17 mean the same for the operators in use; --verify compares the numbers
-            assert opsets[o.domain] == o.version or 13 <= o.version <= opsets[o.domain] <= 17, (name, o.domain, o.version)
-        # all read the same mel rows and Ciada's two outputs
-        link = {part + "x": "ciada/x", part + "ciada_layers": "ciada/layers", part + "ciada_log_probs": "ciada/log_probs"}
-        assert {i.name for i in more.graph.input} <= set(link)
-        for node in more.graph.node:
-            for i, old in enumerate(node.input):
-                node.input[i] = link.get(old, old)
-        g.node.extend(more.graph.node)
-        g.initializer.extend(more.graph.initializer)
+    speech = onnx.load(str(models.path("speech")))
+    addon = onnx.load(str(ROOT / "pronunciada/data/addon.onnx"))
+    for o in addon.opset_import:
+        at = next((p for p in speech.opset_import if p.domain == o.domain), None)
+        if at is None:
+            speech.opset_import.append(o)
+        else:             # versions 13 to 17 mean the same for the operators in use; --verify compares the numbers
+            assert at.version == o.version or 13 <= o.version <= at.version <= 17, (o.domain, o.version, at.version)
+    ir = max(speech.ir_version, addon.ir_version)
+    speech, addon = compose.add_prefix(speech, "ciada/"), compose.add_prefix(addon, "addon/")
+    speech.ir_version = addon.ir_version = ir
+    # both read the same mel rows
+    for node in addon.graph.node:
+        for i, name in enumerate(node.input):
+            if name == "addon/x":
+                node.input[i] = "ciada/x"
+    keep = [i for i in addon.graph.input if i.name != "addon/x"]
+    del addon.graph.input[:]
+    addon.graph.input.extend(keep)
+    g, a = speech.graph, addon.graph
+    link = {"addon/ciada_layers": "ciada/layers", "addon/ciada_log_probs": "ciada/log_probs"}
+    assert {i.name for i in a.input} == set(link)
+    for node in a.node:
+        for i, name in enumerate(node.input):
+            node.input[i] = link.get(name, name)
+    g.node.extend(a.node)
+    g.initializer.extend(a.initializer)
     const = lambda name, v: (g.initializer.append(numpy_helper.from_array(np.asarray(v), name)), name)[1]
     add = lambda op, inputs, out, **kw: (g.node.append(helper.make_node(op, inputs, [out], name="out/" + out, **kw)), out)[1]
     for node in g.node:
@@ -65,11 +71,9 @@ def join():
                helper.make_tensor_value_info("log_probs_len", T.INT64, [1])]
     add("Identity", ["addon/log_probs"], "log_probs")
     add("Gather", [add("Shape", ["addon/log_probs"], "out/shape"), const("out/one", np.array([1], np.int64))], "log_probs_len", axis=0)
-    add("Identity", ["second/log_probs"], SECOND + "lp")
-    outputs.append(helper.make_tensor_value_info(SECOND + "lp", T.FLOAT, [1, "rows", 127]))
     axis = const("out/axis", np.array([2], np.int64))
-    for name, (source, first, last, scale) in {**LAYERS, **SECOND_LAYERS}.items():
-        part = add("Slice", [("second/" if name in SECOND_LAYERS else "addon/") + source, const(f"out/{name}/first", np.array([first], np.int64)),
+    for name, (source, first, last, scale) in LAYERS.items():
+        part = add("Slice", ["addon/" + source, const(f"out/{name}/first", np.array([first], np.int64)),
                              const(f"out/{name}/last", np.array([last], np.int64)), axis], f"out/{name}/part")
         if source == "layers":                       # stored as whole numbers
             part = add("Cast", [part], f"out/{name}/float", to=T.FLOAT)
@@ -93,13 +97,13 @@ def join():
 def verify(path: Path) -> float:
     import onnxruntime as ort
 
-    from pronunciada.acoustic import LAYERS, SECOND, SECOND_LAYERS, AcousticModel
+    from pronunciada.acoustic import LAYERS, AcousticModel
     from pronunciada.audio import fbank, load_audio
 
     so = ort.SessionOptions()
     so.intra_op_num_threads, so.log_severity_level = 1, 3
-    s, m = ort.InferenceSession(str(path), so, providers=["CPUExecutionProvider"]), AcousticModel(threads=1, embeddings="all", second=True)
-    names, worst = ["log_probs", "log_probs_len", *LAYERS, SECOND + "lp", *SECOND_LAYERS], 0.0
+    s, m = ort.InferenceSession(str(path), so, providers=["CPUExecutionProvider"]), AcousticModel(threads=1, embeddings="all")
+    names, worst = ["log_probs", "log_probs_len", *LAYERS], 0.0
     for wav in sorted((ROOT / "site/samples").glob("*.mp3")):
         x = fbank(load_audio(str(wav)))
         out = dict(zip(names, s.run(names, {"x": x[None], "x_lens": np.array([len(x)], np.int64)})))

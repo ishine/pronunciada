@@ -15,7 +15,7 @@ from .log import logger
 class TurnScorer:
     """Scores what the user said in their last turn against a reference text.
 
-    It runs on the machine the agent runs on, with Pronunciada: 20 MB of speech models, no API key,
+    It runs on the machine the agent runs on, with Pronunciada: 30 MB of speech models, no API key,
     35 languages. Use it in three steps::
 
         class Tutor(Agent):

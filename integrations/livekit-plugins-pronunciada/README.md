@@ -2,7 +2,7 @@
 
 Pronunciation scoring for [LiveKit Agents](https://github.com/livekit/agents), with [Pronunciada](https://github.com/moglearn/pronunciada).
 
-Your agent asks the user to say a sentence. `TurnScorer` keeps the audio of the user's turn and tells you how well each word and each sound was pronounced. It runs on the machine the agent runs on, with 20 MB of speech models and no API key, in 30 languages, among them English, Mandarin, Japanese, Spanish, French, German, Italian, Portuguese, Russian and Korean ([full list](https://github.com/moglearn/pronunciada/blob/main/docs/LANGUAGES.md)).
+Your agent asks the user to say a sentence. `TurnScorer` keeps the audio of the user's turn and tells you how well each word and each sound was pronounced. It runs on the machine the agent runs on, with 30 MB of speech models and no API key, in 30 languages, among them English, Mandarin, Japanese, Spanish, French, German, Italian, Portuguese, Russian and Korean ([full list](https://github.com/moglearn/pronunciada/blob/main/docs/LANGUAGES.md)).
 
 ## Installation
 

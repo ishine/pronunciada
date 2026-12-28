@@ -38,15 +38,15 @@ Open source · 35 languages · runs on the device
 
 Pronunciada listens to someone read a sentence and scores each sound, each word and the whole sentence. In 163 comparisons with Azure and four other systems on recordings of real learners, it was significantly better in 128 and significantly worse in none.
 
-![Key figures: 128 significant wins and no significant loss against five other systems, 35 languages, a 20 MB model, 80 times faster than real time on a laptop CPU.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/key-figures-128-35.jpg)
+![Key figures: 128 significant wins and no significant loss against five other systems, 35 languages, a 30 MB model, 80 times faster than real time on a laptop CPU.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/key-figures-128-35.jpg)
 
 ## What is in this repository
 
-Pronunciada listens with [Ciada](https://github.com/moglearn/ciada), our forced aligner, and an add-on of its own that was taught by [ZIPA](https://huggingface.co/anyspeech/zipa-small-crctc-500k). This repository holds the add-on and the small models that score what it hears:
+Pronunciada listens with [Ciada](https://github.com/moglearn/ciada), our forced aligner, and an add-on of its own that is made from [ZIPA](https://huggingface.co/anyspeech/zipa-small-crctc-500k). This repository holds the add-on and the small models that score what it hears:
 
 | Folder | Contents |
 | --- | --- |
-| `addon.onnx` | The add-on (10 MB). It reads the output of Ciada's speech model and works out how each sound was said. |
+| `addon.onnx` | The add-on (20 MB). It reads the output of Ciada's speech model and works out how each sound was said. |
 | `adapters/` | One output adapter per language. It corrects the speech model's systematic confusions for that language. |
 | `calib/` | Gradient-boosted calibrators that turn the acoustic evidence into acceptance probabilities for phonemes, words and sentences. |
 | `prosody/` | Mandarin tone and word stress models (ONNX). |
@@ -144,12 +144,12 @@ A dictionary and the sound rules of each language turn the text into the sounds 
 <summary><b>Our breakthroughs</b></summary>
 <br>
 
-1. **One speech model does two jobs.** Ciada was made to place sounds in time. A 10 MB add-on reads the same output to tell how each sound was said, and Ciada's own weights stay as they are. One pair of files serves every language.
+1. **One speech model does two jobs.** Ciada was made to place sounds in time. A 20 MB add-on goes on from the same layers to tell how each sound was said, and Ciada's own weights stay as they are. One pair of files serves every language.
 2. **The text side runs on rules.** A dictionary and the sound rules of each language say which sounds a sentence calls for and which alternatives a native speaker may use. No neural network is involved, so every expected sound can be traced to a dictionary entry or a rule.
 3. **Every sound gets three explanations.** The standard method only asks how well the expected sound fits. Pronunciada also asks whether another sound fits better and whether the sound is missing. On the overall test of real learner speech, ZIPA with the standard method scores 0.621 and Pronunciada 0.840.
 4. **Known mistakes are planted in native speech.** Recordings of learners marked by experts exist for only a few languages. For the other languages a native recording is scored against a text with one word changed, so the place of the mistake is known. That made it possible to fit and test the languages nobody has marked.
 5. **Tone and stress come from a model that has no symbols for them.** The speech model only writes down sounds. Small models read tone, stress and length from its inner layers and from the pitch of the voice.
-6. **The speech model went from 260 MB to 20 MB.** Version 1.1.5 stored ZIPA in 52 MB by keeping its weights in 4 and 8 bits. Now the add-on gives ZIPA's answers from what Ciada hears. It was taught on open recordings in all ten core languages.
+6. **The speech model went from 260 MB to 30 MB.** Version 1.1.5 stored ZIPA in 52 MB by keeping its weights in 4 and 8 bits. Now Ciada and the 20 MB add-on take its place.
 
 </details>
 
