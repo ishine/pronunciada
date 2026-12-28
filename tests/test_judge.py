@@ -85,7 +85,7 @@ def test_a_single_word_is_read_by_the_single_word_network(tts, monkeypatch):
     sc = pronunciada.Scorer("en", threads=2)
     assert sc.score(tts("Water."), "Water").words[0].prob > 0.5
     assert sc.score(tts(TEXT), TEXT)
-    assert seen == ["single.onnx", "english.onnx"]
+    assert seen == ["single.onnx", "second/single.onnx", "english.onnx", "second/english.onnx"]
 
 
 def test_a_word_that_was_not_said_goes_down():

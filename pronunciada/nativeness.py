@@ -59,6 +59,14 @@ def penalty(u: float, start: float, width: float, max_points: float) -> float:
     return float(max_points * np.clip((start - u) / width, 0.0, 1.0))
 
 
+def learner_step(u: float, sounds: float, a: dict) -> float:
+    """What the second model (config "learner_accent") adds to the 0-1 sentence total. It was taught on rated
+    learners as well, so it also tells a strong accent from a light one. u: its score in units of the language's
+    native speakers. sounds: the mean log-odds of the sentence's sounds, brought to the same kind of units."""
+    z = (sounds - a["median"]) / a["spread"]
+    return float(a["accent"] * np.clip(u, -30.0, 1.0) / 8.0 + a["sounds"] * np.clip(z, -6.0, 1.0))
+
+
 def load(name: str | None, calib_dir=None) -> Nativeness | None:
     if not name or os.environ.get("PRONUNCIADA_NATIVENESS", "1") == "0":
         return None

@@ -25,7 +25,8 @@ def test_a_long_recording_is_heard_as_its_parts():
     lp, layers = m.posteriors_from_features(m._features(np.tile(one, n)), return_embeddings=True)
     assert len(lp) > MAX_ROWS and all(len(v) == len(lp) for v in layers.values())
     assert np.allclose(np.exp(lp).sum(1), 1, atol=1e-3)
-    said = [t for t, *_ in m.greedy(m.posteriors(one))]
+    k = 19 * 16000 // len(one)              # as many repeats as fit into one window
+    said = [t for t, *_ in m.greedy(m.posteriors(np.tile(one, k)))]
     heard = [t for t, *_ in m.greedy(lp)]
-    assert len(said) > 5
-    assert abs(len(heard) - n * len(said)) <= n + 2
+    assert len(said) > 5 * k
+    assert abs(len(heard) - n * len(said) / k) <= n + 2

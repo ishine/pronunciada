@@ -156,6 +156,9 @@ class Scorer:
         nv = cfg.get("nativeness", {})
         self.nativeness_adjust = nv.get("langs", {}).get(self.lang)      # None: the total is not adjusted
         self.nativeness = _NV.load(nv.get("model"), calib_dir)
+        la = cfg.get("learner_accent", {})
+        self.learner_adjust = la.get("langs", {}).get(self.lang)
+        self.learner_accent = _NV.load(la.get("model"), calib_dir) if self.learner_adjust else None
         # Mandarin: one score per character, SyllableResult.prob (pronunciada/char_score.py)
         from . import char_score as _CS
 
@@ -193,13 +196,15 @@ class Scorer:
         extra_layers = {k.split(".")[0] for k in (self.sentence_proj or {}).get("layers", [])}
         if self.judge:
             extra_layers |= {k for k, _ in _J.LAYERS}
+        if self.learner_accent is not None:
+            extra_layers |= set(self.learner_accent.layers)
         if self.seq_head is not None:
             extra_layers |= set(self.seq_head.layers)
         if want_emb and extra_layers - {"enc1", "enc3", "enc5", "final"}:
             want_emb = sorted(extra_layers)      # round 19: stacks beyond the round-5 outputs
         if want_emb and delivery is True and os.environ.get("PRONUNCIADA_ALL_LAYERS") == "1":
             want_emb = "all"                     # training extraction: every encoder stack
-        self.am = AcousticModel(threads, embeddings=want_emb)       # the models themselves are shared by all scorers
+        self.am = AcousticModel(threads, embeddings=want_emb, second=self.judge)       # the models themselves are shared by all scorers
         self._word_layers = tuple(sorted(set(
             (["enc1"] if delivery is True else []) + list((self.word_score_proj or {}).get("layers", [])))))
         self.universal_name = cfg["universal_sound_model"]
@@ -664,6 +669,8 @@ class Scorer:
                     sent = dict(cache["sent"])
                     sent["reg_total"] = np.clip(np.asarray(sent["reg_total"], np.float64) - pen, 0.0, 10.0)
                     cache["sent"] = sent
+        if self.learner_accent is not None and not _second:
+            cache["learner_u"] = self.learner_accent.u(pooled, self.lang)
         cache["phone_vec"] = phone_vec
         cache["emb"] = emb              # round 4 coaching: attribute heads read the activations (no score uses it)
         cache["contrast_ev"] = contrast_ev  # round 17: per-contrast head evidence (coaching)
@@ -1276,6 +1283,14 @@ class Scorer:
             scores = _sentence_recal(self.sent_recal, scores, [sy.tone_prob for w in words for sy in w.syllables])
         if jd is not None:
             scores = _J.sentence_grades(scores, jd["sentence"], self.lang)
+            if c.get("learner_u") is not None and len(words) > 1:
+                from . import nativeness as _NV
+
+                p5 = _J.mix(C.sigmoid(C.blend_logit(c["s_zl"], np.minimum(c["s_zs"], c["s_zl"]), 0.5)),
+                            jd["sound"] - _J.stricter("sound", self.lang, self.tier), 0.0, _J.weight(self.lang))
+                p5 = np.clip(p5, 1e-4, 1 - 1e-4)
+                scores["total"] = float(np.clip(scores["total"] + _NV.learner_step(
+                    c["learner_u"], float(np.mean(np.log(p5 / (1 - p5)))), self.learner_adjust), 0.0, 1.0))
             if _J.GRADES.get(self.lang):
                 flu = scores["fluency"]
             if self.lang == "zh":

@@ -330,6 +330,8 @@ def pool_embeddings(emb: dict | None, ev) -> dict | None:
     segs, _ = speech_segments(s, e)
     out = {}
     for k, v in emb.items():
+        if k.startswith("second."):              # read by the scoring networks only (acoustic.SECOND)
+            continue
         v = np.asarray(v, dtype=np.float32)
         m = speech_mask(len(v), segs)
         x = v[m] if m.sum() >= 2 else v
