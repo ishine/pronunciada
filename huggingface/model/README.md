@@ -36,9 +36,9 @@ Open source · 35 languages · runs on the device
 
 [Website](https://pronunciada.dev) · [GitHub](https://github.com/moglearn/pronunciada) · [PyPI](https://pypi.org/project/pronunciada/) · [Benchmarks](https://pronunciada.dev/benchmarks/)
 
-Pronunciada listens to someone read a sentence and scores each sound, each word and the whole sentence. In 163 comparisons with Azure and four other systems on recordings of real learners, it was significantly better in 120 and significantly worse in none.
+Pronunciada listens to someone read a sentence and scores each sound, each word and the whole sentence. In 163 comparisons with Azure and four other systems on recordings of real learners, it was significantly better in 119 and significantly worse in none.
 
-![Key figures: 120 significant wins and no significant loss against five other systems, 35 languages, a 31 MB model, 86 times faster than real time on a laptop CPU.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/key-figures-ciada.jpg)
+![Key figures: 119 significant wins and no significant loss against five other systems, 35 languages, a 31 MB model, 327 times faster than real time in batches on a laptop CPU.](https://raw.githubusercontent.com/moglearn/pronunciada/main/docs/assets/key-figures-ciada.jpg)
 
 ## What is in this repository
 
@@ -118,16 +118,17 @@ Pronunciada runs on the device. No server is involved and the recording never le
 
 | | Size on disk | Memory | Time per sentence |
 | --- | ---: | ---: | ---: |
-| **Pronunciada** | **114 MB** | **0.42 GB** | **39 ms** |
+| **Pronunciada** | **114 MB** | **0.45 GB** | **34 ms** |
 | OpenPronounce distilled | 396 MB | 1.43 GB | 129 ms |
 | OpenPronounce | 2,603 MB | 3.77 GB | 725 ms |
 
 Size on disk is everything a system needs. For Pronunciada that is the package with all 35 languages, and Ciada. Only the languages in use are loaded. Times are for the first 200 speechocean762 test sentences, 3.4 seconds long on average, on an Apple M3 Pro with six CPU threads.
 
-- With one CPU thread the same sentences take 78 ms.
+- With one CPU thread the same sentences take 66 ms.
+- `score_many` scores many recordings at once. On the same laptop that is 327 times faster than real time, and one at a time it is 97 times.
 - In an app on an iPhone 17 Pro Max an earlier version took 84 ms per sentence, 39 times faster than real time ([how it was measured](https://github.com/moglearn/pronunciada/blob/main/docs/CPP_PHONE_MEASUREMENT.md)).
 - An 11-second recording took half a second in a phone's browser.
-- A request to Azure for a nine-second sentence took 2.34 seconds. Version 1.6.0 scored a sentence of that length in 0.23 seconds on one CPU thread.
+- A request to Azure for a nine-second sentence took 2.34 seconds. Pronunciada scores a sentence of that length in 0.24 seconds on one CPU thread.
 - How the add-on was made and tested is in [results/addon.md](https://github.com/moglearn/pronunciada/blob/main/results/addon.md).
 
 ## How it works

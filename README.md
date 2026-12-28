@@ -29,7 +29,7 @@ https://github.com/user-attachments/assets/4ee4bb96-5a3f-40f0-aa7a-69de84f8182f
 <picture>
   <source media="(max-width: 558px), (min-width: 768px) and (max-width: 832px)" srcset="docs/assets/readme-metrics-ciada-compact.jpg">
   <source media="(max-width: 1160px)" srcset="docs/assets/readme-metrics-ciada-medium.jpg">
-  <img src="docs/assets/readme-metrics-ciada.jpg" width="100%" alt="120 significant wins and no significant losses on learner speech. First for sentence accuracy among the systems we tested on speechocean762 and OMPAL. 86 times real time on an Apple M3 Pro CPU.">
+  <img src="docs/assets/readme-metrics-ciada.jpg" width="100%" alt="119 significant wins and no significant losses on learner speech. First for sentence accuracy among the systems we tested on speechocean762 and OMPAL. 327 times real time with many recordings at once on an Apple M3 Pro CPU.">
 </picture>
 
 ## Accuracy
@@ -38,7 +38,7 @@ We ranked seven systems in English and four in Mandarin by how closely their sen
 
 <picture>
   <source media="(max-width: 660px), (min-width: 768px) and (max-width: 920px)" srcset="docs/assets/chart-headtohead-ciada-compact.png">
-  <img src="docs/assets/chart-headtohead-ciada.png" width="100%" alt="Significant wins out of comparisons on learner speech. OpenPronounce 37 of 58, Azure 22 of 29, OpenPronounce distilled 17 of 27, TonePerfect 18 of 19, Chivox 17 of 18, Lingolix 9 of 12. Of 163 tests, 120 were wins, 43 showed no significant difference and none were losses.">
+  <img src="docs/assets/chart-headtohead-ciada.png" width="100%" alt="Significant wins out of comparisons on learner speech. OpenPronounce 37 of 58, Azure 22 of 29, OpenPronounce distilled 16 of 27, TonePerfect 18 of 19, Chivox 17 of 18, Lingolix 9 of 12. Of 163 tests, 120 were wins, 43 showed no significant difference and none were losses.">
 </picture>
 
 <details>
@@ -96,14 +96,14 @@ In a [controlled test](results/azure_swap.md#what-was-tested), we changed one so
 
 ### Size and speed
 
-Median time per sentence was **39 ms** on an [Apple M3 Pro](results/speed_2026-12-28.md). An earlier version took **84 ms** on an [iPhone 17 Pro Max](docs/CPP_PHONE_MEASUREMENT.md#an-iphone-measured-5-december-2026). On the same laptop CPU, Pronunciada ran **18× as fast** as OpenPronounce and takes **95% less disk space**.
+Median time per sentence was **34 ms** on an [Apple M3 Pro](results/speed_2026-12-28.md), which is 97 times real time. With many recordings at once, the same laptop scores speech at **327 times** real time. An earlier version took **84 ms** on an [iPhone 17 Pro Max](docs/CPP_PHONE_MEASUREMENT.md#an-iphone-measured-5-december-2026). On the same laptop CPU, Pronunciada ran **21× as fast** as OpenPronounce and takes **95% less disk space**.
 
 <details>
 <summary>CPU timing, memory and disk use</summary>
 
 | System | Files on disk | Peak memory | Median time |
 | --- | ---: | ---: | ---: |
-| **Pronunciada** | **114 MB** | **0.42 GB** | **39 ms** |
+| **Pronunciada** | **114 MB** | **0.45 GB** | **34 ms** |
 | OpenPronounce distilled | 396 MB | 1.43 GB | 129 ms |
 | OpenPronounce | 2,603 MB | 3.77 GB | 725 ms |
 
@@ -127,7 +127,7 @@ Save [score.py](docs/examples/score.py) beside the MP3 and run `python score.py`
   <source media="(prefers-reduced-motion: reduce) and (max-width: 579px), (prefers-reduced-motion: reduce) and (min-width: 768px) and (max-width: 849px)" srcset="docs/assets/readme-terminal-ciada-compact.png">
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-terminal-ciada.png">
   <source media="(max-width: 579px), (min-width: 768px) and (max-width: 849px)" srcset="docs/assets/readme-terminal-ciada-compact.gif">
-  <img src="docs/assets/readme-terminal-ciada.gif" width="100%" alt="Running score.py on the learner recording prints the terminal report. Sentence 71%, accuracy 8.0/10, fluency 8.8/10. The word float scores 21%. Its sounds score /f/ 87%, /l/ 19%, /oʊ/ 22% and /t/ 90%.">
+  <img src="docs/assets/readme-terminal-ciada.gif" width="100%" alt="Running score.py on the learner recording prints the terminal report. Sentence 71%, accuracy 8.0/10, fluency 8.8/10. The word float scores 21%. Its sounds score /f/ 87%, /l/ 19%, /oʊ/ 22% and /t/ 89%.">
 </picture>
 
 <details>
@@ -146,7 +146,7 @@ for phone in word.phones:
     print(phone.ipa, round(phone.prob, 2))
 ```
 
-Reuse the same `Scorer` across recordings. [`prob`](docs/SCORES.md) estimates the chance that a rater would accept the pronunciation. *float* is below 0.5, so it counts as mispronounced, and its lowest sound is the missing /l/.
+Reuse the same `Scorer` across recordings. To score a folder of them, [`score_many`](docs/SETTINGS.md#threads-and-processes) runs several at a time. [`prob`](docs/SCORES.md) estimates the chance that a rater would accept the pronunciation. *float* is below 0.5, so it counts as mispronounced, and its lowest sound is the missing /l/.
 
 </details>
 
@@ -158,7 +158,7 @@ Reuse the same `Scorer` across recordings. [`prob`](docs/SCORES.md) estimates th
 
 Dictionaries and [language rules](pronunciada/text/) tell the [aligner](pronunciada/align.py) which variations to allow. In the example above, *was* can have a full or reduced vowel, but *float* needs the /l/. [Calibration](docs/SCORES.md) combines sound evidence with cues like stress and tone to estimate what a human rater would accept. A [second network](results/judge.md) (2 MB) looks at the recording around each sound again, and the two estimates are averaged.
 
-On our [six-language benchmark](results/learner_benchmark.md#overall-multilingual-score-as-published-six-languages-without-l3hk), Pronunciada ranked **84.4%** of recording pairs correctly on average, compared with **62.1%** for ZIPA alone.
+On our [six-language benchmark](results/learner_benchmark.md#overall-multilingual-score-as-published-six-languages-without-l3hk), Pronunciada ranked **84.3%** of recording pairs correctly on average, compared with **62.1%** for ZIPA alone.
 
 ## Languages
 

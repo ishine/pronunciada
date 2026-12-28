@@ -35,6 +35,15 @@ def test_few_recordings_stay_in_this_process(monkeypatch):
     assert a.words[0].text == "good"
 
 
+def test_results_are_small():
+    import pickle
+
+    (a,) = pronunciada.score_many([(clip(1), "good morning")])
+    assert len(pickle.dumps(a)) < 50_000
+    with pytest.raises(ValueError):
+        a.contrast(0, 0)
+
+
 def test_workers_must_be_positive():
     with pytest.raises(ValueError):
         pronunciada.score_many([], workers=0)

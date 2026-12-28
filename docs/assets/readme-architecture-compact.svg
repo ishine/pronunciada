@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="696" height="925" viewBox="0 0 696 925" role="img">
 <title>Pronunciada scoring architecture</title>
-<desc>ZIPA and a language adapter estimate sound probabilities. A dictionary and language rules give allowed pronunciations. CTC alignment and prosody both inform the scores for sounds, words and sentences.</desc>
+<desc>Ciada, the add-on and a language adapter estimate sound probabilities. A dictionary and language rules give allowed pronunciations. CTC alignment and prosody both inform the scores for sounds, words and sentences.</desc>
 
 <style>
     path {shape-rendering:geometricPrecision}

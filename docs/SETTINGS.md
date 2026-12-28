@@ -5,7 +5,7 @@ when a `Scorer` is created or a recording is scored.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `PRONUNCIADA_MAX_AUDIO_S` | `120` | Longest recording accepted, in seconds. Memory grows with length: about 0.4 GB at 10 s, 0.9 GB at one minute and 2.4 GB at two. `0` removes the limit. |
+| `PRONUNCIADA_MAX_AUDIO_S` | `120` | Longest recording accepted, in seconds. Memory grows with length: about 0.4 GB at 10 s, 1.1 GB at one minute and 2.8 GB at two. `0` removes the limit. |
 | `PRONUNCIADA_CARRIER` | unset | `1` extends the lone-word fix from French to English, German, Spanish, Italian, Russian, Japanese and Mandarin ([results/shortword_carriers.md](../results/shortword_carriers.md)); `0` turns it off everywhere. |
 | `PRONUNCIADA_NOT_HEARD` | on | `0` turns off the rule that scores a recording with no speech as 0 ([AUDIO_CHECK.md](AUDIO_CHECK.md)). |
 | `PRONUNCIADA_WORD_LONE` | on | `0` scores a single-word prompt with the sentence-trained word model, as before 1.3 ([results/shortword_lone.md](../results/shortword_lone.md)). |
@@ -26,7 +26,7 @@ published figures were all measured with them unset.
   they start. `import pronunciada` sets it. If your program imports `onnxruntime` first, set it yourself.
 - One `Scorer` can be used from several threads. Calls give the same results as one after the other.
 - For many recordings use `score_many`. It starts several processes and scores the recordings side by side, which is
-  about four times as fast on a laptop as one after the other ([results/speed_2026-12-28.md](../results/speed_2026-12-28.md)):
+  more than three times as fast on a laptop as one after the other ([results/speed_2026-12-28.md](../results/speed_2026-12-28.md)):
 
   ```python
   from pronunciada import score_many
@@ -38,8 +38,9 @@ published figures were all measured with them unset.
   ```
 
   A recording that cannot be scored gives its exception in the list, and the others go on. `workers=` sets how many
-  recordings are scored at a time. The default is one for each core, at most 16. Every two take about 0.5 GB of memory.
-  To mix languages, give `(audio, text, lang)`.
+  recordings are scored at a time. The default is one for each core, at most 16. Every two take up to 0.6 GB of memory.
+  To mix languages, give `(audio, text, lang)`. The results are without the evidence that `rescore` and
+  `result.contrast()` read, so that a long list fits in memory. Use `Scorer.score` where you need those.
 - The same recording gives the same numbers every time on one machine with the same `threads=`. The
   speech models compute in 8 bits, so another thread count or another CPU rounds differently. Set `threads=` where
   a test compares exact scores, and leave a margin around a pass mark.

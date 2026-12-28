@@ -16,9 +16,10 @@ def score_many(items: Iterable, lang: str = "en", strictness: float = 0.5, *, wo
     items: (audio, text) pairs, or (audio, text, lang) to mix languages. Paths are best as audio, because arrays
         are copied to the other processes. `kw` goes to Scorer().
     Returns one result per item, in order: the SentenceResult that score() gives, or the exception that item
-    raised. A bad file does not stop the rest.
+    raised. A bad file does not stop the rest. The results are without the evidence that rescore() and contrast()
+    read (2 to 6 MB each), so that a long list fits in memory. Use Scorer.score() for those.
 
-    Every process scores two recordings at a time and takes about 0.5 GB. Call this under
+    Every process scores two recordings at a time and takes up to 0.6 GB. Call this under
     `if __name__ == "__main__":` in a script. With one worker the work is done in the calling process.
     """
     items = list(items)
@@ -74,7 +75,9 @@ def _one(item, lang, strictness, kw):
         if not _tuple(item) or not 2 <= len(item) <= 3:
             raise ValueError("each item must be (audio, text) or (audio, text, lang)")
         audio, text, *own = item
-        return score(audio, text, own[0] if own else lang, strictness, **kw)
+        result = score(audio, text, own[0] if own else lang, strictness, **kw)
+        vars(result).pop("_pronunciada", None)
+        return result
     except Exception as e:      # handed back in place of the result
         return e
 

@@ -134,7 +134,7 @@ def proof_points(layout):
             "sentence accuracy on<br>speechocean762 &amp; OMPAL",
             "real time in batches<br>on an M3 Pro CPU",
         ),
-        "compact": ("significant<br>wins &amp; losses", "speechocean762<br>&amp; OMPAL", "real time in batches<br>on M3 Pro CPU"),
+        "compact": ("significant<br>wins &amp; losses", "speechocean762<br>&amp; OMPAL", "real time<br>in batches"),
     }
     numbers = (f"{wins}–{len(losses)}", "#1", f"{speed}<small>×</small>")
     cells = "".join(

@@ -97,7 +97,7 @@ sentence 0.71  (3.1 s)
   day          0.98  d 1.00 eɪ 0.99
   for          0.98  f 0.99 ɔ 0.99 ɹ 0.99
   a            0.98  ɪ 0.97
-  float        0.21  f 0.87 l 0.19 oʊ 0.22 t 0.90
+  float        0.21  f 0.87 l 0.19 oʊ 0.22 t 0.89
 ```
 
 The recording is a learner from the speechocean762 test set. The annotators marked the /l/ of "float" as dropped.

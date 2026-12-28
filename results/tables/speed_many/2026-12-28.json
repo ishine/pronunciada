@@ -1,0 +1,43 @@
+{
+ "version": "2.0.0",
+ "machine": "Apple M3 Pro",
+ "date": "2026-12-28",
+ "runs": [
+  {
+   "workers": 1,
+   "recordings": 600,
+   "audio_s": 2105.6,
+   "seconds": 46.04,
+   "times_real_time": 45.7,
+   "sum_of_scores": 523.949281,
+   "largest_process_mb": 488
+  },
+  {
+   "workers": 2,
+   "recordings": 2500,
+   "audio_s": 9688.6,
+   "seconds": 113.39,
+   "times_real_time": 85.4,
+   "sum_of_scores": 2040.505359,
+   "largest_process_mb": 603
+  },
+  {
+   "workers": 6,
+   "recordings": 2500,
+   "audio_s": 9688.6,
+   "seconds": 42.27,
+   "times_real_time": 229.2,
+   "sum_of_scores": 2040.505359,
+   "largest_process_mb": 603
+  },
+  {
+   "workers": 12,
+   "recordings": 2500,
+   "audio_s": 9688.6,
+   "seconds": 29.64,
+   "times_real_time": 326.9,
+   "sum_of_scores": 2040.505359,
+   "largest_process_mb": 603
+  }
+ ]
+}

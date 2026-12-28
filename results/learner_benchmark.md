@@ -25,13 +25,13 @@ Pronunciada now listens with Ciada and an add-on of 20 MB in place of the 52 MB 
 `pronunciada-q4` was scored again, every recording from scratch, the L3HK recordings on another computer with the same files. The outputs
 of the other systems are the ones from before. The full 260 MB model was not scored again.
 
-**Across all tables:** of the 163 comparisons with the five other systems, 120 are significantly better, 43 level and none
+**Across all tables:** of the 163 comparisons with the five other systems, 119 are significantly better, 44 level and none
 significantly worse (128, 35 and 0 in 1.6.0).
 
 | system | better / level / worse in 1.6.0 | now |
 |---|---:|---:|
 | OpenPronounce | 43 / 15 / 0 | 37 / 21 / 0 |
-| OpenPronounce distilled | 21 / 6 / 0 | 17 / 10 / 0 |
+| OpenPronounce distilled | 21 / 6 / 0 | 16 / 11 / 0 |
 | Azure | 22 / 7 / 0 | 22 / 7 / 0 |
 | TonePerfect | 17 / 2 / 0 | 18 / 1 / 0 |
 | Chivox | 16 / 2 / 0 | 17 / 1 / 0 |
@@ -39,21 +39,25 @@ significantly worse (128, 35 and 0 in 1.6.0).
 
 | test | 1.6.0 | now |
 |---|---:|---:|
-| overall score, six languages (ZIPA alone 0.621) | 0.840 | 0.844 |
+| overall score, six languages (ZIPA alone 0.621) | 0.840 | 0.843 |
 | English sentence accuracy, Pearson (speechocean762) | 0.801 | 0.814 |
 | English sounds, Pearson (speechocean762) | 0.698 | 0.741 |
 | Mandarin sentence accuracy, Pearson (OMPAL) | 0.696 | 0.717 |
 | Mandarin characters with any error, AUC (OMPAL) | 0.891 | 0.902 |
 | English marked sounds, AUC (L2-ARCTIC) | 0.773 | 0.753 |
 | English marked sounds, AUC (EpaDB) | 0.754 | 0.747 |
-| English stories, native or learner, AUC (LeaP) | 0.866 | 0.777 |
-| German stories, native or learner, AUC (LeaP) | 0.912 | 0.939 |
-| Spanish sentences, native or learner, AUC (Heroico) | 0.777 | 0.732 |
+| English stories, native or learner, AUC (LeaP) | 0.866 | 0.774 |
+| German stories, native or learner, AUC (LeaP) | 0.912 | 0.937 |
+| Spanish sentences, native or learner, AUC (Heroico) | 0.777 | 0.735 |
 
 The recordings were scored several times while the add-on was made. An earlier add-on of 10 MB lost one comparison significantly, French
 learners from Hong Kong against OpenPronounce (0.503 against 0.579, p = 0.004), and was replaced by the 20 MB one. The new
 sentence grades of German, French, Spanish and Italian have a part for a learner's accent, fitted on 227 L3HK learners who
 are not in the test.
+
+The add-on file was made faster on the same day, which moves a sound's score by 0.0002 on average, and everything was scored
+once more. The table has those figures. No test moved by more than 0.005, and one comparison went from a significant win to level: English
+stories against OpenPronounce distilled, averaged over the prompts (p = 0.058, 0.042 before).
 
 ## Added on 25 December 2026: version 1.6.0
 

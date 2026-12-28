@@ -9,10 +9,12 @@ Each release has full notes, with the measurements behind every change, on the
   that comes with the package replace the 52 MB model, and the word and sound times are Ciada's. Nothing is downloaded at run
   time any more. `PRONUNCIADA_PRECISION` and `PRONUNCIADA_CACHE` have no effect, and `precision="fp32"` or `"fp16"` is an
   error that says so (`results/addon.md`).
-- Agreement with human graders is closer: English sounds 0.741 (0.698 in 1.6.0) and words 0.715 (0.672), Mandarin sentences 0.717
-  (0.696). The average over six languages is 84.4 % (84.0 %). Of 163 comparisons with other tools 120 are significantly better and
+- `score_many()` scores a list of recordings several at a time (`docs/SETTINGS.md`). On a laptop that is 327 times real time.
+  One recording at a time is faster too, 34 ms for a sentence where 1.6.0 took 44 (`results/speed_2026-12-28.md`).
+- Agreement with human graders is closer: English sounds 0.741 (0.698 in 1.6.0) and words 0.716 (0.672), Mandarin sentences 0.717
+  (0.696). The average over six languages is 84.3 % (84.0 %). Of 163 comparisons with other tools 119 are significantly better and
   none significantly worse (128 and none in 1.6.0). Marked sounds of English learners are found a little less well (L2-ARCTIC
-  0.753, 0.773 before), and native English speakers are told from learners less well in one test (LeaP, 0.777, 0.866 before).
+  0.753, 0.773 before), and native English speakers are told from learners less well in one test (LeaP, 0.774, 0.866 before).
 - Of the 25 languages read by spelling rules, 18 catch more of the slightly wrong sounds. Catalan, Polish and Bulgarian catch fewer
   (`results/extended_languages.md`).
 - Prompts of one word have a scoring network of their own in the first ten languages except Mandarin. On recordings by speakers it has
