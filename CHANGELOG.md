@@ -14,7 +14,8 @@ Each release has full notes, with the measurements behind every change, on the
 - Agreement with human graders is closer: English sounds 0.741 (0.698 in 1.6.0) and words 0.716 (0.672), Mandarin sentences 0.717
   (0.696). The average over six languages is 84.3 % (84.0 %). Of 163 comparisons with other tools 119 are significantly better and
   none significantly worse (128 and none in 1.6.0). Marked sounds of English learners are found a little less well (L2-ARCTIC
-  0.753, 0.773 before), and native English speakers are told from learners less well in one test (LeaP, 0.774, 0.866 before).
+  0.753, 0.773 before), and native speakers are told from learners less well in two tests (LeaP's
+  English stories 0.774, 0.866 before, and Heroico's Spanish sentences 0.735, 0.777 before).
 - Of the 25 languages read by spelling rules, 18 catch more of the slightly wrong sounds. Catalan, Polish and Bulgarian catch fewer
   (`results/extended_languages.md`).
 - Prompts of one word have a scoring network of their own in the first ten languages except Mandarin. On recordings by speakers it has

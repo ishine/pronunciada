@@ -38,7 +38,7 @@ We ranked seven systems in English and four in Mandarin by how closely their sen
 
 <picture>
   <source media="(max-width: 660px), (min-width: 768px) and (max-width: 920px)" srcset="docs/assets/chart-headtohead-ciada-compact.png">
-  <img src="docs/assets/chart-headtohead-ciada.png" width="100%" alt="Significant wins out of comparisons on learner speech. OpenPronounce 37 of 58, Azure 22 of 29, OpenPronounce distilled 16 of 27, TonePerfect 18 of 19, Chivox 17 of 18, Lingolix 9 of 12. Of 163 tests, 120 were wins, 43 showed no significant difference and none were losses.">
+  <img src="docs/assets/chart-headtohead-ciada.png" width="100%" alt="Significant wins out of comparisons on learner speech. OpenPronounce 37 of 58, Azure 22 of 29, OpenPronounce distilled 16 of 27, TonePerfect 18 of 19, Chivox 17 of 18, Lingolix 9 of 12. Of 163 tests, 119 were wins, 44 showed no significant difference and none were losses.">
 </picture>
 
 <details>
@@ -69,12 +69,12 @@ The [overall score](results/learner_benchmark.md#overall-multilingual-score-as-p
 
 | System | Languages | Pronunciada | Other system |
 | --- | ---: | ---: | ---: |
-| OpenPronounce | 5 | **0.852** | 0.674 |
+| OpenPronounce | 5 | **0.851** | 0.674 |
 | OpenPronounce distilled | 1 | **0.860** | 0.828 |
 | Azure | 3 | **0.799** | 0.681 |
 | TonePerfect | 3 | **0.799** | 0.693 |
 | Chivox | 2 | **0.832** | 0.676 |
-| Lingolix | 2 | **0.796** | 0.682 |
+| Lingolix | 2 | **0.797** | 0.682 |
 
 We left three tests on the L3HK learner recordings out of this score after seeing the results, because no system did much better than chance on them. The [score as first planned](results/learner_benchmark.md#overall-multilingual-score-as-fixed-before-the-first-run-five-languages-with-l3hk-without-l2foc) includes them, and there OpenPronounce is much closer (0.730 vs 0.665).
 
@@ -169,7 +169,7 @@ On our [six-language benchmark](results/learner_benchmark.md#overall-multilingua
 
 These ten have their own dictionaries and models. Add Mandarin and Japanese with `pip install "pronunciada[all]"`.
 
-**25 more languages** are read by spelling rules: Arabic, Bulgarian, Catalan, Croatian, Czech, Danish, Dutch, Filipino, Finnish, Greek, Hebrew, Hindi, Hungarian, Indonesian, Malay, Norwegian, Polish, Romanian, Slovak, Swahili, Swedish, Thai, Turkish, Ukrainian and Vietnamese. On native speech with planted mistakes they [caught 85 to 98% of the wrong words](results/extended_languages.md) with 5% false alarms.
+**25 more languages** are read by spelling rules: Arabic, Bulgarian, Catalan, Croatian, Czech, Danish, Dutch, Filipino, Finnish, Greek, Hebrew, Hindi, Hungarian, Indonesian, Malay, Norwegian, Polish, Romanian, Slovak, Swahili, Swedish, Thai, Turkish, Ukrainian and Vietnamese. On native speech with planted mistakes, version 1.6.0 [caught 85 to 98% of the wrong words](results/extended_languages.md) with 5% false alarms. Version 2.0 catches about as many on average, and fewer in Catalan, Polish and Bulgarian.
 
 <details>
 <summary>Language codes and extra features</summary>
@@ -218,7 +218,7 @@ For playback, use `word.clip_start` and `word.clip_end`. [Timing guide](docs/TIM
 ## Limits
 
 - Scoring needs a transcript. For unscripted speech, transcribe the recording first.
-- Learner benchmarks cover six languages. For Japanese, Korean, Portuguese and Russian, we use altered prompts and recordings rated by volunteers. The 20 languages read by spelling rules were tested on native speakers only.
+- Learner benchmarks cover six languages. For Japanese, Korean, Portuguese and Russian, we use altered prompts and recordings rated by volunteers. The 25 languages read by spelling rules were tested on native speakers only.
 - Russian is the weakest of the ten languages with their own models. In the altered-prompt test, one in four words with a changed sound still scored above 0.6. [Table](results/languages.md)
 - Italian double consonants and Portuguese nasal vowels remain difficult. Japanese pitch accent is not scored. [Sound-by-sound tests](results/contrast_audit.md)
 
