@@ -396,6 +396,15 @@ bool PronunciationScorer::Impl::Load(const PronunciationScorerConfig &config) {
       nat_calib_ = b.Doubles("nativeness/calibration");
       if (b.Has("nativeness/penalty")) nat_penalty_ = b.Doubles("nativeness/penalty");
     }
+    if (b.Has("learner/layers")) {
+      lrn_layers_ = b.Lines("learner/layers");
+      lrn_mu_ = b.Doubles("learner/mu");
+      lrn_sd_ = b.Doubles("learner/sd");
+      lrn_w_ = b.Doubles("learner/W");
+      lrn_b_ = b.Scalar("learner/b");
+      lrn_ref_ = b.Doubles("learner/reference");
+      lrn_step_ = b.Doubles("learner/step");
+    }
     if (b.Has("sentence_recal/scores")) {
       for (const std::string &k : b.Lines("sentence_recal/scores")) {
         recal_[k] = b.Doubles("sentence_recal/" + k);
@@ -411,6 +420,7 @@ bool PronunciationScorer::Impl::Load(const PronunciationScorerConfig &config) {
     for (const std::string &k : word_score_proj_.layers) add_key(k);
     for (const std::string &k : sentence_proj_.layers) add_key(k);
     for (const std::string &k : nat_layers_) add_key(k);
+    for (const std::string &k : lrn_layers_) add_key(k);
     if (seq_) {
       for (const std::string &k : seq_->Layers()) add_key(k);
     }
@@ -1503,6 +1513,7 @@ PronunciationResult PronunciationScorer::Impl::ScorePosteriors(
   double sent_zl = 0.0, sent_zs = 0.0;
   sentence_.Logits(srow, &sent_zl, &sent_zs);
   double sent_reg[4] = {kNaN, kNaN, kNaN, kNaN};
+  double learner_u = kNaN;
   static const char *const kHeads[4] = {"reg_accuracy", "reg_fluency", "reg_prosodic",
                                         "reg_total"};
   if (scores) {
@@ -1537,32 +1548,33 @@ PronunciationResult PronunciationScorer::Impl::ScorePosteriors(
         }
       }
     }
-    if (!nat_layers_.empty()) {
-      // how native the recording sounds, from the pooled layers
+    // How far a recording is from the language's native speakers, by a linear
+    // model on the pooled layers. False when a layer is missing.
+    auto accent = [&](const std::vector<std::string> &names, const std::vector<double> &mu,
+                      const std::vector<double> &sd, const std::vector<double> &w, double b,
+                      const std::vector<double> &ref, double *u) {
       std::vector<double> x;
-      bool all = true;
-      for (const std::string &k : nat_layers_) {
+      for (const std::string &k : names) {
         auto it = pooled.find(k);
-        if (it == pooled.end()) {
-          all = false;
-          break;
-        }
+        if (it == pooled.end()) return false;
         x.insert(x.end(), it->second.begin(), it->second.end());
       }
-      if (all) {
-        std::vector<double> z(x.size());
-        for (size_t i = 0; i != x.size(); ++i) z[i] = (x[i] - nat_mu_[i]) / nat_sd_[i];
-        double raw = 0.0;
-        for (size_t i = 0; i != z.size(); ++i) raw += z[i] * nat_w_[i];
-        double u = ((raw + nat_b_) - nat_ref_[0]) / nat_ref_[1];
-        r.nativeness = 1.0 / (1.0 + std::exp(-(nat_calib_[0] * u + nat_calib_[1])));
-        if (!nat_penalty_.empty()) {
-          double pen = nat_penalty_[2] *
-                       Clip((nat_penalty_[0] - u) / nat_penalty_[1], 0.0, 1.0);
-          if (pen > 0) sent_reg[3] = Clip(sent_reg[3] - pen, 0.0, 10.0);
-        }
+      if (x.empty()) return false;
+      double raw = 0.0;
+      for (size_t i = 0; i != x.size(); ++i) raw += (x[i] - mu[i]) / sd[i] * w[i];
+      *u = ((raw + b) - ref[0]) / ref[1];
+      return true;
+    };
+    double u = 0.0;
+    if (accent(nat_layers_, nat_mu_, nat_sd_, nat_w_, nat_b_, nat_ref_, &u)) {
+      r.nativeness = 1.0 / (1.0 + std::exp(-(nat_calib_[0] * u + nat_calib_[1])));
+      if (!nat_penalty_.empty()) {
+        double pen = nat_penalty_[2] *
+                     Clip((nat_penalty_[0] - u) / nat_penalty_[1], 0.0, 1.0);
+        if (pen > 0) sent_reg[3] = Clip(sent_reg[3] - pen, 0.0, 10.0);
       }
     }
+    if (accent(lrn_layers_, lrn_mu_, lrn_sd_, lrn_w_, lrn_b_, lrn_ref_, &u)) learner_u = u;
   }
   std::vector<double> s_zl = zl, s_zs(n);
   for (int32_t i = 0; i != n; ++i) s_zs[i] = Minimum(zs[i], zl[i]);
@@ -2007,6 +2019,19 @@ PronunciationResult PronunciationScorer::Impl::ScorePosteriors(
     if (judged) {
       static const char *kKinds[4] = {"accuracy", "fluency", "prosodic", "total"};
       for (int j = 0; j != 4; ++j) sc[j] = judge_->Grade(kKinds[j], sc[j], jd);
+      if (IsFinite(learner_u) && nw > 1) {
+        // accent and the average sound of rated learners (scorer.py, learner_step)
+        double sum = 0.0;
+        for (int32_t i = 0; i != n; ++i) {
+          double p = Sigmoid(BlendLogit(s_zl[i], Minimum(s_zs[i], s_zl[i]), 0.5));
+          p = Clip(judge_->Mix(p, jd.sound[i] - judge_->SoundShift()), 1e-4, 1 - 1e-4);
+          sum += std::log(p / (1 - p));
+        }
+        double z = (sum / n - lrn_step_[2]) / lrn_step_[3];
+        sc[3] = Clip(sc[3] + lrn_step_[0] * Clip(learner_u, -30.0, 1.0) / 8 +
+                         lrn_step_[1] * Clip(z, -6.0, 1.0),
+                     0.0, 1.0);
+      }
     }
     r.accuracy = sc[0];
     r.fluency = sc[1];

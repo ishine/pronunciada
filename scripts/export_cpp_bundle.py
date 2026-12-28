@@ -287,6 +287,12 @@ def add_judge(b: Bundle, lang: str, tier: str, data: Path) -> None:
     if J.network(lang, 1) != J.network(lang):
         b.array("judge/single_onnx", np.frombuffer((data / "judge" / J.network(lang, 1)).read_bytes(), np.uint8))
         b.scalar("judge/single_weight", J.weight(lang, 1))
+    from pronunciada.acoustic import second_session
+
+    if second_session() is not None:
+        for name, words in (("second_onnx", 2), ("second_single_onnx", 1)):
+            if words == 2 or J.network(lang, 1) != J.network(lang):
+                b.array("judge/" + name, np.frombuffer((data / "judge" / J.network(lang, words, True)).read_bytes(), np.uint8))
     b.lines("judge/layers", [k for k, _ in J.LAYERS])
     b.array("judge/scales", np.asarray([v for _, v in J.LAYERS], np.float64))
     b.lines("judge/columns", list(J.COLUMNS))
@@ -617,6 +623,18 @@ def add_scores(b: Bundle, lang: str, ck: str, cfg: dict, calib: Path) -> None:
                 adj = nv.get("langs", {}).get(lang)
                 if adj:
                     b.array("nativeness/penalty", np.array([adj["start"], adj["width"], adj["max"]], np.float64))
+    la = cfg.get("learner_accent", {})
+    step = la.get("langs", {}).get(lang)
+    if step and la.get("model") and (calib / f"{la['model']}.npz").exists():
+        with np.load(calib / f"{la['model']}.npz", allow_pickle=False) as z:
+            meta = json.loads(bytes(z["meta"]).decode("utf-8"))
+            if lang in meta["reference"]:
+                b.lines("learner/layers", meta["layers"])
+                for k in ("mu", "sd", "W"):
+                    b.array(f"learner/{k}", z[k].astype(np.float64))
+                b.scalar("learner/b", float(z["b"][0]))
+                b.array("learner/reference", np.asarray(meta["reference"][lang], np.float64))
+                b.array("learner/step", np.array([step[k] for k in ("accent", "sounds", "median", "spread")], np.float64))
     rc = calib / f"sentence_{lang}_recal.json"
     if rc.exists():
         c = json.loads(rc.read_text(encoding="utf-8"))
