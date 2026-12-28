@@ -287,6 +287,336 @@ def add_judge(b: Bundle, lang: str, tier: str, data: Path) -> None:
     if J.network(lang, 1) != J.network(lang):
         b.array("judge/single_onnx", np.frombuffer((data / "judge" / J.network(lang, 1)).read_bytes(), np.uint8))
         b.scalar("judge/single_weight", J.weight(lang, 1))
+    b.lines("judge/layers", [k for k, _ in J.LAYERS])
+    b.array("judge/scales", np.asarray([v for _, v in J.LAYERS], np.float64))
+    b.lines("judge/columns", list(J.COLUMNS))
+    b.scalar("judge/weight", J.weight(lang))
+    b.scalar("judge/word_shift", J.stricter("word", lang, tier))
+    b.scalar("judge/one_word_shift", J.stricter("word", lang, tier, 1))
+    b.array("judge/absent", np.asarray(J.ABSENT, np.float64))
+    b.scalar("judge/sound_shift", J.stricter("sound", lang, tier))
+    b.scalar("judge/tone_shift", J.stricter("tone", lang, tier))
+    b.scalar("judge/sentence_line", J.SENTENCE_LINE)
+    grades = J.GRADES.get(lang)
+    if grades:
+        b.lines("judge/grades", list(grades))
+        b.scalar("judge/grade_weight", J.GRADE_WEIGHT[lang])
+        for k, v in grades.items():
+            b.array(f"judge/grade/{k}", np.asarray(v, np.float64))
+    for k, v in J.PART_GRADES.get(lang, {}).items():
+        b.array(f"judge/part_grade/{k}", np.asarray(v, np.float64))
+    if lang in J.FULL_WEIGHT:
+        b.scalar("judge/full_weight", J.FULL_WEIGHT[lang])
+
+
+def _attr_head(b: Bundle, prefix: str, name: str, heads=None) -> None:
+    """One coaching attribute head (pronunciada/attr_heads.py): columns, standardisation, softmax layer."""
+    from pronunciada import attr_heads as AH
+
+    m = (heads or AH.shipped()).heads[name]
+    b.array(prefix + "cols", m["cols"].astype(np.int32))
+    b.array(prefix + "ctx", np.array([1 if m["ctx"] else 0], np.int32))
+    for k in ("mu", "sd", "W", "b"):
+        b.array(prefix + k, m[k].astype(np.float32))
+    b.lines(prefix + "classes", m["classes"])
+
+
+def _mlp_head(b: Bundle, prefix: str, path: Path) -> None:
+    """A sound-class head: one GELU hidden layer, or a linear softmax."""
+    with np.load(path, allow_pickle=False) as z:
+        b.lines(prefix + "classes", [str(c) for c in z["classes"].tolist()])
+        for q in ("mu", "sd", "W1", "b1", "W2", "b2", "W", "b"):
+            if q in z.files:
+                b.array(prefix + q, z[q].astype(np.float32))
+
+
+def add_length(b: Bundle, lang: str) -> None:
+    """Japanese: the length channel (pronunciada/length.py with the round-19 model of length_r19.py)."""
+    from pronunciada import attr_heads as AH
+    from pronunciada import length as L
+    from pronunciada.ja_round19 import on
+
+    par = L.params(lang)
+    if par is None:
+        return
+    if lang != "ja" or not par.get("r19"):
+        raise ValueError("the C++ core has the Japanese round-19 length model only")
+    b.text("length/lang", lang)
+    b.array("length/r19_labels", np.array([1 if on("labels") else 0], np.int32))
+    for c in ("v", "c"):
+        M = par["model"][c]
+        if "feat" not in M:
+            raise ValueError("length model: trees expected")
+        p = f"length/model/{c}/"
+        b.lines(p + "features", M["features"])
+        b.scalar(p + "init", float(M["init"]))
+        b.scalar(p + "learning_rate", float(M["learning_rate"]))
+        b.array(p + "feat", np.asarray(M["feat"], np.int32))
+        b.array(p + "thr", np.asarray(M["thr"], np.float64))
+        b.array(p + "leaf", np.asarray(M["leaf"], np.float64))
+    W = par["word"]
+    b.array("length/word/knee", np.asarray(W["knee"], np.float64))
+    b.scalar("length/word/width", float(W["width"]))
+    b.scalar("length/word/floor", float(W["floor"]))
+    H = par.get("head")
+    if H:
+        mem, cls = [], []
+        for ipa in H["members"]:
+            c = AH.labels(ipa).get("long")
+            if c is not None:
+                mem.append(ipa)
+                cls.append(c)
+        b.lines("length/head/members", mem)
+        b.lines("length/head/member_class", cls)
+        _attr_head(b, "length/head/attr/", "long")
+
+
+def add_carriers(b: Bundle, lang: str) -> None:
+    """The short native recordings a short clip is heard after (pronunciada/audio.py carriers): French
+    always; the opt-in languages when the scorer is created with lead_in = 1 (carrier/opt_in)."""
+    from pronunciada import audio as AU
+
+    cars = AU.carriers(lang, opt_in=True)
+    b.array("carrier/count", np.array([len(cars)], np.int32))
+    if not cars:
+        return
+    b.array("carrier/opt_in", np.array([int(lang not in AU.CARRIER_LANGS)], np.int32))
+    b.scalar("carrier/max_speech_s", float(AU.CARRIER_MAX_SPEECH_S))
+    b.scalar("carrier/gap_s", float(AU.CARRIER_GAP_S))
+    for k, c in enumerate(cars):
+        b.array(f"carrier/{k}", np.asarray(c, np.float32))
+
+
+def add_lang_identity(b: Bundle, lang: str) -> None:
+    """The language-specific identity channels of round 19: German (knee factor), Korean (a word
+    log-odds change that also reads the extra-sound evidence), Japanese (the word step), and the
+    German word recalibration."""
+    calib = data_file("calib")
+    from pronunciada import word_lone as WO
+
+    lone = WO.params(lang)            # the word model of a one-word prompt (pronunciada/word_lone.py)
+    if lone is not None:
+        b.lines("word_lone/features", list(lone["features"]))
+        b.array("word_lone/mu", np.asarray(lone["mu"], np.float64))
+        b.array("word_lone/sd", np.asarray(lone["sd"], np.float64))
+        b.array("word_lone/len", np.asarray(lone["len"]["w"], np.float64))
+        b.array("word_lone/str", np.asarray(lone["str"]["w"], np.float64))
+        b.scalar("word_lone/len_b", float(lone["len"]["b"]))
+        b.scalar("word_lone/str_b", float(lone["str"]["b"]))
+        b.scalar("word_lone/clip", float(lone["clip"]))
+    from pronunciada import sound_lone as SO
+
+    lone = SO.params(lang)            # and its sound model (pronunciada/sound_lone.py)
+    if lone is not None:
+        b.lines("sound_lone/features", list(lone["features"]))
+        for k in ("mu", "sd"):
+            b.array(f"sound_lone/{k}", np.asarray(lone[k], np.float64))
+        for k in ("len", "str"):
+            b.array(f"sound_lone/{k}", np.asarray(lone[k]["w"], np.float64))
+            b.scalar(f"sound_lone/{k}_b", float(lone[k]["b"]))
+        b.scalar("sound_lone/clip", float(lone["clip"]))
+        b.scalar("sound_lone/shift", float(lone.get("shift", 0.0)))
+    if lang == "de":
+        _mlp_head(b, "lang_id/", data_file("coach/de_identity.npz"))
+        c = json.loads((calib / "de_identity_word.json").read_text(encoding="utf-8"))
+        b.lines("lang_id/offset_classes", list(c.get("offset", {})))
+        b.array("lang_id/offset", np.asarray(list(c.get("offset", {}).values()), np.float64))
+        b.array("lang_id/knee", np.asarray(c["knee"], np.float64))
+        b.scalar("lang_id/width", float(c["width"]))
+        b.scalar("lang_id/floor", float(c["floor"]))
+        w = json.loads((calib / "word_lang" / "de.json").read_text(encoding="utf-8"))
+        if w["features"][0] != "z_word":
+            raise ValueError("word_lang/de.json: unexpected first feature")
+        b.lines("word_lang/features", w["features"][1:])
+        b.array("word_lang/coef", np.asarray(w["coef"], np.float64))
+        b.scalar("word_lang/b0", float(w["b0"]))
+        b.scalar("word_lang/clip", float(w.get("clip", 12.0)))
+        b.scalar("word_lang/oov_shift", float(w.get("oov_shift", 0.0)))
+    elif lang == "ko":
+        _mlp_head(b, "lang_id/", data_file("coach/ko_identity.npz"))
+        c = json.loads((calib / "ko_identity_word.json").read_text(encoding="utf-8"))
+        if c.get("form") != "delta" or c.get("rivals") or c.get("offset"):
+            raise ValueError("ko_identity_word.json: the C++ core has the delta form without rivals or offsets")
+        b.array("lang_id/coef", np.asarray(c["coef"], np.float64))
+        b.scalar("lang_id/cap_up", float(c.get("cap_up", float("inf"))))
+        b.scalar("lang_id/ins_c", float(c.get("ins_c", 2.0)))
+        nr = c.get("no_raise_below")
+        b.scalar("lang_id/no_raise_below", float("nan") if nr is None else float(nr))
+        b.lines("lang_id/thr_keys", list(c["thr"]))
+        b.array("lang_id/thr", np.asarray(list(c["thr"].values()), np.float64))
+    elif lang == "ja":
+        from pronunciada import word_step as WS
+
+        P = WS.params("ja")
+        if P is None:
+            return
+        _mlp_head(b, "lang_id/", data_file("coach/ja_identity.npz"))
+        cfg = P["cfg"]
+        for k in ("c0", "a_id", "k_id", "a_len", "k_len", "a_mm", "cap"):
+            b.scalar(f"word_step/{k}", float(cfg[k]))
+        for k in ("a_long", "k_long", "a_ins", "k_ins"):
+            b.scalar(f"word_step/{k}", float(cfg.get(k, 0.0)))
+        b.lines("word_step/offset_keys", list(P["offsets"]))
+        b.array("word_step/offsets", np.asarray(list(P["offsets"].values()), np.float64))
+        b.scalar("word_step/offset_global", float(P["offset_global"]))
+
+
+def add_heads(b: Bundle, lang: str) -> None:
+    """The channels that read the speech model's internal layers per sound: the round-17 contrast heads
+    (a cap on the shown sound log-odds) and the round-19 sound-identity head with its word rule."""
+    from pronunciada import attr_heads as AH
+    from pronunciada import contrast_heads as CH
+    from pronunciada import identity as ID
+
+    entries = CH.entries(lang)
+    b.array("heads/count", np.array([len(entries)], np.int32))
+    for k, e in enumerate(entries):
+        p = f"heads/{k}/"
+        b.text(p + "contrast", e["contrast"])
+        b.array(p + "cap", np.array([1 if e.get("cap") else 0], np.int32))
+        b.scalar(p + "s0", float(e["s0"]))
+        b.scalar(p + "slope", float(e["slope"]))
+        if e["contrast"] == "tense":
+            # the Korean lax / tense head; members are the sounds with a "tense" mark in the target
+            with np.load(data_file("coach/ko_tense.npz"), allow_pickle=False) as z:
+                for q in ("mu", "sd", "W", "b"):
+                    b.array(p + "tense/" + q, z[q].astype(np.float32))
+            continue
+        # the head class of each member's expected value (its articulatory label)
+        mem, cls = [], []
+        for ipa in e["members"]:
+            c = AH.labels(ipa).get(e["head"])
+            if c is not None:
+                mem.append(ipa)
+                cls.append(c)
+        b.lines(p + "members", mem)
+        b.lines(p + "member_class", cls)
+        b.text(p + "head", e["head"])
+        _attr_head(b, p + "attr/", e["head"], CH.heads_for(e))
+    add_lang_identity(b, lang)
+    add_carriers(b, lang)
+    add_length(b, lang)
+    if lang == "de" or not ID.enabled(lang):
+        return
+    H, cal = ID._head(lang), ID._cal(lang)
+    rule = ID.rule(lang)
+    p = "identity/"
+    b.lines(p + "classes", [str(c) for c in H["classes"].tolist()])
+    for q in ("mu", "sd", "W1", "b1", "W2", "b2"):
+        b.array(p + q, H[q].astype(np.float32))
+    b.lines(p + "merge", [f"{k}\t{v}" for k, v in cal.get("merge", {}).items()])
+    b.lines(p + "skip", list(cal.get("skip", ())))
+    sd = cal.get("skip_deletable")
+    b.scalar(p + "skip_deletable", float("nan") if sd is None else float(sd))
+    off = cal.get("offset", {})
+    b.lines(p + "offset_classes", list(off))
+    b.array(p + "offset", np.asarray([float(v) for v in off.values()], np.float64))
+    b.text(p + "form", rule.get("form", "knee"))
+    b.text(p + "on", rule.get("on") or "prob")
+    if rule.get("form", "knee") == "knee":
+        b.array(p + "knee", np.asarray(rule["knee"], np.float64))
+        b.scalar(p + "width", float(rule["width"]))
+        b.scalar(p + "floor", float(rule["floor"]))
+    else:
+        b.array(p + "coef", np.asarray(rule["coef"], np.float64))
+        b.scalar(p + "cap", float(rule.get("cap", 3.0)))
+    for q in ("no_raise_below", "tone_gate", "no_raise_ins_below"):
+        v = rule.get(q)
+        b.scalar(p + q, float("nan") if v is None else float(v))
+    if rule.get("tone_ramp") is not None:
+        b.array(p + "tone_ramp", np.asarray(rule["tone_ramp"], np.float64))
+    nr = rule.get("no_raise_cls") or {}
+    b.lines(p + "no_raise_cls", list(nr))
+    b.array(p + "no_raise_cls_below", np.asarray([float(v) for v in nr.values()], np.float64))
+
+
+def _projection(b: Bundle, prefix: str, name: str, calib: Path) -> bool:
+    """The linear projection of pooled internal layers shipped inside a level file."""
+    with np.load(calib / f"{name}.npz", allow_pickle=False) as z:
+        if "proj/W" not in z.files:
+            return False
+        meta = json.loads(bytes(z["meta"]).decode("utf-8"))["projection"]
+        b.lines(prefix + "layers", meta["layers"])
+        b.lines(prefix + "names", meta["names"])
+        for k in ("mu", "sd", "W", "b"):
+            b.array(prefix + k, z[f"proj/{k}"].astype(np.float64))
+    return True
+
+
+def add_scores(b: Bundle, lang: str, ck: str, cfg: dict, calib: Path) -> None:
+    """What the human-scale scores read: the 0-10 word score model with its projection of the
+    word's pooled layer, the nativeness model; for English the 0-2 sound score models with their
+    per-sound layer inputs, the sentence trees with the delivery inputs and the sequence head.
+    (English's coaching model sound_E is not written: no score reads it.)"""
+
+    from pronunciada.acoustic import LAYERS
+
+    keys = list(LAYERS)
+    b.lines("layers/keys", keys)
+    b.lines("layers/outputs", keys)
+    ws = cfg.get("word_score_model", {}).get(ck)
+    if ws and (calib / f"{ws}.npz").exists():
+        add_level_model(b, "word_score", ws, calib)
+        _projection(b, "word_score_proj/", ws, calib)
+    sname = cfg.get("sound_score_model", {}).get(lang)
+    if sname:
+        add_level_model(b, "sound_score", sname, calib)
+        meta = json.loads(bytes(np.load(calib / f"{sname}.npz")["meta"]).decode("utf-8"))
+        b.scalar("sound_score/blend", float(meta.get("blend", 0.0)))
+        with np.load(calib / f"{sname}_ctx.npz", allow_pickle=False) as z:
+            for k in ("mu", "sd", "W", "b"):
+                b.array(f"sound_ctx/{k}", z[k].astype(np.float32))
+        # native prototypes of the expected sound (the file of the detail model)
+        dname = cfg.get("sound_detail_model", {}).get(lang)
+        with np.load(calib / f"{dname}_emb.npz", allow_pickle=False) as z:
+            b.array("sound_proto/mu", z["proto_mu"].astype(np.float32))
+            b.array("sound_proto/sd", z["proto_sd"].astype(np.float32))
+            b.array("sound_proto/P", z["proto_P"].astype(np.float32))
+            b.lines("sound_proto/phones", z["proto_phones"].tolist())
+        rname = cfg.get("sound_rank_model", {}).get(lang)
+        if rname:
+            add_level_model(b, "sound_rank", rname, calib)
+            meta = json.loads(bytes(np.load(calib / f"{rname}.npz")["meta"]).decode("utf-8"))
+            b.scalar("sound_rank/weight", float(meta.get("weight", 0.0)))
+    sh = cfg.get("sentence_head", {}).get(lang)
+    if sh:
+        # the product's sentence trees replace the posteriors-only ones written above
+        for name in [n for n in b.names if n.startswith("model/sentence/")]:
+            b.names.discard(name)
+        b.entries = [e for e in b.entries if not e[0].startswith("model/sentence/")]
+        add_level_model(b, "sentence", sh["trees"], calib)
+        _projection(b, "sentence_proj/", sh["trees"], calib)
+        if sh.get("seq"):
+            with np.load(calib / f"{sh['seq']}.npz", allow_pickle=False) as z:
+                b.array("seq/onnx", np.frombuffer((calib / f"{sh['seq']}.onnx").read_bytes(), np.uint8))
+                b.lines("seq/layers", [str(x) for x in z["layers"]])
+                b.lines("seq/tab_cols", [str(x) for x in z["tab_cols"]])
+                b.lines("seq/utt_cols", [str(x) for x in z["utt_cols"]])
+                b.lines("seq/vocab", [str(x) for x in z["vocab"]])
+                for k in ("tab_mu", "tab_sd", "utt_mu", "utt_sd"):
+                    b.array(f"seq/{k}", z[k].astype(np.float64))
+                b.scalar("seq/tab_clip", float(z["tab_clip"][0]))
+                b.scalar("seq/utt_clip", float(z["utt_clip"][0]))
+                for k in z["layers"]:
+                    b.array(f"seq/lay_{k}_mu", z[f"lay_{k}_mu"].astype(np.float32))
+                    b.array(f"seq/lay_{k}_sd", z[f"lay_{k}_sd"].astype(np.float32))
+            b.scalar("seq/weight", float(sh["seq_weight"]))
+            b.scalar("seq/sound_weight", float(sh.get("sound_weight", 0.0)))
+            b.scalar("seq/word_weight", float(sh.get("word_weight", 0.0)))
+    nv = cfg.get("nativeness", {})
+    if nv.get("model") and (calib / f"{nv['model']}.npz").exists():
+        with np.load(calib / f"{nv['model']}.npz", allow_pickle=False) as z:
+            meta = json.loads(bytes(z["meta"]).decode("utf-8"))
+            if lang in meta["reference"]:
+                b.lines("nativeness/layers", meta["layers"])
+                for k in ("mu", "sd", "W"):
+                    b.array(f"nativeness/{k}", z[k].astype(np.float64))
+                b.scalar("nativeness/b", float(z["b"][0]))
+                b.array("nativeness/reference", np.asarray(meta["reference"][lang], np.float64))
+                b.array("nativeness/calibration", np.asarray(meta.get("calibration", (1.0, 0.0)), np.float64))
+                adj = nv.get("langs", {}).get(lang)
+                if adj:
+                    b.array("nativeness/penalty", np.array([adj["start"], adj["width"], adj["max"]], np.float64))
     la = cfg.get("learner_accent", {})
     step = la.get("langs", {}).get(lang)
     if step and la.get("model") and (calib / f"{la['model']}.npz").exists():
