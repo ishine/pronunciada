@@ -24,7 +24,7 @@
 
 **Pronunciada** scores each sound, word and sentence offline from a recording and its transcript.
 
-https://github.com/user-attachments/assets/4ee4bb96-5a3f-40f0-aa7a-69de84f8182f
+https://github.com/user-attachments/assets/6cb1bd6b-a5e9-4f4c-a1c9-bec9cb55f9e3
 
 <picture>
   <source media="(max-width: 558px), (min-width: 768px) and (max-width: 832px)" srcset="docs/assets/readme-metrics-ciada-compact.jpg">
