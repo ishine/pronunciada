@@ -438,23 +438,21 @@ class Scorer:
         from . import again as A
         from .audio import CARRIER_GAP_S, EDGE_TRIGGER_BY_LANG, EDGE_TRIGGER_S, edge_pad
 
-        how = A.settings()
         other = (cache.get("r20") or {}).get("won", ())      # words that were read another way: left as they are
-        idx = [i for i in A.doubtful(res, how[1]) if i not in other] if how else []
+        idx = [i for i in A.doubtful(res) if i not in other] if A.on() else []
         if not idx:
             return res
-        shifts, _, context = how
         lpa, fb, emb, pitch = rows
         pads = edge_pad(wav, trigger_s=EDGE_TRIGGER_BY_LANG.get(self.lang, EDGE_TRIGGER_S))
         gap = max(pads[0], int(round(CARRIER_GAP_S * 16000 / A.ROW)))
         heads = [np.concatenate([c, np.zeros((gap - max(1, pads[0])) * A.ROW, np.float32)]) for c in self._carriers(wav)]
-        where = [(0, len(lpa))] if heads else A.spans(cache["ev"], ref, idx, len(lpa), context)
+        where = [(0, len(lpa))] if heads else A.spans(cache["ev"], ref, idx, len(lpa))
         s = self.strictness if strictness is None else strictness
         more = []
-        for shift in shifts:
+        for shift in A.SHIFTS:
             lp, acts = np.array(emb.lp), {k: np.array(v) for k, v in emb.items()}
             for a, b in where:
-                l, e = A.listen(self.am, wav, a, b, shift, context, pads, heads)
+                l, e = A.listen(self.am, wav, a, b, shift, pads, heads)
                 lp[a:a + len(l)] = l
                 for k, v in e.items():
                     acts[k][a:a + len(v)] = v
