@@ -341,7 +341,7 @@ class Hebrew(RuleG2P):
             "km": "קילומטר", "m": "מטר", "cm": "סנטימטר", "mm": "מילימטר", "kg": "קילוגרם", "g": "גרם"}
 
     def number(self, digits: str) -> list[str] | None:
-        s = re.sub("[\u00a0\u202f ,]", "", digits)
+        s = re.sub("[\u00a0\u202f\u2009\u2007 ,]", "", digits)
         if re.fullmatch(r"\d{1,3}(\.\d{3}){2,}", s):
             s = s.replace(".", "")
         whole, _, rest = s.partition(".")

@@ -1,4 +1,9 @@
 """score_many: many recordings at once give what score() gives one at a time."""
+import os
+import subprocess
+import sys
+import time
+
 import numpy as np
 import pytest
 
@@ -47,3 +52,29 @@ def test_results_are_small():
 def test_workers_must_be_positive():
     with pytest.raises(ValueError):
         pronunciada.score_many([], workers=0)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="looks a process up the POSIX way")
+def test_helpers_end_when_the_program_is_killed(tmp_path):
+    script = tmp_path / "job.py"
+    script.write_text(
+        "import multiprocessing, os, time\n"
+        "from concurrent.futures import ProcessPoolExecutor\n"
+        "from pronunciada.many import _leave_with_parent\n"
+        "if __name__ == '__main__':\n"
+        "    with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn'), initializer=_leave_with_parent) as pool:\n"
+        "        print(pool.submit(os.getpid).result(), flush=True)\n"
+        "        pool.submit(time.sleep, 60).result()\n"
+    )
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+    with subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env) as job:
+        helper = int(job.stdout.readline())
+        job.kill()
+    for _ in range(100):
+        try:
+            os.kill(helper, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    os.kill(helper, 9)
+    pytest.fail("the helper outlived the program that started it")

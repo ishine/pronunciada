@@ -45,7 +45,7 @@ BIG_FEW = ("cs", "sk")                  # 22 kilometrů, but Polish 22 kilometry
 
 def amount(digits: str, lang: str) -> int:
     """What a number asks of the word after it: 0 one, 1 a few, 2 a part, 3 many."""
-    s = re.sub(r"[\s\u00a0\u202f]", "", digits)
+    s = re.sub(r"\s", "", digits)
     if re.search(r"[.,]\d{1,2}$|[.,]\d{4,}$|^0[.,]", s):
         return 2
     n = int(re.sub(r"\D", "", s) or 0)
@@ -78,6 +78,7 @@ def codes(toks, text: str, names: dict[str, str], dot: str, www: str):
                 parts = names[low[0]].split() + [low[2:]]
             elif len(t) == 1 and t.isupper() and low in names and (
                     re.match(r"-?\d", text[b:b + 2]) or text[a - 1:a].isdigit()
+                    or low not in "aiv" and text[b:b + 1] == "."         # George W. Bush
                     or low not in "aiouvwzsk" and k and text[toks[k - 1][1][1]:a] == " " and toks[k - 1][0][-1:].isalpha()):
                 parts = names[low].split()
         if parts and text[a - 1:a] == "." and any(i < a < j for i, j in sites):

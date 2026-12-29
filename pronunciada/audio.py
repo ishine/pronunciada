@@ -117,6 +117,8 @@ def _read_file(src, max_s: float | None = None):
             if not os.path.isfile(src):                         # a pipe can be read only once
                 return _read_file(f.read(), max_s)
             head = f.read(16)
+        if not head:
+            raise AudioError("audio is empty (0 bytes)")
     elif not hasattr(src, "read"):
         raise AudioError(
             f"audio must be a path, file bytes, a file object, a NumPy array or (array, sample_rate); got {type(src).__name__}")

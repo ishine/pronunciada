@@ -45,6 +45,9 @@ FRONTEND_OPTIONS = {
 # marks behind the last word of a stretch: they neither change its reading nor belong to it
 _AFTER = " \u3000、，,！!…・"
 
+_BULLETS = "・•◦‣▪●○◎■□◆◇★☆▶►→* \u3000"
+_DASH = re.compile("(?<![0-9０-９])([ \u3000]*)[-–‒―](?=[ \u3000]|(?<=―))")          # between two parts of a sentence
+
 INSTALL_HINT = ('the Japanese text front-end needs the optional "ja" extra: pip install "pronunciada[ja]"; '
                 "without it, pass a kana reading (pronunciada.phones_from_kana) or phones "
                 "(pronunciada.core.score_phones)")
@@ -228,7 +231,9 @@ class JaG2P(G2P):
                     out.append(dict(self._stop))
                 elif part.strip():
                     # what follows the last word (a space, 、, ！) must not change how it is read
-                    out += pj.run_frontend(part.rstrip(_AFTER) or part, **FRONTEND_OPTIONS)
+                    part = part.rstrip(_AFTER) or part
+                    part = _DASH.sub("\\1—", part).lstrip(_BULLETS)       # after a short dash or a bullet 人 would be read jin
+                    out += pj.run_frontend(part, **FRONTEND_OPTIONS)
             return fix_readings(out)
         except RuntimeError as e:             # Open JTalk refuses a very long stretch without a break
             if "too long" in str(e):

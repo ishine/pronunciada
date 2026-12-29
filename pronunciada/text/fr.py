@@ -56,7 +56,7 @@ class French(CodeG2P):
     default_stress = None
     decimal_comma = True
     thousand_space = True
-    ordinals = "er|re|ère|e|ème|es|èmes"
+    ordinals = "er|re|ère|e|E|ème|es|èmes"
     num_lang = "fr"
     months = tuple("janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split())
     letters = {"a": "#a", "b": "#bé", "c": "#cé", "d": "#dé", "e": "#e", "f": "#effe", "g": "#gé", "h": "#ache",

@@ -167,7 +167,7 @@ def cmd_check(a) -> int:
 
     from . import report
 
-    if not os.path.isfile(a.audio):
+    if not os.path.exists(a.audio) or os.path.isdir(a.audio):          # /dev/stdin and <(...) are no regular files
         print(f"error: audio file not found: {a.audio}", file=sys.stderr)
         return 2
     try:

@@ -3,11 +3,13 @@ import html
 import http.client
 import io
 import json
+import os
 import re
 import subprocess
 import sys
 import threading
 import urllib.parse
+import urllib.request
 import wave
 from pathlib import Path
 
@@ -132,3 +134,44 @@ def test_anki_reads_a_word_with_furigana_once(field, text):
     ns = {"re": re, "html": html}
     exec(src[src.index("# a reading in kana"):src.index("def card_text")], ns)  # noqa: S102  (Anki itself is not installed here)
     assert ns["clean"](field) == text
+
+
+def test_the_server_listens_on_ipv6():
+    import socket
+
+    try:
+        with socket.socket(socket.AF_INET6) as s:
+            s.bind(("::1", 0))
+    except OSError:
+        pytest.skip("no IPv6 here")
+    httpd = S.make_server("::1", 0, scorer_factory=lambda lang: _Echo())
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with urllib.request.urlopen(f"http://[::1]:{httpd.server_address[1]}/healthz", timeout=20) as r:
+            assert r.status == 200
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_an_empty_file_and_a_pipe(tmp_path, capsys):
+    from pronunciada.__main__ import main
+    from pronunciada.audio import AudioError, load_audio
+
+    (tmp_path / "empty.wav").write_bytes(b"")
+    with pytest.raises(AudioError, match="0 bytes"):
+        load_audio(tmp_path / "empty.wav")
+    if hasattr(os, "mkfifo"):
+        os.mkfifo(tmp_path / "pipe")
+        threading.Thread(target=lambda: (tmp_path / "pipe").write_bytes(b"no audio"), daemon=True).start()
+        assert main(["check", str(tmp_path / "pipe"), "hello"]) == 2
+        assert "not found" not in capsys.readouterr().err
+
+
+def test_one_item_of_many_without_a_language():
+    from pronunciada import score_many
+
+    clip = np.zeros(1600, np.float32)
+    items = [(clip, "hello", "en"), (clip, "hello")] * 4
+    results = score_many(items, lang=None, workers=2)
+    assert len(results) == 8 and all(isinstance(r, Exception) for r in results[1::2])

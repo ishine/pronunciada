@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import re
+import socket
 import sys
 import threading
 import traceback
@@ -335,15 +336,17 @@ class _Server(ThreadingHTTPServer):
 
     def server_bind(self):
         if sys.platform == "win32":
-            import socket
-
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
 
 
+class _Server6(_Server):
+    address_family = socket.AF_INET6
+
+
 def make_server(host: str = "127.0.0.1", port: int = 8765, **app_kw) -> ThreadingHTTPServer:
     app = App(**app_kw)
-    return _Server((host, port), make_handler(app))
+    return (_Server6 if ":" in host else _Server)((host, port), make_handler(app))
 
 
 def serve(host: str = "127.0.0.1", port: int = 8765, **app_kw) -> int:

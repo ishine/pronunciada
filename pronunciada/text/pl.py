@@ -410,7 +410,7 @@ class PolishG2P(RuleG2P):
                 parts = self.ordinal(int(t), "a" if back == "1" else "e" if back in "234" else "ych")
             elif parts and t.isdigit() and int(t) < 1000 and re.match(r"\.(?:,| [^\W\d_A-ZĆŁŚŹŻ]| \d+\. [a-z])", text[span[1]:]) and back.lower() not in ("lata", "latach", "lat"):
                 parts = self.ordinal(int(t), self._ending(toks, k)) or parts
-            elif parts and text[span[0]].isdecimal() and re.fullmatch(r"\d+|\d{1,3}(?:[ .\u00a0\u202f]\d{3})+", t):
+            elif parts and text[span[0]].isdecimal() and re.fullmatch(r"\d+|\d{1,3}(?:[ .\u00a0\u202f\u2009\u2007]\d{3})+", t):
                 parts = self._figure(text, toks, k)
                 if not parts:
                     continue

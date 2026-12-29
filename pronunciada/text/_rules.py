@@ -26,7 +26,7 @@ from ._respelled import respelled
 from .generic import word_from_ipa
 
 _JOINERS = "'’ʼ`´ʻ‘-‐‑·״׳\u200c\u200d"
-_NUM = re.compile(r"\d{1,3}(?:[.,\u00a0\u202f ]\d{3})+(?:[.,]\d+)?(?!\d)|\d+(?:[.,]\d+)?")
+_NUM = re.compile(r"\d{1,3}(?:[.,\u00a0\u202f\u2009\u2007 ]\d{3})+(?:[.,]\d+)?(?!\d)|\d+(?:[.,]\d+)?")
 _SIGNS = frozenset("%°$€£¥₺₴₹₪₫฿&+=@§½×")
 MINUS = {"nl": "min", "sv": "minus", "da": "minus", "nb": "minus", "pl": "minus", "cs": "minus", "sk": "mínus",
          "uk": "мінус", "bg": "минус", "hr": "minus", "ro": "minus", "ca": "menys", "el": "μείον", "hu": "mínusz",
@@ -165,7 +165,7 @@ class RuleG2P(G2P):
         if self.lang not in _count.COUNT:
             return None
         dec, grp = (",", ".") if self.decimal_comma else (".", ",")
-        s = re.sub(r"[\u00a0\u202f ]", "", digits)
+        s = re.sub(r"[\u00a0\u202f\u2009\u2007 ]", "", digits)
         m = re.fullmatch(r"\d{1,3}(?:([.,])\d{3})(?:\1\d{3})+", s)          # 1,000,000: the other country's sign too
         if m:
             s = s.replace(m[1], "")

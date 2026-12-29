@@ -91,7 +91,8 @@ def make_token_re(thousand_space: bool, ordinals: str) -> re.Pattern:
     grouped = [r"\d+(?:[,.]\d{3})+", rf"\d{{1,3}}(?:[{_THIN}]\d{{3}})+"]
     grouped.append(rf"\d{{1,3}}(?:[{GAP}]\d{{3}})+" if thousand_space else r"\d{1,3}(?: \d{3})* 000(?: \d{3})*")
     num = "|".join(rf"{g}(?:[.,]\d+)?(?!\d)" for g in grouped) + r"|\d+(?:[.,]\d+)?"
-    ords = rf"(?:{ordinals})(?!{_LETTER})" if ordinals else "(?!)"
+    # in capitals too (18TH, 1980-Х), but a lone capital right after a number is something else: 3D, 5S, 2A
+    ords = rf"(?:{ordinals}|(?=\W|{_LETTER}{_LETTER})(?i:{ordinals}))(?!{_LETTER})" if ordinals else "(?!)"
     return re.compile(
         rf"(?P<num>(?:{num}))(?P<ord>{ords})?|(?P<sym>(?:US|R)\$|[%&$€£+=@§°])|(?P<word>{_WORD})",
         re.UNICODE,
@@ -127,7 +128,7 @@ def tokenize(text: str, rx: re.Pattern, abbrev_dot: frozenset[str] = frozenset()
             quoted = True
         last = m.end()
         if m.group("num") is not None:
-            toks.append(Tok(m.group(0), (m.start(), m.end()), "num", m.group("ord") or "", m.group("num")))
+            toks.append(Tok(m.group(0), (m.start(), m.end()), "num", (m.group("ord") or "").lower(), m.group("num")))
         elif m.group("word") is not None:
             s, e = m.span()
             w = text[s:e]
@@ -142,7 +143,7 @@ def tokenize(text: str, rx: re.Pattern, abbrev_dot: frozenset[str] = frozenset()
                 w, e, quoted = w[:-1], e - 1, False
             if not w:
                 continue
-            toks.append(Tok(w, (s, e), "word"))
+            toks.append(Tok(w, (s, e), "word", "letters" if len(w) == 2 and w.isupper() and text[e:e + 1].isdigit() else ""))        # CO2, MI6
         else:
             toks.append(Tok(m.group(0), m.span(), "sym"))
     return toks
@@ -178,6 +179,9 @@ DECIMAL_WORD = {"en": "point", "de": "Komma", "fr": "virgule", "es": "punto", "i
                 "pt_BR": "vírgula", "pt": "vírgula"}
 
 
+MAX_DIGITS = 15                  # a longer number is a code: read digit by digit
+
+
 def number_words(tok: Tok, lang: str, decimal_comma: bool, warnings: list[str]) -> list[str] | None:
     """Digits -> list of words in `lang` (None if the number cannot be read)."""
     _n2w = _num2words()
@@ -209,6 +213,8 @@ def number_words(tok: Tok, lang: str, decimal_comma: bool, warnings: list[str]) 
                     frac = " ".join([_n2w(0, lang=lang)] * (len(fp) - len(fp.lstrip("0"))) +
                                     ([_n2w(int(fp), lang=lang)] if fp.strip("0") else []))
                 out = f"{_n2w(int(ip), lang=lang)} {word} {frac}"
+        elif len(s) > MAX_DIGITS:
+            out = " ".join(_n2w(int(d), lang=lang) for d in s)
         else:
             val = int(s)
             if tok.ordinal == "s" and lang == "en":          # 1990s, 80s

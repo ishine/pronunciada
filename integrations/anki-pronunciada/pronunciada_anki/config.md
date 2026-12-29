@@ -1,4 +1,4 @@
-**language**: the language of your cards when nothing in `languages` matches. One of `de en es fr it ja ko pt ru zh`.
+**language**: the language of your cards when nothing in `languages` matches. One of the 35 codes that `pronunciada languages` lists, such as `en`, `es`, `ja` or `sv`.
 
 **languages**: a language per deck or per note type, by name. A deck also covers its subdecks. Example: `{"Japanese": "ja", "Spanish::Sentences": "es"}`.
 

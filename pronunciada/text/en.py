@@ -99,7 +99,7 @@ class English(EuG2P):
     lex_name = "en"
     decimal_comma = False
     thousand_space = False
-    ordinals = "st|nd|rd|th|s|'s"
+    ordinals = r"st|nd|rd|th|s|'s|(?<=\d\d0)S"
     num_lang = "en"
     months = tuple("january february march april may june july august september october november december".split())
     letters = LETTERS

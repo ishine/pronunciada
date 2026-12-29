@@ -150,6 +150,8 @@ def prepare_text(text, lang: str) -> str:
             raise ValueError("text is bytes that are not valid UTF-8") from None
     elif isinstance(text, bool) or not isinstance(text, (str, int, float)):
         raise TypeError(f"text must be a str, got {type(text).__name__}")
+    if text != text:                                # the empty cell of a table read by pandas
+        raise ValueError("text is empty (nan)")
     text = str(text)
     if len(text) > MAX_TEXT_CHARS:
         raise ValueError(f"text is {len(text)} characters long; the limit is {MAX_TEXT_CHARS}")
@@ -171,12 +173,12 @@ def prepare_text(text, lang: str) -> str:
         text = re.sub(" {2,}", " ", text)
     if not text.strip():
         raise ValueError("text is empty")
-    if lang in _SPACED:
+    if len(text) > MAX_WORD_LETTERS:
         if _LONG_RUN is None:
             import re
 
-            _LONG_RUN = re.compile(r"[^\W\d_]{%d,}" % (MAX_WORD_LETTERS + 1))
-        m = _LONG_RUN.search(text)
+            _LONG_RUN = [re.compile(r"%s{%d,}" % (c, MAX_WORD_LETTERS + 1)) for c in (r"[^\W\d_]", "[A-Za-z\u00c0-\u024f]")]
+        m = _LONG_RUN[lang not in _SPACED].search(text)
         if m:
             raise ValueError(f"text has a run of {len(m.group())} letters with no space, "
                              f"too long to be a word (limit {MAX_WORD_LETTERS})")

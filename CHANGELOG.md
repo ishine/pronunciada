@@ -15,6 +15,10 @@ Each release has full notes, with the measurements behind every change, on the
 - One word asked for and a whole sentence said fails, with a warning, where it could pass before.
 - The loudness and noise checks are no longer misled by long silence, digital zeros or a single loud bang.
 - Capitals, quotation marks, unusual spaces, dates, and numbers typed in different ways are read the same way in all 35 languages.
+  So are 18TH, "George W. Bush" in Czech, Slovak and Polish, CO2, and a Japanese sentence that starts with a dash or a bullet.
+- An empty cell of a table (`nan`) is refused as a text. It was read as the word "nan".
+- `score_many()` ends its helper processes when the program that started them is killed, and an item without a language fails alone.
+- `pronunciada check` takes audio from a pipe, and the server can listen on an IPv6 address.
 - The HTTP server reads unescaped text in the address in any script.
 - npm and C++: a recording just under the length limit is no longer refused, an empty recording has `scores`, infinite samples are
   treated as in Python, and targets that Python refuses are refused with a message. `to16k` ignores a constant offset when it

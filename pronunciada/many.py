@@ -37,11 +37,11 @@ def score_many(items: Iterable, lang: str = "en", strictness: float = 0.5, *, wo
     kw = {**kw, "threads": 1}
     processes = -(-workers // SHARE)
     # one language after the other, so that a process loads few of them
-    order = sorted(range(len(items)), key=lambda k: str(items[k][2]) if _tuple(items[k]) and len(items[k]) == 3 else lang)
+    order = sorted(range(len(items)), key=lambda k: str(items[k][2] if _tuple(items[k]) and len(items[k]) == 3 else lang))
     size = max(1, min(CHUNK, len(items) // (4 * processes)))
     chunks = [order[k:k + size] for k in range(0, len(order), size)]
     out: list = [None] * len(items)
-    with ProcessPoolExecutor(processes, mp_context=multiprocessing.get_context("spawn")) as pool:
+    with ProcessPoolExecutor(processes, mp_context=multiprocessing.get_context("spawn"), initializer=_leave_with_parent) as pool:
         jobs = [pool.submit(_several, [items[k] for k in chunk], lang, strictness, kw, min(SHARE, workers)) for chunk in chunks]
         try:
             for chunk, job in zip(chunks, jobs):
@@ -51,6 +51,21 @@ def score_many(items: Iterable, lang: str = "en", strictness: float = 0.5, *, wo
             pool.shutdown(wait=False, cancel_futures=True)
             raise
     return out
+
+
+def _leave_with_parent() -> None:
+    """In each process: end when the program that started it is gone. If that was stopped from outside, nobody else would end this one."""
+    import multiprocessing
+    import threading
+
+    parent = multiprocessing.parent_process()
+
+    def watch() -> None:
+        parent.join()
+        os._exit(1)
+
+    if parent is not None:
+        threading.Thread(target=watch, name="pronunciada-parent", daemon=True).start()
 
 
 def _tuple(item) -> bool:

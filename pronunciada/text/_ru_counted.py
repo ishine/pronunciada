@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from . import _eu_common as C
 from .numbers import num2words
 
 DASH = "-–—‐‑"
@@ -218,7 +219,7 @@ class Sentence:
             d = re.sub(r"[\s\u00a0\u202f\u2009\u2007]", "", t.num or t.text)
             if re.fullmatch(r"[1-9]\d{0,2}(?:\.\d{3})+", d) or re.fullmatch(r"[1-9]\d{0,2}(?:,\d{3}){2,}", d):
                 d = re.sub("[.,]", "", d)
-            return int(d) if d.isdigit() else None
+            return int(d) if d.isdigit() and len(d) <= C.MAX_DIGITS else None
         return (roman(t.text.rstrip(".")) or None) if t.kind == "word" else None
 
     def gap(self, i: int) -> str:
