@@ -1,11 +1,11 @@
 """A second listen to doubtful words (issue #27).
 
-The speech model gives one row for every 20 ms, so where a recording begins decides which slice of a sound each
-row covers. For most words that changes nothing. For a doubtful one it can move the score a lot: 2 ms of silence
-more in front of a clip once took a word from 0.14 to 0.93. So a word whose first probability lies in the doubtful
-band is heard twice more with the rows a third of a row earlier and later, only the part of the recording around it,
-and the probabilities are averaged in log-odds. Words outside the band, and recordings without such a word, are untouched
-and cost nothing. PRONUNCIADA_AGAIN=0 turns it off.
+The speech model gives one row for every 20 ms and works on pairs of rows, so where a recording begins decides which
+slice of a sound each pair covers. For most words that changes nothing. For a doubtful one it can move the score a lot:
+2 ms more silence in front of a clip once took a word from 0.14 to 0.93. So a word whose first probability lies in the
+doubtful band is heard twice more with the pairs a third earlier and later, only the part of the recording around it, and
+the probabilities are averaged in log-odds, less and less towards the ends of the band. Words outside the band, and
+recordings without such a word, are untouched and cost nothing. PRONUNCIADA_AGAIN=0 turns it off.
 """
 from __future__ import annotations
 
@@ -15,27 +15,23 @@ import os
 import numpy as np
 
 ROW = 320                       # samples in a row
-SHIFTS = (107, -107)            # samples by which the rows are moved for each further listen: a third of a row either way
+SHIFTS = (213, -213)            # samples by which the rows are moved for each further listen: a third of two rows either way
 BAND = (0.02, 0.8)              # word probabilities that are listened to again
+FULL = (0.04, 0.7)              # between these the further listens count in full; towards the edges of BAND they fade out
 KEEP = 10                       # rows kept on each side of a word
+BLOCK = 8                       # the speech model works on blocks of 2, 4 and 8 rows, so a cut has to fall on one of them
 CONTEXT = 40                    # further rows the speech model hears on each side and that are dropped
 
 
-def settings():
-    e = os.environ.get
-    if e("PRONUNCIADA_AGAIN", "1").strip().lower() in ("0", "off", "false", "no"):
-        return None
-    sh = e("PRONUNCIADA_AGAIN_SHIFTS")
-    bd = e("PRONUNCIADA_AGAIN_BAND")
-    return (tuple(int(x) for x in sh.split(",")) if sh else SHIFTS,
-            tuple(float(x) for x in bd.split(",")) if bd else BAND, int(e("PRONUNCIADA_AGAIN_CONTEXT") or CONTEXT))
+def on() -> bool:
+    return os.environ.get("PRONUNCIADA_AGAIN", "1").strip().lower() not in ("0", "off", "false", "no")
 
 
-def doubtful(res, band) -> list[int]:
-    return [i for i, w in enumerate(res.words) if band[0] < w.prob < band[1]]
+def doubtful(res) -> list[int]:
+    return [i for i, w in enumerate(res.words) if BAND[0] < w.prob < BAND[1]]
 
 
-def spans(ev, ref, idx, rows: int, context: int) -> list[tuple[int, int]]:
+def spans(ev, ref, idx, rows: int) -> list[tuple[int, int]]:
     """Rows [a, b) to hear again: the words with KEEP rows on each side, joined where hearing them apart would
     cost more than hearing them together."""
     out: list[list[int]] = []
@@ -44,18 +40,19 @@ def spans(ev, ref, idx, rows: int, context: int) -> list[tuple[int, int]]:
         s = [ev.slots[k] for k in range(a, b)]
         lo = max(0, min(q.start_frame for q in s) - KEEP)
         hi = min(rows, max(q.end_frame for q in s) + KEEP)
-        if out and lo - out[-1][1] <= 2 * context:
+        if out and lo - out[-1][1] <= 2 * CONTEXT:
             out[-1][1] = max(out[-1][1], hi)
         else:
             out.append([lo, hi])
     return [(a, b) for a, b in out if b > a]
 
 
-def listen(am, wav, a: int, b: int, shift: int, context: int, pads, heads=()):
+def listen(am, wav, a: int, b: int, shift: int, pads, heads=()):
     """The model's rows [a, b) of `wav` with the row grid moved `shift` samples earlier in the recording."""
     rows = math.ceil(len(wav) / ROW)
-    first, last = max(0, a - context), min(rows, b + context)
-    k = max(1, pads[0]) if first == 0 else 0                 # whole rows of silence before the recording
+    first, last = a - CONTEXT, min(rows, b + CONTEXT)
+    first = max(0, first - (first + pads[0]) % BLOCK) if first > 0 else 0       # a cut on the model's own blocks
+    k = (pads[0] or (1 if heads else BLOCK)) if first == 0 else 0      # whole rows of silence before the recording
     m = max(1, pads[1]) if last == rows else 0
     lo, hi = (first - k) * ROW - shift, (last + m) * ROW + 160 - shift
     x = np.zeros(hi - lo, np.float32)
@@ -81,11 +78,16 @@ def _z(p: float) -> float:
     return math.log(p / (1 - p))
 
 
-def _step(first, more):
+def _change(first, more):
     """What to add to the log-odds of `first` so that it becomes the mean of all listens; None without a value."""
     if first is None or any(q is None for q in more):
         return None
     return float(np.mean([_z(first)] + [_z(q) for q in more])) - _z(first)
+
+
+def share(p: float) -> float:
+    """How much of the change a word of probability `p` takes, so that no score jumps where BAND ends."""
+    return min(max(min((p - BAND[0]) / (FULL[0] - BAND[0]), (BAND[1] - p) / (BAND[1] - FULL[1])), 0.0), 1.0)
 
 
 def steps(first, more, idx) -> dict:
@@ -93,6 +95,12 @@ def steps(first, more, idx) -> dict:
     out = {}
     for i in idx:
         w, o = first.words[i], [r.words[i] for r in more]
+        part = share(w.prob)
+
+        def _step(p, q):
+            d = _change(p, q)
+            return None if d is None else part * d
+
         out[i] = dict(word=_step(w.prob, [x.prob for x in o]),
                       phones=[_step(p.prob, [x.phones[k].prob for x in o]) for k, p in enumerate(w.phones)],
                       syllables=[(_step(y.prob, [x.syllables[k].prob for x in o]),

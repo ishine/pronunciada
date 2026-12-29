@@ -889,13 +889,19 @@ PronunciationScorer::Started PronunciationScorer::Impl::Start(
 }
 
 // A second listen (pronunciada/again.py). The rows of the model lie 20 ms
-// apart, so where a recording begins decides which slice of a sound each row
-// covers, and a word that is hard to judge can change a lot with it. Such a
-// word is heard again with the rows a third of a row earlier and later, only
-// the part of the recording around it.
+// apart and the model works on pairs of them, so where a recording begins
+// decides which slice of a sound each pair covers, and a word that is hard to
+// judge can change a lot with it. Such a word is heard again with the pairs a
+// third earlier and later, only the part of the recording around it.
 static const int32_t kAgainRow = 320;
-static const int32_t kAgainShifts[] = {107, -107};
+static const int32_t kAgainShifts[] = {213, -213};
 static const double kAgainLow = 0.02, kAgainHigh = 0.8;
+// between these the further listens count in full, towards the ends they fade
+// out, so that no score jumps where the band ends
+static const double kAgainFullLow = 0.04, kAgainFullHigh = 0.7;
+// the speech model works on blocks of 2, 4 and 8 rows, so a cut has to fall on
+// one of them
+static const int32_t kAgainBlock = 8;
 static const int32_t kAgainKeep = 10, kAgainContext = 40;
 
 void PronunciationScorer::Impl::PlanAgain(const Prepared &p, const Target &target,
@@ -916,10 +922,11 @@ void PronunciationScorer::Impl::PlanAgain(const Prepared &p, const Target &targe
   if (st->words.empty()) return;
   int32_t before = 0, after = 0;
   EdgePad(wav, n, pad_, &before, &after);
-  before = std::max(before, 1);
+  int32_t lead = before;
   after = std::max(after, 1);
   std::vector<std::vector<float>> heads = AcousticModel::LeadIns(
       wav, n, pad_, carriers_.recordings.empty() ? nullptr : &carriers_);
+  if (before == 0) before = heads.empty() ? kAgainBlock : 1;
   if (!heads.empty()) {
     int32_t gap = std::max(before, static_cast<int32_t>(std::nearbyint(
                                        carriers_.gap_s * AcousticModel::kSampleRate / kAgainRow)));
@@ -963,6 +970,7 @@ void PronunciationScorer::Impl::PlanAgain(const Prepared &p, const Target &targe
     ++st->shifts;
     for (const auto &span : st->spans) {
       int32_t first = std::max(0, span.first - kAgainContext);
+      if (first > 0) first = std::max(0, first - (first + lead) % kAgainBlock);
       int32_t last = std::min(all, span.second + kAgainContext);
       int32_t k = first == 0 ? before : 0;  // rows of silence around the recording
       int32_t m = last == all ? after : 0;
@@ -1029,9 +1037,10 @@ PronunciationResult PronunciationScorer::Impl::End(const Prepared &p, Started st
     }
   }
   if (!heard.empty()) {
-    // every probability of a doubtful word becomes the mean of all listens in
+    // every probability of a doubtful word moves to the mean of all listens in
     // log-odds; -1 = the value was not computed
-    auto mean = [&heard](double *first, auto value) {
+    double share = 1;
+    auto mean = [&heard, &share](double *first, auto value) {
       if (*first < 0) return;
       auto z = [](double x) {
         x = Clip(x, 1e-4, 1 - 1e-4);
@@ -1043,10 +1052,15 @@ PronunciationResult PronunciationScorer::Impl::End(const Prepared &p, Started st
         if (v < 0) return;
         sum += z(v);
       }
-      *first = Clip(Sigmoid(sum / (1 + heard.size())), 1e-4, 1 - 1e-4);
+      double z0 = z(*first);
+      *first = Clip(Sigmoid(z0 + share * (sum / (1 + heard.size()) - z0)), 1e-4,
+                    1 - 1e-4);
     };
     for (int32_t k : st.words) {
       WordScore &w = r.words[k];
+      share = Clip(std::min((w.prob - kAgainLow) / (kAgainFullLow - kAgainLow),
+                            (kAgainHigh - w.prob) / (kAgainHigh - kAgainFullHigh)),
+                   0.0, 1.0);
       mean(&w.prob, [k](const PronunciationResult &h) { return h.words[k].prob; });
       mean(&w.tone_prob, [k](const PronunciationResult &h) { return h.words[k].tone_prob; });
       for (int32_t i = w.first_sound; i != w.first_sound + w.num_sounds; ++i) {
