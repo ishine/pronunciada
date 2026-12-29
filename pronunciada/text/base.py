@@ -153,6 +153,10 @@ def prepare_text(text, lang: str) -> str:
             import unicodedata
 
             text = unicodedata.normalize("NFC", text)
+    if lang in _SPACED and "  " in text:            # names, dates and units are looked for with one space in them
+        import re
+
+        text = re.sub(" {2,}", " ", text)
     if not text.strip():
         raise ValueError("text is empty")
     if lang in _SPACED:

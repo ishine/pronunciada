@@ -59,6 +59,9 @@ _CLOCK_AFTER = frozenset("uur hod hodin hodín óra órakor gmt utc h sati ча�
 _BIG = re.compile(r"mi[lłr]|m[lr][nd]|mi[ao]$|bi[lł]|tri|juta$|мил|міл|мл[нр]|мрд|мід|бил|біл|трил|εκατομ|δισεκ|triệu|tỷ$|tỉ$|מילי|مليو|مليا")
 
 
+_ONE_QUOTED = re.compile(r"(?<!\w)['‘]([^\W\d_](?:[^\s'‘’]*\w[\u0300-\u0dff]*)?)['’](?!\w)")
+
+
 def shouted(text: str) -> bool:
     """The whole text is in capitals, so that capitals do not mark a short form ("USA" alone does)."""
     letters = [c for c in text if c.isalpha()]
@@ -278,7 +281,8 @@ class RuleG2P(G2P):
         return out
 
     def __call__(self, text: str) -> Reference:
-        shown = unicodedata.normalize("NFC", text)
+        # 'word': quotation marks, not the apostrophe of a short form
+        shown = _ONE_QUOTED.sub(r'"\1"', unicodedata.normalize("NFC", text))
         warnings, dropped, items = [], [], []
         shout = shouted(shown)
         for t, span, parts in self._tokens(shown):

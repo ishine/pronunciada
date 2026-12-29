@@ -36,6 +36,7 @@ def _english():
     return build()
 
 
+_SHORT_WORD = re.compile("[bcdfghjklmnpqrstvwxyzñç][aeiouáéíóúàèìòùäöü][bcdfghjklmnpqrstvwxyz]")       # GOL, SET
 _VOWEL = re.compile("[aeiouyà-æè-ïò-öù-ýÿœаеёиоуыэюя]")
 FOREIGN = {"ł": "l", "ø": "o", "đ": "d", "ð": "d", "þ": "t", "ß": "ss", "æ": "e", "œ": "e", "ı": "i", "å": "o", "ə": "e"}
 
@@ -321,7 +322,7 @@ class EuG2P(G2P):
         low = self.normalise_word(t.rstrip("."))
         if low in self.abbrev and (t.endswith(".") or low not in self.lex):
             return self.abbrev[low].split()
-        if C.is_acronym(t) and ("." in t or self.lookup(low) is None and not (self._capitals() and len(low) > 3 and _VOWEL.search(low))) and self.letters:
+        if C.is_acronym(t) and ("." in t or self.lookup(low) is None and not (self._capitals() and (len(low) > 3 and _VOWEL.search(low) or _SHORT_WORD.fullmatch(low)))) and self.letters:
             return [self.letters.get(ch.lower(), ch.lower()) for ch in t.replace(".", "")]
         return [low.rstrip(".")]
 

@@ -15,7 +15,7 @@ import re
 
 from . import _eu_common as C
 from . import _nl_names as names
-from ._rules import RuleG2P
+from ._rules import RuleG2P, shouted
 
 LETTER = "aeiouyåäöéèêàáâãíìîïóòôõøúùûüýæəœëāēīōūıăėęąőű"
 FLAT = {ord(c): b for a, b in (x.split("=") for x in "ëèêēėę=e ïíìîīı=i áàâãāăą=a óòôõō=o úùûūů=u ýÿü=y æ=ä øœő=ö ñń=n çć=c šş=s žźż=z ř=r ł=l đ=d ğ=g ť=t".split()) for c in a}
@@ -564,7 +564,7 @@ class Swedish(RuleG2P):
                     out[-k:] = [(text[a:b], (a, b), self.SHORT[text[a:b].lower()].split())]
                     break
         for k, (t, span, ws) in enumerate(out):
-            n = names.roman(t)
+            n = 0 if t == "VI" and shouted(text) else names.roman(t)
             if k and n and ws:                                         # Elizabeth II
                 n = super().number(str(n))
                 out[k] = (t, span, ["den", *n[:-1], ORDINAL[n[-1]]] if n[-1] in ORDINAL else ws)

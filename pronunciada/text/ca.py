@@ -11,7 +11,7 @@ import unicodedata
 
 from . import _nl_names as names
 from ._loan import english
-from ._rules import RuleG2P
+from ._rules import RuleG2P, shouted
 
 TS, DZ, CH, DJ = "t͡s", "d͡z", "t͡ʃ", "d͡ʒ"
 _ACC = {"à": "a", "á": "a", "è": "ɛ", "é": "e", "ê": "e", "ë": "e", "í": "i", "î": "i", "ï": "i", "ò": "ɔ", "ó": "o", "ô": "o",
@@ -452,8 +452,9 @@ class Catalan(RuleG2P):
                 out[k] = (t, span, [("segona" if v == 2 else "primera") if woman and v < 3 else _ORDINAL[v - 1]] if v <= 10 else self.number(str(v)))
         out = names.rates(out, text, _UNITS, _PER, "per", {"1/2": "mig", "1/3": "un terç", "1/4": "un quart", "1/5": "un cinquè", "2/3": "dos terços", "3/4": "tres quarts"})
         out = names.marked(out, text, lambda w: w in EXCEPT or w in _KNOWN, _LETTERS_AFTER, _AS_WORD)
+        shout = shouted(text)                                    # A MÀ in capitals: the word
         for k, (t, (a, b), _) in enumerate(out):                 # A4, H5N1, vitamina A, segle X: the name of the letter
-            if len(t) == 1 and "A" <= t <= "Z" and (re.match(r"[-‐‑]?\d", text[b:]) or text[a - 1:a].isdigit() and not text[b:b + 1].isalpha()
+            if len(t) == 1 and "A" <= t <= "Z" and not (shout and t in "AEIO") and (re.match(r"[-‐‑]?\d", text[b:]) or text[a - 1:a].isdigit() and not text[b:b + 1].isalpha()
                                                       or re.search(r"\w $", text[:a]) and re.match(r"[ .,;:)]|$", text[b:]) and out[k][2] == [t.lower()]):
                 out[k] = (t, (a, b), [t.lower() + "="])
         return out

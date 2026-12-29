@@ -235,13 +235,16 @@ class SlavicG2P(RuleG2P):
             return None
         return [self.LETTERS.get(c, c) for c in w]
 
+    IN_CAPITALS: tuple = ()     # words, not Roman numerals, in a sentence written in capitals
+
     def _tokens(self, text: str):
         items, out, k = super()._tokens(text), [], 0
+        shout = shouted(text)
         while k < len(items):
             t, (a, b), parts = items[k]
             nxt = items[k + 1] if k + 1 < len(items) else ("", (len(text), 0), None)
             gap, follow = text[b:nxt[1][0]], (nxt[2] or [""])[0]
-            roman = ROMAN.match(t) if t[:1] in "XVI" else None
+            roman = ROMAN.match(t) if t[:1] in "XVI" and not (shout and t in self.IN_CAPITALS) else None
             head, dash, tail = t.partition("-")
             if parts and t.isdigit() and len(t) < 7 or roman:
                 n = sum({"X": 10, "V": 5, "I": 1}[c] for c in t) - 2 * ("IX" in t or "IV" in t) if roman else int(t)

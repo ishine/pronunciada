@@ -9,7 +9,7 @@ import re
 import unicodedata
 
 from ._loan import LoanG2P, adapted, roman
-from ._rules import RuleG2P
+from ._rules import RuleG2P, shouted
 
 TONES = {"": "ngang", "\u0300": "huyền", "\u0301": "sắc", "\u0309": "hỏi", "\u0303": "ngã", "\u0323": "nặng"}
 
@@ -156,7 +156,7 @@ class VietnameseG2P(RuleG2P):
 
     def _tokens(self, text):
         toks = super()._tokens(text)
-        out = []
+        out, shout = [], shouted(text)
         for k, (t, span, ps) in enumerate(toks):
             gap = lambda a, b: text[toks[a][1][1]:toks[b][1][0]] if 0 <= a and b < len(toks) else " "
             old, new = gap(k - 1, k), gap(k, k + 1)
@@ -187,9 +187,9 @@ class VietnameseG2P(RuleG2P):
                 ps = ps[:-2] + ["trên/một", "giờ"]
             elif t in _WAR and k and toks[k - 1][0].lower() == "chiến":           # Thế chiến II
                 ps = ["(thứ)", _WAR[t]]
-            elif re.fullmatch("[IVX]+", t) and (len(t) > 1 or k and toks[k - 1][0].lower() in _ORDER) and roman(t):
+            elif re.fullmatch("[IVX]+", t) and (len(t) > 1 and not (shout and sounds(low)) or k and toks[k - 1][0].lower() in _ORDER) and roman(t):
                 ps = self.number(str(roman(t)))
-            elif ps == [low] and t.isalpha() and t.isupper() and 1 < len(t) < 6 and not (sounds(low) or low in WORDS or low in SAID):
+            elif ps == [low] and t.isalpha() and t.isupper() and 1 < len(t) < 6 and not (shout and re.search("[AEIOUY]", t)) and not (sounds(low) or low in WORDS or low in SAID):
                 ps = [f"{LETTER.get(c, c)}/{ENGLISH_LETTER.get(c, c)}" for c in low]
             elif t == "W":
                 ps = ["vê", "kép"]

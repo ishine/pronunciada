@@ -225,7 +225,8 @@ class JaG2P(G2P):
                 if part == "。":
                     out.append(dict(self._stop))
                 elif part.strip():
-                    out += pj.run_frontend(part, **FRONTEND_OPTIONS)
+                    # what follows the last word (a space, 、, ！) must not change how it is read
+                    out += pj.run_frontend(part.rstrip(" \u3000、，,！!…・") or part, **FRONTEND_OPTIONS)
             return fix_readings(out)
         except RuntimeError as e:             # Open JTalk refuses a very long stretch without a break
             if "too long" in str(e):

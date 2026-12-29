@@ -13,7 +13,7 @@ import re
 
 from . import _eu_common as C
 from . import _nl_names as names
-from ._rules import RuleG2P
+from ._rules import RuleG2P, shouted
 
 _V = "aeiouyæøå"
 _FOLD = str.maketrans({"ä": "æ", "ö": "ø", "ü": "y", "à": "a", "á": "a", "â": "a", "ã": "a", "è": "e", "ê": "e", "ë": "e",
@@ -499,7 +499,7 @@ class Norwegian(RuleG2P):
             if t.isdigit() and 0 < int(t) < 40 and len(t) < 3 and re.match(r"\. ?[a-zæøå]", text[span[1]:]):    # 21. mars
                 n = int(t)
                 ps = [_ORDINAL[n]] if n in _ORDINAL else [("tjue" if n < 30 else "tretti") + _ORDINAL[n % 10]]
-            elif out and names.roman(t):                                                        # Elizabeth II
+            elif out and names.roman(t) and not (t == "VI" and shouted(text)):                  # Elizabeth II; "VI" is "we"
                 n = names.roman(t)
                 ps = ["den", _ORDINAL[n]] if n in _ORDINAL else ps
             out.append((t, span, ps))

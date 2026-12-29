@@ -155,6 +155,8 @@ class CroatianG2P(SlavicG2P):
     ERA = [(re.compile(a), b.split()) for a, b in ((r"p\. ?n\. ?e\b", "prije nove ere"), (r"n\. ?e\b", "nove ere"), (r"pr\. ?Kr\b", "prije krista"),
                                                    (r"po(?:sl)?\. ?Kr\b", "poslije krista"))]
 
+    IN_CAPITALS = ("VI",)
+
     def _tokens(self, text: str):
         items, out, k = super()._tokens(text), [], 0
         while k < len(items):
