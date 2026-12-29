@@ -27,6 +27,7 @@ set(exported_functions
   PronunciadaWasmRunFrames
   PronunciadaWasmOutputNames
   PronunciadaWasmSetOutput
+  PronunciadaWasmListenAgain
   PronunciadaWasmFinish
 )
 set(mangled_exported_functions)

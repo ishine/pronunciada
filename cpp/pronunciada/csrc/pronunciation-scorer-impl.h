@@ -54,6 +54,11 @@ class PronunciationScorer::Impl {
   PronunciationResult Finish(const Prepared &prepared,
                              const std::vector<ModelOutput> &outputs,
                              const Target &target, float strictness) const;
+  Started Start(const Prepared &prepared, const std::vector<ModelOutput> &outputs,
+                const Target &target, float strictness) const;
+  PronunciationResult End(const Prepared &prepared, Started started,
+                          const std::vector<ModelOutput> &more, const Target &target,
+                          float strictness) const;
 
   // samples / acoustic: the audio and the model's extra outputs when they are
   // available (the pitch-based evidence needs them); nullptr otherwise.
@@ -68,6 +73,19 @@ class PronunciationScorer::Impl {
                                       int32_t clip_n = -1) const;
 
  private:
+  // One pass over a recording whose rows are ready (adapted): the scores, and
+  // for the languages that have them a word's other readings.
+  PronunciationResult ScoreRows(const Prepared &p, const AcousticOutput &ac,
+                                const Target &target, float strictness, bool second,
+                                std::vector<char> *other_reading) const;
+  // Which rows to hear again, and the model runs for it.
+  void PlanAgain(const Prepared &p, const Target &target,
+                 const std::vector<char> &other_reading, Started *st) const;
+  // The clip's own times, and the warnings about the recording.
+  void Close(const Prepared &p, PronunciationResult *r) const;
+  // The sentence (and a lone word's grade) from the words and sounds.
+  void Sentence(const Target &target, PronunciationResult *r) const;
+
   // A cap on the shown log-odds of one confusable class of sounds
   // (pronunciada/calibrate.py apply_contrast_caps).
   struct ContrastCap {

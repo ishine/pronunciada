@@ -175,15 +175,24 @@ function createThreadedPronunciationScorer(Module, ort, session, bundleBytes) {
       const layers = takeString(Module._PronunciadaWasmOutputNames(handle)).split('\n').filter((x) => x);
       const names = ['log_probs', ...layers];
       const t0 = performance.now();
-      for (let k = 0; k < runs; k++) {
-        const T = Module._PronunciadaWasmRunFrames(handle, k);
-        const pf = Module._PronunciadaWasmRunFeatures(handle, k);
-        const x = new Float32Array(Module.HEAPF32.buffer, pf, T * 80).slice();
-        const {whole, rows} = await hear(x, T, names);
-        for (const name of names) setOutput(k, name, whole[name], rows);
-      }
-      const msModel = performance.now() - t0;
-      const r = JSON.parse(takeString(Module._PronunciadaWasmFinish(handle, strictness === undefined ? 0.5 : strictness)));
+      const strict = strictness === undefined ? 0.5 : strictness;
+      const run = async (count) => {
+        for (let k = 0; k < count; k++) {
+          const T = Module._PronunciadaWasmRunFrames(handle, k);
+          const pf = Module._PronunciadaWasmRunFeatures(handle, k);
+          const x = new Float32Array(Module.HEAPF32.buffer, pf, T * 80).slice();
+          const {whole, rows} = await hear(x, T, names);
+          for (const name of names) setOutput(k, name, whole[name], rows);
+        }
+      };
+      await run(runs);
+      let msModel = performance.now() - t0;
+      // doubtful words are heard again, only the part of the recording around them
+      const more = Module._PronunciadaWasmListenAgain(handle, strict);
+      const t1 = performance.now();
+      await run(more);
+      msModel += performance.now() - t1;
+      const r = JSON.parse(takeString(Module._PronunciadaWasmFinish(handle, strict)));
       if (r.timing_ms) r.timing_ms.model = msModel;
       return r;
     },

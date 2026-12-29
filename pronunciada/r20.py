@@ -255,7 +255,7 @@ def _alternatives(sc, res, wav, s):
     c = res._pronunciada  # noqa: SLF001
     ref = c["ref"]
     cand = [i for i, w in enumerate(res.words) if w.prob < ALT_GATE]
-    done = []
+    done, won = [], []
     for wi in cand:
         if len(done) >= MAX_WORDS:
             break
@@ -271,6 +271,7 @@ def _alternatives(sc, res, wav, s):
             if r2.words[wi].prob > best.prob:
                 best = r2.words[wi]
         if best is not res.words[wi]:
+            won.append(wi)
             # word-level values only: the sounds, syllables and times keep the first pass (the canonical
             # reading's sound list, which every per-sound consumer, e.g. compat.azure, indexes by the reference)
             w = res.words[wi]
@@ -278,7 +279,7 @@ def _alternatives(sc, res, wav, s):
                       "contrast_prob", "score"):
                 setattr(w, f, getattr(best, f))
         done.append(wi)
-    return res, done
+    return res, done, won
 
 
 # ----------------------------------------------------------------------------- entry point
@@ -286,6 +287,6 @@ def _alternatives(sc, res, wav, s):
 def apply(sc, res, wav, s):
     info = {}
     if any_on(sc.lang):
-        res, info["alts"] = _alternatives(sc, res, wav, s)
+        res, info["alts"], info["won"] = _alternatives(sc, res, wav, s)
     res._pronunciada["r20"] = info  # noqa: SLF001
     return res

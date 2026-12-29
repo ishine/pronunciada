@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "pronunciada/csrc/pronunciation-acoustic-model.h"
@@ -137,6 +138,15 @@ struct PronunciationResult {
   /// alignment, features + calibrators.
   double ms_model = 0.0, ms_adapter = 0.0, ms_align = 0.0, ms_score = 0.0;
 
+  /// What the sentence is put together from, kept so that it can be done again
+  /// after a second listen. Not part of the JSON.
+  struct Parts {
+    bool judged = false;     // the second network was read
+    bool not_heard = false;  // none of the text was heard
+    double heads = 0.0;      // the sentence heads' probability
+    double word_score = -1.0, accuracy = -1.0, total = -1.0;  // of a one-word prompt, before its probability counts
+  } parts;
+
   std::string ToJson() const;
 };
 
@@ -198,6 +208,24 @@ class PronunciationScorer {
   PronunciationResult Finish(const Prepared &prepared,
                              const std::vector<ModelOutput> &outputs,
                              const Target &target, float strictness = 0.5f) const;
+
+  /// The same with the second listen that Score() gives doubtful words
+  /// (pronunciada/again.py). Start scores the recording and says in
+  /// `plan.runs` which further runs the model needs, most often none; End
+  /// takes their outputs, in the same order, and gives the final result.
+  struct Started {
+    PronunciationResult result;  // times still on the padded clip
+    AcousticOutput acoustic;
+    ModelPlan plan;
+    std::vector<int32_t> words;                      // the doubtful words
+    std::vector<std::pair<int32_t, int32_t>> spans;  // rows heard again
+    int32_t shifts = 0, heads = 1;  // plan.runs: [shifts][spans][heads]
+  };
+  Started Start(const Prepared &prepared, const std::vector<ModelOutput> &outputs,
+                const Target &target, float strictness = 0.5f) const;
+  PronunciationResult End(const Prepared &prepared, Started started,
+                          const std::vector<ModelOutput> &more, const Target &target,
+                          float strictness = 0.5f) const;
 
   /// Scores ready frame log-posteriors (already adapted): [num_frames, 127]
   /// row-major. For tests and the parity check; no speech model is run.

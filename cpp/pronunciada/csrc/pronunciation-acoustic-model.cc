@@ -289,6 +289,34 @@ double Rms(const float *x, int32_t n) {
 
 }  // namespace
 
+std::vector<std::vector<float>> AcousticModel::LeadIns(const float *samples, int32_t n,
+                                                       const EdgePadOptions &pad,
+                                                       const CarrierOptions *carriers) {
+  std::vector<std::vector<float>> out;
+  int32_t lead = 0, trail = 0, frames = 0;
+  if (!carriers || carriers->recordings.empty() ||
+      !SpeechFrames(samples, n, pad, &lead, &trail, &frames) ||
+      (frames - lead - trail) * static_cast<double>(kEdgeFrame) / kSampleRate >
+          carriers->max_speech_s) {
+    return out;
+  }
+  double ra = Rms(samples + lead * kEdgeFrame, (frames - trail - lead) * kEdgeFrame);
+  for (const std::vector<float> &rec : carriers->recordings) {
+    std::vector<float> car = rec;
+    int32_t cl = 0, ct = 0, cn = 0;
+    if (ra > 0 && SpeechFrames(car.data(), car.size(), pad, &cl, &ct, &cn)) {
+      double rb = Rms(car.data() + cl * kEdgeFrame, (cn - ct - cl) * kEdgeFrame);
+      if (rb > 0) {
+        for (float &v : car) {
+          v = std::min(std::max(static_cast<float>(v * (ra / rb)), -1.0f), 1.0f);
+        }
+      }
+    }
+    out.push_back(std::move(car));
+  }
+  return out;
+}
+
 ModelPlan AcousticModel::Plan(const float *samples, int32_t n, const EdgePadOptions &pad,
                               const CarrierOptions *carriers) {
   ModelPlan plan;
@@ -296,27 +324,13 @@ ModelPlan AcousticModel::Plan(const float *samples, int32_t n, const EdgePadOpti
   int32_t before = 0, after = 0;
   EdgePad(samples, n, pad, &before, &after);
   int32_t n_out = NumOutputFrames(plan.num_fbank);
-  int32_t lead = 0, trail = 0, frames = 0;
-  if (carriers && !carriers->recordings.empty() &&
-      SpeechFrames(samples, n, pad, &lead, &trail, &frames) &&
-      (frames - lead - trail) * static_cast<double>(kEdgeFrame) / kSampleRate <=
-          carriers->max_speech_s) {
-    // each carrier at the clip's own speech level, then a gap, the clip and
-    // the trailing pad; its frames are dropped from the output
-    double ra = Rms(samples + lead * kEdgeFrame, (frames - trail - lead) * kEdgeFrame);
+  std::vector<std::vector<float>> cars = LeadIns(samples, n, pad, carriers);
+  if (!cars.empty()) {
+    // each carrier, then a gap, the clip and the trailing pad; its frames are
+    // dropped from the output
     int32_t gap = std::max(before, static_cast<int32_t>(std::nearbyint(
                                        carriers->gap_s * kSampleRate / kEdgeFrame)));
-    for (const std::vector<float> &rec : carriers->recordings) {
-      std::vector<float> car = rec;
-      int32_t cl = 0, ct = 0, cn = 0;
-      if (ra > 0 && SpeechFrames(car.data(), car.size(), pad, &cl, &ct, &cn)) {
-        double rb = Rms(car.data() + cl * kEdgeFrame, (cn - ct - cl) * kEdgeFrame);
-        if (rb > 0) {
-          for (float &v : car) {
-            v = std::min(std::max(static_cast<float>(v * (ra / rb)), -1.0f), 1.0f);
-          }
-        }
-      }
+    for (const std::vector<float> &car : cars) {
       std::vector<float> x(car);
       x.resize(car.size() + static_cast<size_t>(gap) * kEdgeFrame, 0.0f);
       ModelRun run;

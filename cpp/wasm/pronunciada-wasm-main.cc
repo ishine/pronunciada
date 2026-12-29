@@ -11,6 +11,7 @@
 #include <exception>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "pronunciada/c-api/c-api.h"
@@ -33,6 +34,9 @@ struct External {
   pronunciada::Target target;
   pronunciada::PronunciationScorer::Prepared prepared;
   std::vector<pronunciada::ModelOutput> outputs;
+  // after ListenAgain: the first scores, waiting for the second listen
+  bool started = false;
+  pronunciada::PronunciationScorer::Started first;
   std::string error;
 };
 
@@ -109,6 +113,8 @@ int32_t PronunciadaWasmPrepare(void *h, const float *samples, int32_t n,
   if (!e) return -1;
   e->error.clear();
   e->outputs.clear();
+  e->started = false;
+  e->first = pronunciada::PronunciationScorer::Started();
   e->prepared = pronunciada::PronunciationScorer::Prepared();
   e->target = pronunciada::Target();
   if (!target_json || n < 0 || (n > 0 && !samples)) {
@@ -136,23 +142,27 @@ int32_t PronunciadaWasmPrepare(void *h, const float *samples, int32_t n,
 }
 
 namespace {
+// The runs asked for last: those of Prepare, or those of ListenAgain.
+const std::vector<pronunciada::ModelRun> &Runs(const External *e) {
+  return e->started ? e->first.plan.runs : e->prepared.plan.runs;
+}
 // Run k of the prepared recording, or NULL when there is no such run.
 bool HasRun(void *h, int32_t k) {
   External *e = static_cast<External *>(h);
-  return e && k >= 0 && static_cast<size_t>(k) < e->prepared.plan.runs.size() &&
+  return e && k >= 0 && static_cast<size_t>(k) < Runs(e).size() &&
          static_cast<size_t>(k) < e->outputs.size();
 }
 }  // namespace
 
 // Run k's input: features [num_fbank][80] (the pointer stays valid until the
-// next Prepare).
+// next Prepare or ListenAgain).
 const float *PronunciadaWasmRunFeatures(void *h, int32_t k) {
   if (!HasRun(h, k)) return nullptr;
-  return static_cast<External *>(h)->prepared.plan.runs[k].features.data();
+  return Runs(static_cast<External *>(h))[k].features.data();
 }
 int32_t PronunciadaWasmRunFrames(void *h, int32_t k) {
   if (!HasRun(h, k)) return 0;
-  return static_cast<External *>(h)->prepared.plan.runs[k].num_fbank;
+  return Runs(static_cast<External *>(h))[k].num_fbank;
 }
 
 // The internal layers to return besides log_probs, one name per line.
@@ -185,12 +195,31 @@ void PronunciadaWasmSetOutput(void *h, int32_t k, const char *name,
   }
 }
 
+// After the outputs of all runs are set: how many further runs the model needs
+// for words that are heard twice, most often none. Set their outputs in the
+// same way (run numbers start at 0 again) and call Finish.
+int32_t PronunciadaWasmListenAgain(void *h, float strictness) {
+  External *e = static_cast<External *>(h);
+  if (!e || e->started) return 0;
+  try {
+    e->first = e->scorer->Start(e->prepared, e->outputs, e->target, strictness);
+    e->started = true;
+    e->outputs.assign(e->first.plan.runs.size(), pronunciada::ModelOutput());
+    return static_cast<int32_t>(e->outputs.size());
+  } catch (...) {
+    return 0;  // Finish works from the first listen
+  }
+}
+
 char *PronunciadaWasmFinish(void *h, float strictness) {
   External *e = static_cast<External *>(h);
   if (!e) return CopyOut("{\"error\": \"no scorer\"}");
   try {
     pronunciada::PronunciationResult r =
-        e->scorer->Finish(e->prepared, e->outputs, e->target, strictness);
+        e->started ? e->scorer->End(e->prepared, std::move(e->first), e->outputs, e->target, strictness)
+                   : e->scorer->Finish(e->prepared, e->outputs, e->target, strictness);
+    e->started = false;
+    e->first = pronunciada::PronunciationScorer::Started();
     e->outputs.clear();
     return CopyOut(r.ToJson());
   } catch (...) {

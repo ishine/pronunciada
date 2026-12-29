@@ -138,7 +138,10 @@ int RunJob(const pronunciada::PronunciationScorer &scorer, const Job &job,
                                 sample_rate, target);
         std::vector<pronunciada::ModelOutput> outs;
         for (const auto &run : p.plan.runs) outs.push_back(g_external->Forward(run, p.outputs));
-        r = scorer.Finish(p, outs, target, strictness);
+        auto first = scorer.Start(p, outs, target, strictness);
+        outs.clear();
+        for (const auto &run : first.plan.runs) outs.push_back(g_external->Forward(run, p.outputs));
+        r = scorer.End(p, std::move(first), outs, target, strictness);
       } else {
         r = scorer.Score(samples.data(), static_cast<int32_t>(samples.size()),
                          sample_rate, target, strictness);

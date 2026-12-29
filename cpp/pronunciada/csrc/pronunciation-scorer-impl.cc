@@ -832,7 +832,12 @@ PronunciationResult PronunciationScorer::Impl::Score(const float *samples,
   std::vector<ModelOutput> outs;
   for (const ModelRun &run : p.plan.runs) outs.push_back(model_->Forward(run, p.outputs));
   double ms_model = NowMs() - t0;
-  r = Finish(p, outs, target, strictness);
+  Started st = Start(p, outs, target, strictness);
+  t0 = NowMs();
+  outs.clear();
+  for (const ModelRun &run : st.plan.runs) outs.push_back(model_->Forward(run, p.outputs));
+  ms_model += NowMs() - t0;
+  r = End(p, std::move(st), outs, target, strictness);
   r.ms_model = ms_model;
   return r;
 }
@@ -841,23 +846,31 @@ PronunciationResult PronunciationScorer::Impl::Finish(const Prepared &p,
                                                       const std::vector<ModelOutput> &outputs,
                                                       const Target &target,
                                                       float strictness) const {
-  PronunciationResult r;
+  PronunciationResult r = Start(p, outputs, target, strictness).result;
+  if (r.error.empty()) Close(p, &r);
+  return r;
+}
+
+PronunciationScorer::Started PronunciationScorer::Impl::Start(
+    const Prepared &p, const std::vector<ModelOutput> &outputs, const Target &target,
+    float strictness) const {
+  Started st;
+  PronunciationResult &r = st.result;
   if (!p.error.empty()) {
     r.error = p.error;
-    return r;
+    return st;
   }
   if (outputs.size() != p.plan.runs.size()) {
     r.error = "Finish needs one model output per planned run";
-    return r;
+    return st;
   }
-  const float *wav = p.samples.data();
-  int32_t n = static_cast<int32_t>(p.samples.size());
-  AcousticOutput ac = AcousticModel::Combine(p.plan, outputs);
+  st.acoustic = AcousticModel::Combine(p.plan, outputs);
+  AcousticOutput &ac = st.acoustic;
   if (static_cast<size_t>(ac.vocab) != tokens_.size()) {
     r.error = "the model gave " + std::to_string(ac.vocab) +
               " output tokens and the bundle has " + std::to_string(tokens_.size()) +
               "; the two files do not belong together";
-    return r;
+    return st;
   }
   double t1 = NowMs();
   if (judge_) ac.log_probs_model = ac.log_probs;
@@ -868,11 +881,204 @@ PronunciationResult PronunciationScorer::Impl::Finish(const Prepared &p,
     }
   }
   double t2 = NowMs();
-  double dur = static_cast<double>(n) / AcousticModel::kSampleRate;
-  r = ScorePosteriors(ac.log_probs.data(), ac.num_frames, dur, target,
-                      strictness, &ac, wav, n, false, p.lead, p.num_samples);
+  std::vector<char> other_reading;
+  r = ScoreRows(p, ac, target, strictness, false, &other_reading);
   r.ms_adapter = t2 - t1;
+  if (r.error.empty()) PlanAgain(p, target, other_reading, &st);
+  return st;
+}
+
+// A second listen (pronunciada/again.py). The rows of the model lie 20 ms
+// apart, so where a recording begins decides which slice of a sound each row
+// covers, and a word that is hard to judge can change a lot with it. Such a
+// word is heard again with the rows a third of a row earlier and later, only
+// the part of the recording around it.
+static const int32_t kAgainRow = 320;
+static const int32_t kAgainShifts[] = {107, -107};
+static const double kAgainLow = 0.02, kAgainHigh = 0.8;
+static const int32_t kAgainKeep = 10, kAgainContext = 40;
+
+void PronunciationScorer::Impl::PlanAgain(const Prepared &p, const Target &target,
+                                          const std::vector<char> &other_reading,
+                                          Started *st) const {
+  const char *off = std::getenv("PRONUNCIADA_AGAIN");
+  const PronunciationResult &r = st->result;
+  if ((off && std::string(off) == "0") || !r.parts.judged || r.parts.not_heard) return;
+  int32_t rows = st->acoustic.num_frames;
+  const float *wav = p.samples.data();
+  int32_t n = static_cast<int32_t>(p.samples.size());
+  for (int32_t k = 0; k != static_cast<int32_t>(r.words.size()); ++k) {
+    const WordScore &w = r.words[k];
+    if (!(w.prob > kAgainLow && w.prob < kAgainHigh)) continue;
+    if (k < static_cast<int32_t>(other_reading.size()) && other_reading[k]) continue;
+    st->words.push_back(k);
+  }
+  if (st->words.empty()) return;
+  int32_t before = 0, after = 0;
+  EdgePad(wav, n, pad_, &before, &after);
+  before = std::max(before, 1);
+  after = std::max(after, 1);
+  std::vector<std::vector<float>> heads = AcousticModel::LeadIns(
+      wav, n, pad_, carriers_.recordings.empty() ? nullptr : &carriers_);
+  if (!heads.empty()) {
+    int32_t gap = std::max(before, static_cast<int32_t>(std::nearbyint(
+                                       carriers_.gap_s * AcousticModel::kSampleRate / kAgainRow)));
+    for (std::vector<float> &h : heads) {
+      h.resize(h.size() + static_cast<size_t>(gap - before) * kAgainRow, 0.0f);
+    }
+    st->spans.emplace_back(0, rows);
+  } else {
+    heads.emplace_back();
+    auto row = [](double t) {
+      return static_cast<int32_t>(std::nearbyint((t - AcousticModel::kTimeOffset) /
+                                                 AcousticModel::kFrameShift));
+    };
+    for (int32_t k : st->words) {
+      const TargetWord &tw = target.words[k];
+      int32_t a = rows, b = 0;
+      for (int32_t i = tw.first_sound; i != tw.end_sound; ++i) {
+        a = std::min(a, row(r.sounds[i].start));
+        b = std::max(b, row(r.sounds[i].end));
+      }
+      a = std::max(0, a - kAgainKeep);
+      b = std::min(rows, b + kAgainKeep);
+      if (!st->spans.empty() && a - st->spans.back().second <= 2 * kAgainContext) {
+        st->spans.back().second = std::max(st->spans.back().second, b);
+      } else {
+        st->spans.emplace_back(a, b);
+      }
+    }
+    std::vector<std::pair<int32_t, int32_t>> &sp = st->spans;
+    sp.erase(std::remove_if(sp.begin(), sp.end(),
+                            [](const std::pair<int32_t, int32_t> &x) { return x.second <= x.first; }),
+             sp.end());
+  }
+  if (st->spans.empty()) {
+    st->words.clear();
+    return;
+  }
+  int32_t all = (n + kAgainRow - 1) / kAgainRow;
+  st->heads = static_cast<int32_t>(heads.size());
+  for (int32_t shift : kAgainShifts) {
+    ++st->shifts;
+    for (const auto &span : st->spans) {
+      int32_t first = std::max(0, span.first - kAgainContext);
+      int32_t last = std::min(all, span.second + kAgainContext);
+      int32_t k = first == 0 ? before : 0;  // rows of silence around the recording
+      int32_t m = last == all ? after : 0;
+      int32_t lo = (first - k) * kAgainRow - shift;
+      int32_t hi = (last + m) * kAgainRow + kAgainRow / 2 - shift;
+      std::vector<float> x(hi - lo, 0.0f);
+      int32_t s = std::max(lo, 0), e = std::min(hi, n);
+      if (e > s) std::copy(wav + s, wav + e, x.begin() + (s - lo));
+      for (const std::vector<float> &h : heads) {
+        std::vector<float> y(h);
+        y.insert(y.end(), x.begin(), x.end());
+        ModelRun run;
+        run.skip = span.first - first + k + static_cast<int32_t>(h.size()) / kAgainRow;
+        run.keep = span.second - span.first;
+        run.features = ComputeFbank(y.data(), static_cast<int32_t>(y.size()), &run.num_fbank);
+        st->plan.runs.push_back(std::move(run));
+      }
+    }
+  }
+}
+
+PronunciationResult PronunciationScorer::Impl::End(const Prepared &p, Started st,
+                                                   const std::vector<ModelOutput> &more,
+                                                   const Target &target,
+                                                   float strictness) const {
+  PronunciationResult r = std::move(st.result);
   if (!r.error.empty()) return r;
+  if (more.size() != st.plan.runs.size()) {
+    r.error = "End needs one model output per planned run";
+    return r;
+  }
+  std::vector<PronunciationResult> heard;
+  size_t at = 0;
+  for (int32_t q = 0; q != st.shifts; ++q) {
+    AcousticOutput ac = st.acoustic;
+    ac.again = true;
+    ac.log_probs_alone.clear();
+    ac.log_probs = ac.log_probs_model;
+    for (const auto &span : st.spans) {
+      ModelPlan plan;
+      std::vector<ModelOutput> outs;
+      for (int32_t h = 0; h != st.heads; ++h, ++at) {
+        ModelRun run;
+        run.skip = st.plan.runs[at].skip;
+        run.keep = st.plan.runs[at].keep;
+        plan.runs.push_back(std::move(run));
+        outs.push_back(more[at]);
+      }
+      AcousticOutput part = AcousticModel::Combine(plan, outs);
+      std::copy(part.log_probs.begin(), part.log_probs.end(),
+                ac.log_probs.begin() + static_cast<size_t>(span.first) * ac.vocab);
+      for (const auto &kv : part.layers) {
+        std::copy(kv.second.begin(), kv.second.end(),
+                  ac.layers.at(kv.first).begin() +
+                      static_cast<size_t>(span.first) * ac.layer_dim.at(kv.first));
+      }
+    }
+    ac.log_probs_model = ac.log_probs;
+    if (has_adapter_) adapter_.Apply(&ac.log_probs, ac.num_frames, ac.vocab);
+    heard.push_back(ScoreRows(p, ac, target, strictness, true, nullptr));
+    if (!heard.back().error.empty()) {
+      r.error = heard.back().error;
+      return r;
+    }
+  }
+  if (!heard.empty()) {
+    // every probability of a doubtful word becomes the mean of all listens in
+    // log-odds; -1 = the value was not computed
+    auto mean = [&heard](double *first, auto value) {
+      if (*first < 0) return;
+      auto z = [](double x) {
+        x = Clip(x, 1e-4, 1 - 1e-4);
+        return std::log(x / (1 - x));
+      };
+      double sum = z(*first);
+      for (const PronunciationResult &h : heard) {
+        double v = value(h);
+        if (v < 0) return;
+        sum += z(v);
+      }
+      *first = Clip(Sigmoid(sum / (1 + heard.size())), 1e-4, 1 - 1e-4);
+    };
+    for (int32_t k : st.words) {
+      WordScore &w = r.words[k];
+      mean(&w.prob, [k](const PronunciationResult &h) { return h.words[k].prob; });
+      mean(&w.tone_prob, [k](const PronunciationResult &h) { return h.words[k].tone_prob; });
+      for (int32_t i = w.first_sound; i != w.first_sound + w.num_sounds; ++i) {
+        mean(&r.sounds[i].prob, [i](const PronunciationResult &h) { return h.sounds[i].prob; });
+      }
+      for (int32_t i = w.first_syllable; i != w.first_syllable + w.num_syllables; ++i) {
+        mean(&r.syllables[i].prob, [i](const PronunciationResult &h) { return h.syllables[i].prob; });
+        mean(&r.syllables[i].tone_prob,
+             [i](const PronunciationResult &h) { return h.syllables[i].tone_prob; });
+      }
+    }
+    Sentence(target, &r);
+    for (WordScore &w : r.words) {
+      if (w.omitted && w.score >= 0.0) w.score = 0.0;  // not said: no grade
+    }
+  }
+  Close(p, &r);
+  return r;
+}
+
+PronunciationResult PronunciationScorer::Impl::ScoreRows(const Prepared &p,
+                                                         const AcousticOutput &ac,
+                                                         const Target &target, float strictness,
+                                                         bool second,
+                                                         std::vector<char> *other_reading) const {
+  const float *wav = p.samples.data();
+  int32_t n = static_cast<int32_t>(p.samples.size());
+  double dur = static_cast<double>(n) / AcousticModel::kSampleRate;
+  PronunciationResult r = ScorePosteriors(ac.log_probs.data(), ac.num_frames, dur, target,
+                                          strictness, &ac, wav, n, second, p.lead, p.num_samples);
+  if (!r.error.empty() || second) return r;
+  if (other_reading) other_reading->assign(target.words.size(), 0);
   if (word_alternatives_) {
     // round 20 (Spanish numbers): a word below 0.9 that has other readings is
     // scored against each of them on the same posteriors; the best word-level
@@ -899,6 +1105,7 @@ PronunciationResult PronunciationScorer::Impl::Finish(const Prepared &p,
         }
       }
       if (better) {
+        if (other_reading) (*other_reading)[wi] = 1;
         WordScore &w = r.words[wi];
         w.prob = best.prob;
         w.sounds_prob = best.sounds_prob;
@@ -911,6 +1118,12 @@ PronunciationResult PronunciationScorer::Impl::Finish(const Prepared &p,
       ++done;
     }
   }
+  return r;
+}
+
+void PronunciationScorer::Impl::Close(const Prepared &p, PronunciationResult *result) const {
+  PronunciationResult &r = *result;
+  int32_t n = static_cast<int32_t>(p.samples.size());
   double clip_s = static_cast<double>(p.num_samples) / AcousticModel::kSampleRate;
   if (n != p.num_samples) {
     // silence was added at an edge: back to the clip's own times
@@ -931,7 +1144,6 @@ PronunciationResult PronunciationScorer::Impl::Finish(const Prepared &p,
   for (float v : p.samples) peak = std::max(peak, std::fabs(v));
   if (p.num_samples == 0 || peak < kSilencePeak) warn.push_back("audio is silent");
   r.warnings.insert(r.warnings.begin(), warn.begin(), warn.end());
-  return r;
 }
 
 // True when the recording holds none of the text's sounds: the model's own
@@ -1706,7 +1918,8 @@ PronunciationResult PronunciationScorer::Impl::ScorePosteriors(
   }
   // ---- noise or silence instead of the text (decided before the second
   // network, which is not run on it)
-  bool not_heard = NotHeard(lp, T, V, tab.num.at("peak_post"), n);
+  bool not_heard = !(acoustic && acoustic->again) &&
+                   NotHeard(lp, T, V, tab.num.at("peak_post"), n);
   if (not_heard && acoustic && !acoustic->log_probs_alone.empty()) {
     // A short clip heard after lead-in speech: the model's output is an
     // average over the recordings and flatter than its hearing of the clip
@@ -2063,48 +2276,15 @@ PronunciationResult PronunciationScorer::Impl::ScorePosteriors(
       }
     }
   }
-  r.prob = LowerBy(Sigmoid(BlendLogit(sent_zl, Minimum(sent_zs, sent_zl), s)), other_sentence);
-  if (nw == 1) {
-    // One word: the sentence is that word. The sentence heads were trained on
-    // sentences and do not read the word result. Accuracy may only be lowered,
-    // to the word's 0-10 accuracy; total moves with it (scorer.py _one_word).
-    r.prob = r.words[0].prob;
-    if (scores) {
-      // A failed lone word: its 0-10 score is capped towards the raters'
-      // wrong-word level (scorer.py LONE_SCORE_FLOOR).
-      if (IsFinite(wscore[0]) && r.prob < 0.5) {
-        double cap = kLoneScoreFloor + (10.0 - kLoneScoreFloor) * r.prob / 0.5;
-        r.words[0].score = std::min(Clip(wscore[0], 0.0, 10.0), cap);
-      }
-      double acc = Clip(r.words[0].score / 10.0, 0.0, 1.0);
-      if (IsFinite(acc) && r.accuracy >= 0.0 && acc < r.accuracy) {
-        if (r.total >= 0.0) r.total = Clip(r.total + acc - r.accuracy, 0.0, 1.0);
-        r.accuracy = acc;
-      }
-    }
-  } else if (nw > 1 && judged) {
-    // The log-odds of the sentence heads and of the average sound, added
-    // (judge.py sentence).
-    double sum = 0.0;
-    for (const auto &sd : r.sounds) sum += sd.prob;
-    int32_t parts = n;
-    for (const auto &sy : r.syllables) {
-      if (sy.tone_prob <= 0.0 || sy.tone_prob >= 1.0) continue;
-      // Mandarin: the tones count as sounds, without the strictness taken off above
-      const double t = sy.tone_prob;
-      sum += judge_->Mix(t, std::log(t / (1 - t)), judge_->ToneShift());
-      ++parts;
-    }
-    r.prob = judge_->Sentence(r.prob, sum / parts);
-  } else if (nw > 1 && (nw <= kShortPromptWords ||
-                        static_cast<int32_t>(target.syllables.size()) <=
-                            kShortPromptSyllables)) {
-    // A short phrase: the probability may not exceed the geometric mean of the
-    // word probabilities (scorer.py _short_phrase).
-    double sum = 0.0;
-    for (const auto &w : r.words) sum += std::log(std::max(w.prob, 1e-4));
-    r.prob = std::min(r.prob, std::exp(sum / nw));
+  r.parts.judged = judged;
+  r.parts.not_heard = not_heard;
+  r.parts.heads = LowerBy(Sigmoid(BlendLogit(sent_zl, Minimum(sent_zs, sent_zl), s)), other_sentence);
+  if (nw == 1 && scores) {
+    if (IsFinite(wscore[0])) r.parts.word_score = Clip(wscore[0], 0.0, 10.0);
+    r.parts.accuracy = r.accuracy;
+    r.parts.total = r.total;
   }
+  Sentence(target, &r);
   r.completeness = nw ? 1.0 - static_cast<double>(n_omitted) / nw : 0.0;
   if (not_heard) {
     // noise or silence instead of the text: the calibrators were fitted on
@@ -2147,6 +2327,57 @@ PronunciationResult PronunciationScorer::Impl::ScorePosteriors(
   r.ms_align = t1 - t0;
   r.ms_score = t2 - t1;
   return r;
+}
+
+void PronunciationScorer::Impl::Sentence(const Target &target, PronunciationResult *result) const {
+  PronunciationResult &r = *result;
+  const PronunciationResult::Parts &had = r.parts;
+  int32_t nw = static_cast<int32_t>(r.words.size());
+  r.prob = had.heads;
+  if (nw == 1) {
+    // One word: the sentence is that word. The sentence heads were trained on
+    // sentences and do not read the word result. Accuracy may only be lowered,
+    // to the word's 0-10 accuracy; total moves with it (scorer.py _one_word).
+    r.prob = r.words[0].prob;
+    if (had.word_score >= 0.0) {
+      // A failed lone word: its 0-10 score is capped towards the raters'
+      // wrong-word level (scorer.py LONE_SCORE_FLOOR).
+      double x = had.word_score;
+      if (r.prob < 0.5) {
+        x = std::min(x, kLoneScoreFloor + (10.0 - kLoneScoreFloor) * r.prob / 0.5);
+      }
+      r.words[0].score = x;
+      r.accuracy = had.accuracy;
+      r.total = had.total;
+      double acc = Clip(x / 10.0, 0.0, 1.0);
+      if (r.accuracy >= 0.0 && acc < r.accuracy) {
+        if (r.total >= 0.0) r.total = Clip(r.total + acc - r.accuracy, 0.0, 1.0);
+        r.accuracy = acc;
+      }
+    }
+  } else if (nw > 1 && had.judged) {
+    // The log-odds of the sentence heads and of the average sound, added
+    // (judge.py sentence).
+    double sum = 0.0;
+    for (const auto &sd : r.sounds) sum += sd.prob;
+    int32_t parts = static_cast<int32_t>(r.sounds.size());
+    for (const auto &sy : r.syllables) {
+      if (sy.tone_prob <= 0.0 || sy.tone_prob >= 1.0) continue;
+      // Mandarin: the tones count as sounds, without the strictness taken off above
+      const double t = sy.tone_prob;
+      sum += judge_->Mix(t, std::log(t / (1 - t)), judge_->ToneShift());
+      ++parts;
+    }
+    r.prob = judge_->Sentence(r.prob, sum / parts);
+  } else if (nw > 1 && (nw <= kShortPromptWords ||
+                        static_cast<int32_t>(target.syllables.size()) <=
+                            kShortPromptSyllables)) {
+    // A short phrase: the probability may not exceed the geometric mean of the
+    // word probabilities (scorer.py _short_phrase).
+    double sum = 0.0;
+    for (const auto &w : r.words) sum += std::log(std::max(w.prob, 1e-4));
+    r.prob = std::min(r.prob, std::exp(sum / nw));
+  }
 }
 
 }  // namespace pronunciada

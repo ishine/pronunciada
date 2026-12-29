@@ -433,6 +433,39 @@ class Scorer:
                 self._lp_cache.popitem(last=False)
         return out
 
+    def _listen_again(self, res, cache, wav, ref, rows, strictness):
+        """`res` with its doubtful words heard again (again.py); the same object when there are none."""
+        from . import again as A
+        from .audio import CARRIER_GAP_S, EDGE_TRIGGER_BY_LANG, EDGE_TRIGGER_S, edge_pad
+
+        how = A.settings()
+        other = (cache.get("r20") or {}).get("won", ())      # words that were read another way: left as they are
+        idx = [i for i in A.doubtful(res, how[1]) if i not in other] if how else []
+        if not idx:
+            return res
+        shifts, _, context = how
+        lpa, fb, emb, pitch = rows
+        pads = edge_pad(wav, trigger_s=EDGE_TRIGGER_BY_LANG.get(self.lang, EDGE_TRIGGER_S))
+        gap = max(pads[0], int(round(CARRIER_GAP_S * 16000 / A.ROW)))
+        heads = [np.concatenate([c, np.zeros((gap - max(1, pads[0])) * A.ROW, np.float32)]) for c in self._carriers(wav)]
+        where = [(0, len(lpa))] if heads else A.spans(cache["ev"], ref, idx, len(lpa), context)
+        s = self.strictness if strictness is None else strictness
+        more = []
+        for shift in shifts:
+            lp, acts = np.array(emb.lp), {k: np.array(v) for k, v in emb.items()}
+            for a, b in where:
+                l, e = A.listen(self.am, wav, a, b, shift, context, pads, heads)
+                lp[a:a + len(l)] = l
+                for k, v in e.items():
+                    acts[k][a:a + len(v)] = v
+            again = (self.adapter(lp) if self.adapter is not None else lp, fb, Activations(acts, lp), pitch)
+            more.append(self.score(wav, ref, s, _second=True, _edge=False, _rows=again))
+        cache["again"] = A.steps(res, more, idx)
+        out = self._assemble(cache, s)
+        for i in other:
+            out.words[i] = res.words[i]
+        return out
+
     def _carriers(self, wav: np.ndarray) -> list:
         """The carrier recordings to put before `wav` (audio.carriers, issue #10), or []: only for a
         clip whose speech lasts at most CARRIER_MAX_SPEECH_S. PRONUNCIADA_CARRIER=0 turns it off;
@@ -479,12 +512,13 @@ class Scorer:
 
     # ------------------------------------------------------------------ public
     def score(self, audio, text, strictness: float | None = None, _second: bool = False,
-              _edge: bool = True) -> SentenceResult:
+              _edge: bool = True, _rows=None) -> SentenceResult:
         """audio: path | bytes | (np.ndarray, sample_rate) | float32 16 kHz np.ndarray;
         text: the prompt (str) or a ready pronunciada.types.Reference.
         _second (internal, round 20): a word-level re-scoring pass of pronunciada.r20 on cached posteriors;
         skips the sentence-only delivery features and sequence head and any further round-20 pass.
-        _edge (internal): False for the live scorer's updates, whose cut audio is never given room at its edges."""
+        _edge (internal): False for the live scorer's updates, whose cut audio is never given room at its edges.
+        _rows (internal): (log posteriors, features, activations, pitch) of `audio` for a second listen (again.py)."""
         from .align import score_reference, score_references
         from .audio import SAMPLE_RATE, load_audio
 
@@ -540,8 +574,11 @@ class Scorer:
         from .prosody.f0 import track as _f0_track
 
         ahead = self._ahead and not _second
-        pitch = Ahead(lambda: _f0_track(np.asarray(wav, dtype=np.float32)), start=ahead)
-        lpa, fb, emb = self._posteriors(wav, timing)
+        if _rows is None:
+            pitch = Ahead(lambda: _f0_track(np.asarray(wav, dtype=np.float32)), start=ahead)
+            lpa, fb, emb = self._posteriors(wav, timing)
+        else:
+            lpa, fb, emb, pitch = _rows
         t = time.perf_counter()
         # round 19: the extra-sound (insertion) evidence between sounds (pronunciada.align, ~1 ms;
         # one implementation): Korean always (its word step), Japanese when its word step is on
@@ -692,7 +729,7 @@ class Scorer:
                 cache["identity_cls"] = _ID.classes(ref, _ID._cal(self.lang), _ID._head(self.lang))[0]
         cache.update(ref=ref, ev=ev, tab=tab)
         cache.update(lpa=lpa, audio=aq)          # read by pronunciada.coach; no score uses them
-        nh = _not_heard(lpa, tab, len(ref.phones))
+        nh = _rows is None and _not_heard(lpa, tab, len(ref.phones))     # a second listen: heard before
         if nh and self._carriers(wav):
             # A short clip heard after carrier speech (issue #10): the model's output is an average over
             # the carriers and flatter than its hearing of the clip alone, which makes the rule fire on
@@ -799,6 +836,10 @@ class Scorer:
                 t = time.perf_counter()
                 res = _R20.apply(self, res, wav, self.strictness if strictness is None else strictness)
                 timing["r20"] = (time.perf_counter() - t) * 1e3
+        if not _second and _edge and judged is not None and not nh:
+            t = time.perf_counter()
+            res = self._listen_again(res, cache, wav, ref, (lpa, fb, emb, pitch), strictness)
+            timing["again"] = (time.perf_counter() - t) * 1e3
         timing["total"] = (time.perf_counter() - t_all) * 1e3
         res.timing_ms = {k: round(v, 3) for k, v in timing.items()}
         return res
@@ -1314,6 +1355,10 @@ class Scorer:
                             sy.prob = float(_J.mix(sy.prob, _J.character(jd["tone"][v], jd["sound"][a:b])))
                     if tones and w.tone_prob is not None:
                         w.tone_prob = float(_J.mix(w.tone_prob, min(tones) - less))
+        if c.get("again"):
+            from . import again as _AG
+
+            _AG.apply(words, c["again"])
         if other is not None:
             sp = _MM.lower(sp, other[0])
         if len(words) == 1:

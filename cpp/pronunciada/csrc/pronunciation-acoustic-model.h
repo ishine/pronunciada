@@ -41,6 +41,8 @@ struct AcousticOutput {
   std::vector<float> log_probs_alone;
   // log_probs before the language adapter, when the second network reads them
   std::vector<float> log_probs_model;
+  // a second listen to a recording in which something was heard already
+  bool again = false;
   // extra graph outputs that were asked for: name -> [num_frames][dim]
   std::map<std::string, std::vector<float>> layers;
   std::map<std::string, int32_t> layer_dim;
@@ -116,6 +118,12 @@ class AcousticModel {
   // Runtime) uses Plan and Combine around its own runs.
   static ModelPlan Plan(const float *samples, int32_t n, const EdgePadOptions &pad,
                         const CarrierOptions *carriers);
+
+  // The lead-in recordings a clip is heard after, each at the clip's own speech
+  // level; empty for a clip that is heard on its own.
+  static std::vector<std::vector<float>> LeadIns(const float *samples, int32_t n,
+                                                 const EdgePadOptions &pad,
+                                                 const CarrierOptions *carriers);
 
   // The clip's frames of each run, averaged over the runs.
   static AcousticOutput Combine(const ModelPlan &plan,
