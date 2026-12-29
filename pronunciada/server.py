@@ -21,6 +21,7 @@ max_bytes), 422 (audio could not be scored), 501 (language extra not installed),
 from __future__ import annotations
 
 import json
+import re
 import sys
 import threading
 import traceback
@@ -86,13 +87,14 @@ class App:
 
     def score(self, audio: bytes, text: str, lang: str, strictness: float):
         from .audio import load_audio
+        from .scorer import _max_audio_s
 
         if not text or not text.strip():
             raise HTTPError(400, "text is required")
         if not audio:
             raise HTTPError(400, "audio is required")
         try:
-            wav = load_audio(audio)
+            wav = load_audio(audio, max_s=_max_audio_s())
         except ValueError as e:               # AudioError: says what is wrong (WebM from a browser, empty, ...)
             raise HTTPError(400, str(e)) from None
         except Exception as e:                # noqa: BLE001
@@ -174,7 +176,10 @@ def parse_multipart(body: bytes, ctype: str) -> tuple[dict, dict]:
         if part.get_filename() is not None or name == "audio":
             files[name] = data
         else:
-            form[name] = data.decode(part.get_content_charset() or "utf-8", "replace")
+            try:
+                form[name] = data.decode(part.get_content_charset() or "utf-8", "replace")
+            except LookupError:                     # a character set nobody knows
+                raise HTTPError(400, f"unknown character set in the field {name!r}") from None
     return form, files
 
 
@@ -185,6 +190,12 @@ def make_handler(app: App):
         server_version = f"pronunciada/{__version__}"
         protocol_version = "HTTP/1.1"
         timeout = REQUEST_TIMEOUT_S             # a client that stops sending does not hold a thread for ever
+
+        def parse_request(self) -> bool:
+            # Letters nobody escaped (?text=forêt): escaped here, before the line is split, since a byte of "à" or "你"
+            # counts as a space there.
+            self.raw_requestline = re.sub(rb"[\x80-\xff]", lambda m: b"%%%02X" % m[0][0], self.raw_requestline)
+            return super().parse_request()
 
         def log_message(self, fmt, *args):     # request line only; never headers (keys) or bodies
             sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
@@ -318,6 +329,7 @@ def make_handler(app: App):
 
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 128                # connections waiting to be taken; the standard 5 turns clients away
     # On Windows this option lets a second server share a port that is in use, and neither would say so.
     allow_reuse_address = sys.platform != "win32"
 

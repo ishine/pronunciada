@@ -433,12 +433,12 @@ class Scorer:
                 self._lp_cache.popitem(last=False)
         return out
 
-    def _listen_again(self, res, cache, wav, ref, rows, strictness):
+    def _listen_again(self, res, cache, wav, ref, rows, s):
         """`res` with its doubtful words heard again (again.py); the same object when there are none."""
         from . import again as A
         from .audio import CARRIER_GAP_S, EDGE_TRIGGER_BY_LANG, EDGE_TRIGGER_S, edge_pad
 
-        other = (cache.get("r20") or {}).get("won", ())      # words that were read another way: left as they are
+        other = (cache.get("r20") or {}).get("read", ())      # words that were read another way: left as they are
         idx = [i for i in A.doubtful(res) if i not in other] if A.on() else []
         if not idx:
             return res
@@ -447,7 +447,6 @@ class Scorer:
         gap = max(pads[0], int(round(CARRIER_GAP_S * 16000 / A.ROW)))
         heads = [np.concatenate([c, np.zeros((gap - max(1, pads[0])) * A.ROW, np.float32)]) for c in self._carriers(wav)]
         where = [(0, len(lpa))] if heads else A.spans(cache["ev"], ref, idx, len(lpa))
-        s = self.strictness if strictness is None else strictness
         more = []
         for shift in A.SHIFTS:
             lp, acts = np.array(emb.lp), {k: np.array(v) for k, v in emb.items()}
@@ -459,10 +458,7 @@ class Scorer:
             again = (self.adapter(lp) if self.adapter is not None else lp, fb, Activations(acts, lp), pitch)
             more.append(self.score(wav, ref, s, _second=True, _edge=False, _rows=again))
         cache["again"] = A.steps(res, more, idx)
-        out = self._assemble(cache, s)
-        for i in other:
-            out.words[i] = res.words[i]
-        return out
+        return self._assemble(cache, s)
 
     def _carriers(self, wav: np.ndarray) -> list:
         """The carrier recordings to put before `wav` (audio.carriers, issue #10), or []: only for a
@@ -542,15 +538,10 @@ class Scorer:
         timing["g2p"] = (time.perf_counter() - t) * 1e3
         warnings += list(ref.warnings)
         t = time.perf_counter()
-        wav = load_audio(audio)
+        # the limit is for the clip itself: later passes get it with silence added at the edges
+        wav = load_audio(audio, max_s=None if _second else _max_audio_s())
         timing["load"] = (time.perf_counter() - t) * 1e3
         dur = len(wav) / SAMPLE_RATE
-        lim = _max_audio_s()
-        if lim and dur > lim:
-            from .audio import AudioError
-
-            raise AudioError(f"audio is {dur:.0f} s long; the limit is {lim:g} s (memory grows quickly with "
-                             "length). Score it in sentences, or set PRONUNCIADA_MAX_AUDIO_S")
         if dur < MIN_AUDIO_S:
             warnings.append(f"audio is very short ({dur:.2f} s)")
         if len(wav) == 0 or float(np.max(np.abs(wav))) < SILENCE_PEAK:
@@ -566,7 +557,7 @@ class Scorer:
         # sounds at the edge have room for every later stage; _assemble gives times on the clip's own clock.
         from .audio import edge_room
 
-        wav, edge = edge_room(wav) if _edge else (wav, 0.0)
+        wav, edge = edge_room(wav, len(ref.phones)) if _edge else (wav, 0.0)
         clip_s, dur = dur, len(wav) / SAMPLE_RATE
         from .ahead import Ahead
         from .prosody.f0 import track as _f0_track
@@ -769,7 +760,7 @@ class Scorer:
             cache = self.explain_away(lpa, cache, dur, self.ea["threshold"], self.ea["max_passes"])
             timing["explain_away"] = (time.perf_counter() - t) * 1e3
         pros = None
-        if self.prosody is not None:
+        if self.prosody is not None and len(wav):
             t = time.perf_counter()
             try:
                 if trk is None:     # the same track ProsodyScorer.score would compute; kept for coaching
@@ -807,10 +798,14 @@ class Scorer:
                 mm = extra_counts(ref, ev)
             cache["word_step_in"] = {"s": _JI.evidence(ref, V19), "cls": _JI.classes(ref), "extra": mm}
             timing["word_step"] = (time.perf_counter() - t) * 1e3
-        cache.update(edge=(edge, clip_s) if dur != clip_s else None)
-        if self.tier != "core" and not nh:
-            from . import mismatch as _MM
+        cache.update(edge=(edge, clip_s) if dur != clip_s else None, over=_over(lpa))
+        from . import mismatch as _MM
 
+        if not nh and _short(ref):
+            cache["much"] = _MM.much_more(lpa, len(ref.phones))
+            if cache["much"] > 0:
+                warnings.append(_MM.MUCH_WARNING)
+        if self.tier != "core" and not nh:
             cache["mismatch"] = _MM.mismatch(lpa, [p.ipa for p in ref.phones])
             if _MM.penalties(*cache["mismatch"], True)[0] >= _MM.SLOPE * _MM.WARN:
                 warnings.append(_MM.WARNING)
@@ -825,19 +820,25 @@ class Scorer:
                 self._judge_grades(cache)
             timing["judge"] = (time.perf_counter() - t) * 1e3
             t = time.perf_counter()
-        res = self._assemble(cache, self.strictness if strictness is None else strictness)
+        want = self.strictness if strictness is None else strictness
+        # which words are read another way or heard again is decided at one strictness, whatever the caller asks for:
+        # so rescore() equals a fresh score, and a stricter score is never higher
+        s = want if _second else DECIDE_AT
+        res = self._assemble(cache, s)
         timing["assemble"] = (time.perf_counter() - t) * 1e3
         if not _second:                          # round 20 word-level passes (pronunciada.r20.DEFAULTS)
             from . import r20 as _R20
 
             if _R20.any_on(self.lang):
                 t = time.perf_counter()
-                res = _R20.apply(self, res, wav, self.strictness if strictness is None else strictness)
+                res = _R20.apply(self, res, wav, s)
                 timing["r20"] = (time.perf_counter() - t) * 1e3
         if not _second and _edge and judged is not None and not nh:
             t = time.perf_counter()
-            res = self._listen_again(res, cache, wav, ref, (lpa, fb, emb, pitch), strictness)
+            res = self._listen_again(res, cache, wav, ref, (lpa, fb, emb, pitch), s)
             timing["again"] = (time.perf_counter() - t) * 1e3
+        if want != s:
+            res = self._assemble(cache, want)
         timing["total"] = (time.perf_counter() - t_all) * 1e3
         res.timing_ms = {k: round(v, 3) for k, v in timing.items()}
         return res
@@ -1078,11 +1079,18 @@ class Scorer:
 
     # ------------------------------------------------------------------ result objects
     def _assemble(self, c: dict, strictness: float) -> SentenceResult:
+        from . import r20 as _R20
+
         res = self._assemble_padded(c, strictness)
         if c.get("edge"):                       # silence was added at an edge: back to the clip's own times
             lead, clip_s = c["edge"]
             for x in (x for w in res.words for x in (w, *w.syllables, *w.phones)):
                 x.start, x.end = (round(min(max(v - lead, 0.0), clip_s), 3) for v in (x.start, x.end))
+        for i, read in ((c.get("r20") or {}).get("read") or {}).items():      # words that were read another way (r20.py)
+            other = self._assemble(read, strictness)
+            _R20.take(res.words[i], other.words[i])
+            if len(res.words) == 1:              # one word: the sentence is that word
+                res.prob, res.scores, res.completeness = other.prob, other.scores, other.completeness
         return res
 
     def _assemble_padded(self, c: dict, strictness: float) -> SentenceResult:
@@ -1092,6 +1100,10 @@ class Scorer:
             from . import mismatch as _MM
 
             other = _MM.penalties(*c["mismatch"], len(c["ref"].words) == 1)
+        if c.get("much"):
+            from . import mismatch as _MM
+
+            other = tuple(x + c["much"] for x in other or (0.0, 0.0))
         ref, ev, tab = c["ref"], c["ev"], c["tab"]
         ps = C.sigmoid(C.blend_logit(c["s_zl"], c["s_zs"], s))
         if getattr(self, "word_lang", None) is not None:      # round 19 (de): shown word P only
@@ -1176,8 +1188,9 @@ class Scorer:
                 d = pr[si] if si < len(pr) else {}
                 a, b = sy.phones
                 sp = [(x.start, x.end) for x in phones[a:b] if x.end > x.start]
+                at = syls[-1].end if syls else st                # none of its sounds was heard: where the last one ended
                 syls.append(SyllableResult(
-                    sy.text, min(x for x, _ in sp) if sp else st, max(y for _, y in sp) if sp else st,
+                    sy.text, min(x for x, _ in sp) if sp else at, max(y for _, y in sp) if sp else at,
                     tone_expected=sy.tone, tone_heard=d.get("tone_heard"), tone_prob=d.get("tone_prob"),
                     stress_expected=sy.stress, stress_prob=d.get("stress_prob")))
                 for lst, k in ((tone_p, "tone_prob"), (stress_p, "stress_prob")):
@@ -1247,6 +1260,8 @@ class Scorer:
                 prob, om = prob * present, present < 0.5
             else:
                 present, om = None, bool(omitted[wi])
+            if spans and len(ref.words) > 1 and st >= c.get("over", math.inf):          # nothing was heard any more by then
+                present, om = 0.0 if self.omit_cal else None, True
             if c.get("ko_identity_s") is not None:      # round 19: Korean identity factor (pronunciada.ko_identity)
                 from . import ko_identity as _KI
 
@@ -1293,7 +1308,7 @@ class Scorer:
                 prob = _MM.lower(prob, other[1])
             words.append(WordResult(w.text, prob, st, en, ph, syls, sounds_prob=sounds,
                                     stress_prob=stress, tone_prob=tone,
-                                    present_prob=present, omitted=om, length_prob=p_len, contrast_prob=p_con,
+                                    present_prob=present, omitted=om, length_prob=p_len, contrast_prob=None if p_con is None else min(p_con, 1.0),
                                     score=None if w_score is None or not np.isfinite(w_score[wi]) else float(w_score[wi])))
         if self.lang == "zh" and "char_X" not in c:
             # per-character inputs, read at strictness 0.5 whatever `strictness` is (char_score.features)
@@ -1357,21 +1372,25 @@ class Scorer:
             from . import again as _AG
 
             _AG.apply(words, c["again"])
+        for w in words:
+            if w.omitted:                        # a word that was not said cannot pass
+                w.prob = min(w.prob, OMITTED_MAX)
         if other is not None:
             sp = _MM.lower(sp, other[0])
         if len(words) == 1:
             w0 = words[0]
-            if w0.score is not None and w0.prob < 0.5:
+            p0 = w0.prob if s == 0.5 else self._assemble_padded(c, 0.5).words[0].prob     # the 0-1 scores do not move with the strictness
+            if w0.score is not None and p0 < 0.5:
                 # the 0-10 word score is lenient on a different word (5.3 on average for a native clip
                 # scored against another word). When the word fails, its score may not exceed
                 # LONE_SCORE_FLOOR + (10 - LONE_SCORE_FLOOR) * prob / 0.5 (results/shortword_lone.md)
-                w0.score = min(w0.score, (LONE_SCORE_FLOOR + (10.0 - LONE_SCORE_FLOOR) * w0.prob / 0.5) / 10.0)
+                w0.score = min(w0.score, (LONE_SCORE_FLOOR + (10.0 - LONE_SCORE_FLOOR) * p0 / 0.5) / 10.0)
             sp, scores = _one_word(w0, None if w0.score is None else [10.0 * w0.score], scores)
         elif jd is not None:
             sp = _J.sentence(sp, [x.prob for w in words for x in w.phones],
                              [sy.tone_prob for w in words for sy in w.syllables or []],
                              _J.stricter("tone", self.lang, self.tier))
-        elif len(words) <= SHORT_PROMPT_WORDS or len(ref.syllables) <= SHORT_PROMPT_SYLLABLES:
+        elif _short(ref):
             # a short phrase: the sentence heads were trained on sentences and give a different phrase a
             # passing probability (German 29 %, Portuguese 15 % of real 2-4 word prompts scored against
             # another phrase). The probability may not exceed the geometric mean of the word probabilities,
@@ -1398,8 +1417,18 @@ class Scorer:
                 if w.score is not None:
                     w.score = 0.0
                 w.length_prob = None
+                if w.sounds_prob is not None:
+                    w.sounds_prob = min(w.sounds_prob, w.prob)
                 for x in w.phones:
                     x.length_prob = None
+                    x.prob = min(x.prob, w.prob)
+                    if x.score is not None:
+                        x.score = 0.0
+                for sy in w.syllables or []:
+                    if sy.prob is not None:
+                        sy.prob = min(sy.prob, w.prob)
+                    if sy.tone_prob is not None:
+                        sy.tone_prob = min(sy.tone_prob, w.prob)
         res = SentenceResult(self.lang, ref.text, sp, s, words, fluency=flu, completeness=comp,
                              warnings=list(c["warnings"]), scores=scores, tier=self.tier)
         if self.nativeness is not None:
@@ -1472,9 +1501,28 @@ def _short_phrase(sp: float, word_probs) -> float:
     return min(float(sp), float(np.exp(np.mean(np.log(np.maximum(word_probs, 1e-4))))))
 
 
+OMITTED_MAX = 0.49           # the highest probability of a word marked `omitted`
 LONE_SCORE_FLOOR = 3.0          # the 0-10 score a failed lone word is capped towards (the raters' "wrong word" level)
+DECIDE_AT = 0.5                  # the strictness at which the passes after the first one choose their words
 SHORT_PROMPT_WORDS = 4          # a prompt of at most this many words, or
 SHORT_PROMPT_SYLLABLES = 8      # this many syllables, is a short phrase
+
+
+OVER_S = 0.12
+
+
+def _over(lpa: np.ndarray) -> float:
+    """The time after which the speech model hears no sound any more (infinite when it heard none at all). A word that
+    begins later was not said: short words such as "of" or を otherwise pass on silence. What the model hears and not how
+    loud it is, because a cough or a slammed door would make a quiet speaker look like silence."""
+    from .acoustic import NON_SPEECH
+
+    rows = np.flatnonzero(np.asarray(lpa).argmax(-1) >= NON_SPEECH) if len(lpa) else ()
+    return 0.02 * float(rows[-1]) + 0.03 + OVER_S if len(rows) else math.inf
+
+
+def _short(ref) -> bool:
+    return len(ref.words) <= SHORT_PROMPT_WORDS or len(ref.syllables) <= SHORT_PROMPT_SYLLABLES
 
 
 def _one_word(word, w_reg, scores: dict) -> tuple[float, dict]:

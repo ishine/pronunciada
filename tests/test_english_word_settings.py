@@ -68,6 +68,7 @@ def test_word_settings_change_the_word_probability_only(tts, monkeypatch):
 
     text = "In 2005 the NASA director visited Kashiwazaki"
     wav = tts(text)
+    monkeypatch.setenv("PRONUNCIADA_AGAIN", "0")          # which words are heard again follows from the word probability
     on = pronunciada.Scorer("en", threads=2).score((wav, 16000), text)
     monkeypatch.setenv("PRONUNCIADA_UNCERTAIN_WORD", "0")
     monkeypatch.setenv("PRONUNCIADA_STRESS_REL", "0")

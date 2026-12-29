@@ -17,7 +17,6 @@ together with a neighboring word. The numbers behind the constants are in result
 """
 from __future__ import annotations
 
-import threading
 import time
 
 import numpy as np
@@ -199,13 +198,8 @@ def timings(scorer, audio, text, *, padding: float | None = None, short_word: fl
     warnings: list[str] = []
     ref = _reference(scorer, text)
     warnings += list(ref.warnings)
-    wav = load_audio(audio)
+    wav = load_audio(audio, max_s=_max_audio_s())
     dur = len(wav) / SAMPLE_RATE
-    lim = _max_audio_s()
-    if lim and dur > lim:
-        from .audio import AudioError
-
-        raise AudioError(f"audio is {dur:.0f} s long; the limit is {lim:g} s. Set PRONUNCIADA_MAX_AUDIO_S")
     if dur < MIN_AUDIO_S:
         warnings.append(f"audio is very short ({dur:.2f} s)")
     silent = len(wav) == 0 or float(np.max(np.abs(wav))) < SILENCE_PEAK

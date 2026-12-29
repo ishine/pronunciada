@@ -23,7 +23,7 @@ doc["NBest"][0]["PronunciationAssessment"]
 # {"AccuracyScore": 88.8, "FluencyScore": 92.8, "CompletenessScore": 100.0, "ProsodyScore": 89.2, "PronScore": 85.6}
 doc["NBest"][0]["Words"][0]
 # {"Word": "The", "Offset": 500000, "Duration": 400000,
-#  "PronunciationAssessment": {"AccuracyScore": 58.7, "ErrorType": "Mispronunciation"},
+#  "PronunciationAssessment": {"AccuracyScore": 58.7, "ErrorType": "None"},
 #  "Syllables": [{"Syllable": "ðə", ..., "PronunciationAssessment": {"AccuracyScore": 83.4}}],
 #  "Phonemes": [{"Phoneme": "ð", "Offset": 500000, "Duration": 200000,
 #                "PronunciationAssessment": {"AccuracyScore": 87.0, "NBestPhonemes": [...]}}, ...]}
@@ -62,7 +62,7 @@ times 100, rounded to 0.1.
 | `Words[].Word` | present | the prompt word as written |
 | `Words[].Offset`, `Duration` | present | our alignment, ticks |
 | `Words[].AccuracyScore` | approximated | `WordResult.score` x100, the word rating. On the speechocean762 test words it sits 7.5 points from Azure's on average and agrees with the expert ratings at 0.68 (Azure's own: 0.61). `to_azure(..., accuracy_from="prob")` gives `WordResult.prob` x100 instead, the pass / fail probability, which was the value before 1.3 and falls steeply on errors |
-| `Words[].ErrorType` | present | `Omission`: a skipped word; `Mispronunciation`: the word-level check says the word was mispronounced (for a result rebuilt from JSON: prob < 0.5); `Insertion`: speech that is not in the text; else `None`. A word can have a low `AccuracyScore` and `ErrorType` `None`. |
+| `Words[].ErrorType` | present | `Omission`: a skipped word; `Mispronunciation`: the word's `prob` is below 0.5; `Insertion`: speech that is not in the text; else `None`. A word can have a low `AccuracyScore` and `ErrorType` `None`. |
 | Insertion entries | approximated | one extra word per stretch of speech outside the text, `Word` = its sounds in IPA, `AccuracyScore` 0 |
 | `Words[].Confidence` | not available | |
 | `Words[].Feedback.Prosody` (Break, Intonation) | not available | |
@@ -113,7 +113,7 @@ for w in best["Words"][:3]:
 
 ```
 PronScore 85.6 Accuracy 88.8 Fluency 92.8
-The 58.7 Mispronunciation [('ð', 87.0), ('ə', 79.7)]
+The 58.7 None [('ð', 87.0), ('ə', 79.7)]
 quick 98.9 None [('k', 99.6), ('w', 99.7), ('ɪ', 99.8), ('k', 99.8)]
 brown 99.3 None [('b', 99.8), ('ɹ', 99.5), ('aʊ', 99.6), ('n', 99.8)]
 ```

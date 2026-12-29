@@ -45,9 +45,14 @@ if __package__ in (None, "") and (Path(__file__).resolve().parents[1] / "pronunc
 
 MAX_CHARS = 200
 MAX_BODY = 4096
-LANGS = ("en", "de", "es", "fr", "it", "ja", "ko", "pt", "ru", "zh")
 DEFAULT_ORIGINS = "*"
 _LOCK = threading.Lock()  # the text front-ends are not known to be safe from several threads
+
+
+def langs() -> tuple[str, ...]:
+    from pronunciada.text.base import LANGS, RULES
+
+    return (*LANGS, *RULES)
 
 
 def device_target(text: str, lang: str) -> dict:
@@ -120,8 +125,8 @@ def handle(method: str, path: str, headers: dict, body: bytes) -> tuple[int, dic
     if not isinstance(req, dict):
         return _json(400, {"error": "the body must be a JSON object"}, cors)
     text, lang = req.get("text"), req.get("lang")
-    if lang not in LANGS:
-        return _json(400, {"error": "unknown language; one of " + ", ".join(LANGS)}, cors)
+    if lang not in langs():
+        return _json(400, {"error": "unknown language; one of " + ", ".join(langs())}, cors)
     if not isinstance(text, str) or not text.strip():
         return _json(400, {"error": "the text is empty"}, cors)
     if len(text) > MAX_CHARS:

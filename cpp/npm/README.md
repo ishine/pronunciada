@@ -4,9 +4,9 @@ Pronunciation scoring that runs in the browser and in Node. Give it a recording 
 speaker was meant to say; it returns a score for the sentence, each word and each sound, with times.
 35 languages, one 31 MB model, no server. The audio never leaves the device.
 
-This is the WebAssembly build of [Pronunciada](https://github.com/moglearn/pronunciada). On a sample
-recording in each of them it returns the same scores as the Python
-package, to four decimals. Try it: [demo.pronunciada.dev](https://demo.pronunciada.dev).
+This is the WebAssembly build of [Pronunciada](https://github.com/moglearn/pronunciada). It returns the
+scores of the Python package; on a word that is hard to judge the two can differ by a few hundredths,
+as the Python package itself does on another processor. Try it: [demo.pronunciada.dev](https://demo.pronunciada.dev).
 
 ```bash
 npm install pronunciada

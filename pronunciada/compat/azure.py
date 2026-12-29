@@ -128,7 +128,6 @@ def to_azure(result, granularity: str = "Phoneme", enable_miscue: bool = True, p
     words = list(result.words or [])
     sc = result.scores or {}
     items = _miscue_items(result, _miscues) if enable_miscue else None
-    mispron = {it["word_index"] for it in items or [] if it.get("kind") == "mispronounced_word"}
     missing = {it["word_index"] for it in items or [] if it.get("kind") == "missing_word"}
     extra = [it for it in items or [] if it.get("kind") == "extra_speech"] if enable_miscue else []
 
@@ -159,10 +158,10 @@ def to_azure(result, granularity: str = "Phoneme", enable_miscue: bool = True, p
 
         add_inserts(-1)
         for wi, w in enumerate(words):
-            omitted = bool(w.omitted) or wi in missing
+            omitted = bool(w.omitted) or wi in missing and w.prob < 0.5
             if omitted and enable_miscue:
                 et = "Omission"
-            elif wi in mispron or (items is None and w.prob < 0.5) or (omitted and not enable_miscue):
+            elif w.prob < 0.5 or omitted:
                 et = "Mispronunciation"
             else:
                 et = "None"

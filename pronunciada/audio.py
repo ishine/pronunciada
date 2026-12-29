@@ -92,7 +92,13 @@ def _rate(sr) -> int:
     return int(sr)
 
 
-def _read_file(src):
+def _limit(samples: int, rate: int, max_s: float | None) -> None:
+    if max_s and samples > max_s * rate:
+        raise AudioError(f"audio is {round(samples / rate, 1):g} s long; the limit is {max_s:g} s (memory grows quickly with "
+                         "length). Score it in sentences, or set PRONUNCIADA_MAX_AUDIO_S")
+
+
+def _read_file(src, max_s: float | None = None):
     import soundfile as sf
 
     head = b""
@@ -108,12 +114,16 @@ def _read_file(src):
         if os.path.isdir(src):
             raise AudioError(f"audio path is a folder, not a file: {src}")
         with open(src, "rb") as f:
+            if not os.path.isfile(src):                         # a pipe can be read only once
+                return _read_file(f.read(), max_s)
             head = f.read(16)
     elif not hasattr(src, "read"):
         raise AudioError(
             f"audio must be a path, file bytes, a file object, a NumPy array or (array, sample_rate); got {type(src).__name__}")
     try:
-        return sf.read(src, dtype="float32", always_2d=False)
+        with sf.SoundFile(src) as f:
+            _limit(f.frames, f.samplerate, max_s)               # before a small file that holds hours is unpacked
+            return f.read(dtype="float32", always_2d=False), f.samplerate
     except AudioError:
         raise
     except Exception as e:
@@ -126,13 +136,14 @@ def _read_file(src):
         raise AudioError(f"could not read the audio (WAV, FLAC, Ogg and MP3 are supported): {why}") from None
 
 
-def load_audio(src, sr: int | None = None) -> np.ndarray:
+def load_audio(src, sr: int | None = None, *, max_s: float | None = None) -> np.ndarray:
     """Return float32 mono 16 kHz audio in [-1, 1].
 
     `src` may be a path, raw file bytes, a file object, a (array, sample_rate) tuple, or a bare
     array or list of samples (then `sr` gives its rate; default 16 kHz). Raises AudioError (a
     ValueError) for audio that cannot be read, FileNotFoundError for a missing path. A recording
-    with no samples comes back empty and is scored as silence."""
+    with no samples comes back empty and is scored as silence.
+    max_s: refuse a recording longer than this many seconds, before all of it is in memory."""
     if src is None:
         raise AudioError("audio is None")
     if isinstance(src, tuple) and len(src) == 2 and np.ndim(src[1]) == 0 and np.ndim(src[0]) >= 1:
@@ -143,11 +154,12 @@ def load_audio(src, sr: int | None = None) -> np.ndarray:
     elif isinstance(src, (np.ndarray, list, tuple)):
         wav, sr_in = _to_mono_float(src), (SAMPLE_RATE if sr is None else sr)
     else:
-        wav, sr_in = _read_file(src)
+        wav, sr_in = _read_file(src, max_s)
         wav = _to_mono_float(wav)
     sr_in = _rate(sr_in)
     if wav.size == 0:                     # an empty take is scored (as silence), not refused
         return np.zeros(0, np.float32)
+    _limit(len(wav), sr_in, max_s)
     wav = resample(wav, sr_in, SAMPLE_RATE)
     return np.clip(wav, -1.0, 1.0)
 
@@ -164,23 +176,48 @@ EDGE_REL_DB = 35.0          # "speech" = a 20 ms frame within this many dB of th
 EDGE_NOISE_DB = 12.0        # ... and this many dB above the background noise
 
 
+DIGITAL_SILENCE_DB = -90.0   # below this a frame holds zeros (padding, a muted start), not the sound of a room
+
+
+def loud_level(db: np.ndarray) -> float:
+    """The level of the loud frames: the 95th percentile, or, in a recording that is nearly all silence (one word and ten
+    seconds of nothing), where that percentile is silence too, 2 dB under the tenth loudest frame (0.2 s)."""
+    p95 = float(np.percentile(db, 95))
+    if len(db) < 10:
+        return p95
+    gap = float(np.partition(db, -10)[-10]) - p95           # at most 6 dB in 2,250 recorded sentences
+    return p95 + min(max((gap - 6.0) / 4.0, 0.0), 1.0) * (gap - 2.0)
+
+
+def _floor(db: np.ndarray) -> float:
+    """The background noise: the quietest 60 ms. Frames of zeros are not the room: where the rest of the recording has a
+    steady background (0.2 s within 4 dB of its quietest 60 ms), that is the noise."""
+    def quietest(v):
+        return float((np.convolve(v, np.ones(3) / 3, mode="valid") if len(v) >= 3 else v).min())
+
+    live = db[db > DIGITAL_SILENCE_DB]
+    if 0 < len(live) < len(db):
+        room = quietest(live)
+        if int((np.abs(live - room) <= 4.0).sum()) >= 10:
+            return room
+    return quietest(db)
+
+
 def speech_frames(wav: np.ndarray) -> tuple[int, int, int] | None:
     """(20 ms frames of non-speech before the speech, after it, whole frames in the clip), or None
     for an empty or digitally silent clip. A frame counts as speech when its energy is within
-    EDGE_REL_DB of the recording's 95th percentile frame and EDGE_NOISE_DB above its quietest 60 ms."""
+    EDGE_REL_DB of the loud frames (loud_level) and EDGE_NOISE_DB above the background noise (_floor)."""
     n = len(wav) // EDGE_FRAME
     if n == 0:
         return None
     x = wav[: n * EDGE_FRAME].astype(np.float64).reshape(n, EDGE_FRAME)
     x = x - x.mean(1, keepdims=True)
     db = 10.0 * np.log10((x * x).mean(1) + 1e-12)
-    p95 = float(np.percentile(db, 95))
-    if p95 < -90:                                   # digital silence
+    loud = loud_level(db)
+    if loud < DIGITAL_SILENCE_DB:
         return None
-    sm = np.convolve(db, np.ones(3) / 3, mode="valid") if n >= 3 else db
-    floor = float(sm.min())                         # background noise: the quietest 60 ms
     # (a clip with no quiet 60 ms at all is speech throughout: the cap keeps its frames as speech)
-    idx = np.flatnonzero(db >= min(max(p95 - EDGE_REL_DB, floor + EDGE_NOISE_DB), p95 - 6.0))
+    idx = np.flatnonzero(db >= min(max(loud - EDGE_REL_DB, _floor(db) + EDGE_NOISE_DB), loud - 6.0))
     return int(idx[0]), int(n - 1 - idx[-1]), n
 
 
@@ -191,9 +228,7 @@ def edge_pad(wav: np.ndarray, target_s: float = EDGE_TARGET_S,
     non-speech there (issue #3: a clip trimmed to 20 ms before ついたち lost the start of つ; the
     same audio with 0.3 s of silence in front scores as native). Only tightly cut clips change:
     padding perturbs every frame of the model's output a little, so a clip with a normal margin
-    is left exactly as it is. A frame counts as speech when its energy is within EDGE_REL_DB of the
-    recording's 95th percentile frame and EDGE_NOISE_DB above its quietest 60 ms. Silent
-    recordings get nothing."""
+    is left exactly as it is. What counts as speech: speech_frames. Silent recordings get nothing."""
     want = int(round(target_s * SAMPLE_RATE / EDGE_FRAME))
     if want <= 0:
         return 0, 0
@@ -206,20 +241,28 @@ def edge_pad(wav: np.ndarray, target_s: float = EDGE_TARGET_S,
 
 
 EDGE_ROOM_S = 0.2            # silence a tightly cut clip keeps at that edge for every stage after the speech model
+# Somebody who stops halfway: every sound of the text takes at least a moment in the alignment, so in a recording that ends
+# with the last word said, the sounds that were not said were laid over the ones that were. A recording with less than
+# STOPPED_S for each sound of the text, from where the speech begins, gets STOPPED_ROOM_S for each sound (at least a second) of silence behind it.
+STOPPED_S, STOPPED_ROOM_S = 0.07, 0.04
 
 
-def edge_room(wav: np.ndarray) -> tuple[np.ndarray, float]:
+def edge_room(wav: np.ndarray, sounds: int = 0) -> tuple[np.ndarray, float]:
     """`wav` with EDGE_ROOM_S of silence on each side where the speech starts or ends within
-    EDGE_TRIGGER_S of the edge, and the seconds added in front. Other clips come back as they are.
+    EDGE_TRIGGER_S of the edge, and the seconds added in front; more at the end when it is too short for a text of
+    `sounds` sounds. Other clips come back as they are.
     PRONUNCIADA_EDGE_ROOM (seconds, 0 = off) is for A/B runs."""
     from ._overrides import env_number
 
     room = env_number("PRONUNCIADA_EDGE_ROOM")
     n = int(round((EDGE_ROOM_S if room is None else max(0.0, room)) * SAMPLE_RATE / EDGE_FRAME))
     k, m = edge_pad(wav)
-    if not n or not (k or m):
-        return wav, 0.0
     k, m = n * bool(k), n * bool(m)
+    sp = speech_frames(wav)
+    if n and sp is not None and len(wav) - sp[0] * EDGE_FRAME < STOPPED_S * sounds * SAMPLE_RATE:
+        m = max(m, int(round(max(1.0, STOPPED_ROOM_S * sounds) * SAMPLE_RATE / EDGE_FRAME)))
+    if not (k or m):
+        return wav, 0.0
     return (np.concatenate([np.zeros(k * EDGE_FRAME, np.float32), wav, np.zeros(m * EDGE_FRAME, np.float32)]),
             k * EDGE_FRAME / SAMPLE_RATE)
 

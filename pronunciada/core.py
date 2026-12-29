@@ -309,7 +309,6 @@ def score_phones(samples, sample_rate: int, target, lang: str, strictness: float
         raise ValueError(f"samples must be 1-D mono audio, got shape {wav.shape}")
     if not np.issubdtype(wav.dtype, np.floating):
         raise ValueError(f"samples must be float in [-1, 1], got dtype {wav.dtype}")
-    wav = np.clip(wav.astype(np.float32, copy=False), -1.0, 1.0)
     sc = scorer if scorer is not None else get_scorer(lang, **kw)
     ref = reference_from_target(target, sc.lang)
-    return sc.score(wav, ref, strictness=strictness)
+    return sc.score(wav, ref, strictness=strictness)          # samples far outside [-1, 1] are scaled there, not clipped

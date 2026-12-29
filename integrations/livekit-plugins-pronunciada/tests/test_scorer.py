@@ -16,12 +16,14 @@ pytestmark = pytest.mark.skipif(not os.path.exists(CLIP), reason="set PRONUNCIAD
 
 
 class Session:
-    def on(self, event, callback):
-        assert event == "user_state_changed"
-        self.callback = callback
+    def __init__(self):
+        self.callbacks = {}
 
-    def state(self, old, new):
-        self.callback(SimpleNamespace(old_state=old, new_state=new))
+    def on(self, event, callback):
+        self.callbacks[event] = callback
+
+    def state(self, old, new, who="user"):
+        self.callbacks[f"{who}_state_changed"](SimpleNamespace(old_state=old, new_state=new))
 
 
 def frames(pcm, rate, channels=1):
@@ -103,3 +105,16 @@ async def test_too_little_audio_gives_none():
     for f in frames(np.zeros(1600, dtype=np.int16), 16000):
         s.push(f)
     assert await s.score(TEXT) is None
+
+
+async def test_a_turn_nobody_scored_is_not_part_of_the_next():
+    pcm, rate = clip()
+    s, session = TurnScorer(pre_roll_secs=0.0, tail_secs=0.0), Session()
+    s.attach(session)
+    for _ in range(2):
+        session.state("listening", "speaking")
+        for f in frames(pcm, rate):
+            s.push(f)
+        session.state("speaking", "listening")
+        session.state("thinking", "speaking", who="agent")
+    assert abs(len(s.turn_audio()[0]) - len(pcm)) < rate / 25

@@ -74,20 +74,27 @@ class TurnScorer:
         self._rate = 0
         self._start: int | None = None  # sample index where the current or last turn began
         self._end: int | None = None  # where it ended; None while the user is speaking
+        self._answered = False  # the agent has spoken since that turn
         self._scored_to = 0  # without attach(): score() uses the audio after this point
 
     def attach(self, session: Any) -> None:
         """Follow the user state of an ``AgentSession``, so ``score`` uses the last turn only."""
         session.on("user_state_changed", self._on_user_state)
+        session.on("agent_state_changed", self._on_agent_state)
+
+    def _on_agent_state(self, ev: Any) -> None:
+        # The agent answers: the user's turn is over, also when nobody scored it.
+        if ev.new_state == "speaking" and self._end is not None:
+            self._answered = True
 
     def _on_user_state(self, ev: Any) -> None:
         if ev.new_state == "speaking":
             if self._end is None and self._start is not None:
                 return
             # A pause inside one turn (speaking -> listening -> speaking before score()) keeps the start.
-            if self._start is None or self._start < self._scored_to:
+            if self._start is None or self._start < self._scored_to or self._answered:
                 self._start = max(0, self._total - int(self._pre_roll_secs * self._rate))
-            self._end = None
+            self._end, self._answered = None, False
         elif ev.old_state == "speaking" and self._start is not None:
             self._end = self._total
 

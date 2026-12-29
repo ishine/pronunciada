@@ -130,12 +130,17 @@ def score(path: str, text: str, lang: str, cfg: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------- the card
+# a reading in kana behind a word with a kanji in it, as Anki writes it, with the space before the word
+FURIGANA = re.compile(r" ?([^\s\[\]]*[\u3005-\u3007\u3400-\u9fff][^\s\[\]]*)\[[\u3040-\u30ff・]+(?:[;,][^\]]*)?\]")
+
+
 def clean(text: str) -> str:
     text = re.sub(r"\[sound:[^\]]*\]", " ", text)
     text = re.sub(r"<(br|/div|/p|/li)[^>]*>", " ", text, flags=re.I)
     text = re.sub(r"<[^>]+>", "", text)
     text = re.sub(r"\{\{c\d+::(.*?)(::.*?)?\}\}", r"\1", text)
-    return re.sub(r"\s+", " ", html.unescape(text)).strip()
+    text = FURIGANA.sub(r"\1", html.unescape(text))              # 表記[ひょうき]: the word once
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def card_text(card, cfg: dict) -> str:

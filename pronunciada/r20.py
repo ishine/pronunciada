@@ -251,11 +251,17 @@ def text_fragments(g2p, lang, ref, wi, word_text):
     return out[:MAX_ALTS]
 
 
+def take(word, best) -> None:
+    """Give `word` the word-level values of `best`, the same word read another way."""
+    for f in ("prob", "sounds_prob", "stress_prob", "tone_prob", "present_prob", "omitted", "length_prob", "contrast_prob", "score"):
+        setattr(word, f, getattr(best, f))
+
+
 def _alternatives(sc, res, wav, s):
     c = res._pronunciada  # noqa: SLF001
     ref = c["ref"]
     cand = [i for i, w in enumerate(res.words) if w.prob < ALT_GATE]
-    done, won = [], []
+    done, read = [], {}
     for wi in cand:
         if len(done) >= MAX_WORDS:
             break
@@ -269,17 +275,13 @@ def _alternatives(sc, res, wav, s):
             except Exception:  # noqa: BLE001
                 continue
             if r2.words[wi].prob > best.prob:
-                best = r2.words[wi]
-        if best is not res.words[wi]:
-            won.append(wi)
+                best, read[wi] = r2.words[wi], r2._pronunciada  # noqa: SLF001
+        if wi in read:
             # word-level values only: the sounds, syllables and times keep the first pass (the canonical
             # reading's sound list, which every per-sound consumer, e.g. compat.azure, indexes by the reference)
-            w = res.words[wi]
-            for f in ("prob", "sounds_prob", "stress_prob", "tone_prob", "present_prob", "omitted", "length_prob",
-                      "contrast_prob", "score"):
-                setattr(w, f, getattr(best, f))
+            take(res.words[wi], best)
         done.append(wi)
-    return res, done, won
+    return res, done, read
 
 
 # ----------------------------------------------------------------------------- entry point
@@ -287,6 +289,7 @@ def _alternatives(sc, res, wav, s):
 def apply(sc, res, wav, s):
     info = {}
     if any_on(sc.lang):
-        res, info["alts"], info["won"] = _alternatives(sc, res, wav, s)
-    res._pronunciada["r20"] = info  # noqa: SLF001
-    return res
+        res, info["alts"], info["read"] = _alternatives(sc, res, wav, s)      # read: the evidence of the reading that won
+    c = res._pronunciada  # noqa: SLF001
+    c["r20"] = info
+    return sc._assemble(c, s) if info.get("read") and len(res.words) == 1 else res  # noqa: SLF001

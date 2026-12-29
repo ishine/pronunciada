@@ -11,7 +11,7 @@ RMS):
   noise_db        10th percentile frame level (the quiet floor), over frames above -90 dB
                   (digital silence is padding, not the room's floor)
   speech_db       mean level of the speech frames
-  snr_db          p95 - noise_db of the frame levels (loud speech over the quiet floor; an SNR
+  snr_db          loud frames (audio.loud_level) - noise_db (loud speech over the quiet floor; an SNR
                   estimate that needs no voice-activity decision; white noise at 0 / 5 / 10 dB
                   SNR reads about 5 / 9 / 14 dB)
   snr_all_frames_db  the same with digital silence counted in the floor: the value the stress
@@ -30,9 +30,10 @@ from __future__ import annotations
 
 import numpy as np
 
+from .audio import DIGITAL_SILENCE_DB, loud_level
+
 SR = 16000
 FRAME = 320                      # 20 ms
-DIGITAL_SILENCE_DB = -90.0
 ISSUES = ("clipped", "too_noisy", "too_quiet", "too_short", "mostly_silence")
 SHORT_PROMPT_S = 1.5         # prompts expected to take at most this long: mostly_silence goes by the speech needed
 # "not_heard" is added by the scorer after the speech model has run (pronunciada.scorer._not_heard): the
@@ -112,13 +113,14 @@ def measure(wav, n_syllables: int | None = None, lang: str | None = None) -> dic
     # 0.24 s of zeros read as 76 dB SNR (issue #13). The speech threshold below keeps all frames.
     live = db[db > DIGITAL_SILENCE_DB]
     n10 = float(np.percentile(live, 10)) if len(live) >= 5 else p10
-    thr = max(p95 - 30.0, p10 + 0.35 * (p95 - p10))
+    loud = loud_level(db)                           # = p95 unless the recording is nearly all silence
+    thr = max(loud - 30.0, p10 + 0.35 * (loud - p10))
     sp = _bridge(db >= thr, 5)
-    if p95 < DIGITAL_SILENCE_DB:                    # digital silence
+    if loud < DIGITAL_SILENCE_DB:                    # digital silence
         sp[:] = False
     n_sp = int(sp.sum())
     speech_db = float(db[sp].mean()) if n_sp else None
-    snr = (p95 - n10) if n_sp else None
+    snr = (loud - n10) if n_sp else None
     idx = np.flatnonzero(sp)
     out.update(noise_db=n10, speech_db=speech_db, snr_db=snr,
                snr_all_frames_db=(p95 - p10) if n_sp else None, speech_s=n_sp * FRAME / SR,

@@ -21,7 +21,7 @@ import unicodedata
 from ..types import Reference
 from . import _count
 from . import _eu_common as C
-from .base import G2P
+from .base import G2P, shouted
 from ._respelled import respelled
 from .generic import word_from_ipa
 
@@ -60,15 +60,6 @@ _BIG = re.compile(r"mi[lłr]|m[lr][nd]|mi[ao]$|bi[lł]|tri|juta$|мил|міл|�
 
 
 _ONE_QUOTED = re.compile(r"(?<!\w)['‘]([^\W\d_](?:[^\s'‘’]*\w[\u0300-\u0dff]*)?)['’](?!\w)")
-
-
-def shouted(text: str) -> bool:
-    """The whole text is in capitals, so that capitals do not mark a short form ("USA" alone does)."""
-    letters = [c for c in text if c.isalpha()]
-    if not letters or not all(c.isupper() for c in letters):
-        return False
-    words = [w for w in re.findall(r"[^\W\d_]+", text) if len(w) > 1]
-    return len(words) > 1 and sum(map(len, words)) > 6 or any(len(w) > 6 for w in words)
 
 
 def _hours(toks: list, text: str) -> list:

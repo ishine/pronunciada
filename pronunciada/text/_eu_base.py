@@ -12,8 +12,7 @@ import unicodedata
 from ..types import Reference
 from . import _eu_common as C
 from ._eu_lts import LTS, StressModel
-from ._rules import shouted
-from .base import G2P
+from .base import G2P, shouted
 
 
 def roman_value(s: str) -> int:

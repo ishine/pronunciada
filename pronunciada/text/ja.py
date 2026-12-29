@@ -42,6 +42,8 @@ FRONTEND_OPTIONS = {
     "predict_nani": True, "normalize_mode": "None", "iu_pronunciation": None, "use_read_as_pron": False,
     "revert_long_vowels": False, "revert_yotsugana": False,
 }
+# marks behind the last word of a stretch: they neither change its reading nor belong to it
+_AFTER = " \u3000、，,！!…・"
 
 INSTALL_HINT = ('the Japanese text front-end needs the optional "ja" extra: pip install "pronunciada[ja]"; '
                 "without it, pass a kana reading (pronunciada.phones_from_kana) or phones "
@@ -226,7 +228,7 @@ class JaG2P(G2P):
                     out.append(dict(self._stop))
                 elif part.strip():
                     # what follows the last word (a space, 、, ！) must not change how it is read
-                    out += pj.run_frontend(part.rstrip(" \u3000、，,！!…・") or part, **FRONTEND_OPTIONS)
+                    out += pj.run_frontend(part.rstrip(_AFTER) or part, **FRONTEND_OPTIONS)
             return fix_readings(out)
         except RuntimeError as e:             # Open JTalk refuses a very long stretch without a break
             if "too long" in str(e):
@@ -326,7 +328,7 @@ class JaG2P(G2P):
         all_spans = self._spans([x["string"] for x in njd], seg, off)
         spans = [(start[a], end[b - 1]) if b > a else (start[a] if a < len(start) else len(text),) * 2
                  for a, b in (all_spans[t] for t in wl_at)]
-        spans = [(a, a + len(text[a:b].rstrip()) or b) for a, b in spans]          # "5 km": the word is "5"
+        spans = [(a, a + len(text[a:b].rstrip(_AFTER)) or b) for a, b in spans]          # "5 km": the word is "5"
         # --- build mora records over the whole segment
         recs: list[dict] = []
         k = 0

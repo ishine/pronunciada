@@ -26,8 +26,9 @@ from .text.ipa import load_tokens
 
 NON_SPEECH = 4                  # ids 0..3: <blk> <sos/eos> <unk> ▁
 MIN_FBANK_FRAMES = 9            # the model needs >= 9 input rows to give one output row
-# The speech model takes 1000 rows (20 s) at a time. A longer recording is heard in windows of 10 s with 2 s more on each side.
-MAX_ROWS, WINDOW, CONTEXT = 1000, 500, 100
+# The speech model takes 1000 rows (20 s) at a time. A longer recording is heard in windows of 12 s with 4 s more on each side.
+# Every cut falls on a multiple of 8 rows, the largest block the model works on.
+MAX_ROWS, WINDOW, CONTEXT = 1000, 600, 200
 SILENCE_FEAT = float(np.log(np.finfo(np.float32).eps))   # log-mel value of digital silence
 
 # Inner values by the name of the layer they stand for: (output of the add-on, first and last column, scale).

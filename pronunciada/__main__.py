@@ -46,6 +46,13 @@ def _execution_options(s) -> None:
     s.add_argument("--threads", type=int, default=None, help="ONNX Runtime threads per model")
 
 
+def _megabytes(v: str) -> float:
+    x = float(v)
+    if not 0 < x < 1e6:
+        raise ValueError
+    return x
+
+
 def _parser() -> argparse.ArgumentParser:
     from . import __version__
 
@@ -87,7 +94,7 @@ def _parser() -> argparse.ArgumentParser:
     sv.add_argument("--port", type=int, default=8765)
     sv.add_argument("--azure-compat", action="store_true",
                     help="also answer the Azure short-audio REST path with Azure-shaped JSON")
-    sv.add_argument("--max-mb", type=float, default=20.0, help="request body limit in MB (default 20)")
+    sv.add_argument("--max-mb", type=_megabytes, default=20.0, help="request body limit in MB (default 20)")
     _execution_options(sv)
 
     dg = sub.add_parser("diagnose", help="everything a bug report needs about one recording, ready to paste")
@@ -291,7 +298,15 @@ def cmd_serve(a) -> int:
         return 2
 
 
+def _utf8() -> None:
+    """Output that goes to a file or a pipe on Windows gets an old character set that has no IPA in it."""
+    for s in (sys.stdout, sys.stderr):
+        if (getattr(s, "encoding", None) or "utf-8").lower().replace("-", "") != "utf8" and hasattr(s, "reconfigure"):
+            s.reconfigure(**({"errors": "replace"} if s.isatty() else {"encoding": "utf-8"}))
+
+
 def main(argv=None) -> int:
+    _utf8()
     a = _parser().parse_args(argv)
     return {"score": cmd_score, "check": cmd_check, "langs": cmd_langs, "timings": cmd_timings, "serve": cmd_serve,
             "diagnose": cmd_diagnose}[a.cmd](a)

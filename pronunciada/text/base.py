@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib
+import re
 from abc import ABC, abstractmethod
 
 from ..types import Reference
@@ -86,7 +87,9 @@ def normalize_lang(code: str) -> str:
     if not isinstance(code, str):
         raise ValueError(f"lang must be a language code such as 'en', not {code!r}; supported: {sorted([*LANGS, *RULES])}")
     key = code.strip().lower().replace("_", "-")
-    for k in (key, key.split("-")[0]):
+    parts = key.split("-")
+    # with its script too: zh-Hant-HK is zh-HK
+    for k in (key, *(f"{parts[0]}-{x}" for x in parts[2:]), parts[0]):
         if k in _NOT_CORE:
             raise ValueError(f"unsupported language {code!r} ({_NOT_CORE[k]}): it is not Mandarin; "
                              "pass its pronunciation in IPA with lang='ipa'")
@@ -114,6 +117,15 @@ _FULLWIDTH[0x3000] = 0x20
 # joined letters (copied from PDFs) and the full-width apostrophe -> the letters they stand for
 _JOINED = {0x2010: "-", 0x2011: "-", 0xFB00: "ff", 0xFB01: "fi", 0xFB02: "fl", 0xFB03: "ffi", 0xFB04: "ffl", 0xFB05: "st", 0xFB06: "st", 0xFF07: "'"}
 _LONG_RUN = None
+
+
+def shouted(text: str) -> bool:
+    """The whole text is in capitals, so that capitals do not mark a short form ("USA" alone does)."""
+    letters = [c for c in text if c.isalpha()]
+    if not letters or not all(c.isupper() for c in letters):
+        return False
+    words = [w for w in re.findall(r"[^\W\d_]+", text) if len(w) > 1]
+    return len(words) > 1 and sum(map(len, words)) > 6 or any(len(w) > 6 for w in words)
 
 
 def _typeset(text: str) -> str:

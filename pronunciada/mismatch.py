@@ -21,23 +21,41 @@ WARN = 0.05                       # this far above the sentence's limit, the res
 WARNING = "the recording does not seem to be a reading of this text"
 
 
+# A word or a short phrase asked for, and a recording full of other speech: a few sounds find something like them in any
+# sentence. People who say the word, even two or three times, stay below MUCH sounds heard for each sound of the text
+# (after the first MUCH_FREE): in 890 recordings of one word all but three did, and 1,675 of 1,733 sentences did not.
+MUCH, MUCH_FREE, MUCH_SLOPE = 3.0, 10, 2.0
+MUCH_WARNING = "the recording holds much more speech than this text"
+
+
+def heard(lp: np.ndarray) -> np.ndarray:
+    """The sounds the speech model heard, one after the other."""
+    from .acoustic import NON_SPEECH
+
+    ids = np.asarray(lp).argmax(-1) if len(lp) else np.zeros(0, np.int64)
+    ids = ids[np.concatenate([[True], ids[1:] != ids[:-1]])] if len(ids) else ids
+    return ids[ids >= NON_SPEECH]
+
+
+def much_more(lp: np.ndarray, sounds: int) -> float:
+    """Log-odds to take off a short text of so many sounds for the speech around it."""
+    return MUCH_SLOPE * max(0.0, (len(heard(lp)) - MUCH_FREE) / sounds - MUCH) if sounds else 0.0
+
+
 def mismatch(lp: np.ndarray, phones) -> tuple[float, int]:
     """(edits per symbol of the text, symbols of the text). phones: the reference's sounds in IPA."""
-    from .acoustic import NON_SPEECH
     from .text.ipa import to_ids
 
     want = [i for p in phones for i in to_ids(p)]
-    ids = np.asarray(lp).argmax(-1) if len(lp) else np.zeros(0, np.int64)
-    heard = ids[np.concatenate([[True], ids[1:] != ids[:-1]])] if len(ids) else ids
-    heard = heard[heard >= NON_SPEECH]
+    said = heard(lp)
     if not want:
         return 0.0, 0
-    at = np.arange(len(heard) + 1)
-    d = np.zeros(len(heard) + 1)
+    at = np.arange(len(said) + 1)
+    d = np.zeros(len(said) + 1)
     for i, c in enumerate(want, 1):
-        a = np.empty(len(heard) + 1)
+        a = np.empty(len(said) + 1)
         a[0] = i
-        a[1:] = np.minimum(d[1:] + 1, d[:-1] + (heard != c))
+        a[1:] = np.minimum(d[1:] + 1, d[:-1] + (said != c))
         d = np.minimum.accumulate(a - at) + at
     return float(d.min()) / len(want), len(want)
 

@@ -175,7 +175,8 @@ def test_to_azure_shape_sdk_and_rest():
     W = nb["Words"]
     assert [w["Word"] for w in W] == WRONG.split()
     et = [w["PronunciationAssessment"]["ErrorType"] for w in W]
-    assert et[0] == "Mispronunciation" and et[3] == "Omission" and et.count("None") == 7
+    assert et[3] == "Omission" and all(e == ("Mispronunciation" if w.prob < 0.5 else "None")
+                                       for i, (e, w) in enumerate(zip(et, res.words)) if i != 3)
     assert "Phonemes" not in W[3]                            # omitted word: no sound detail
     w0 = W[0]
     assert w0["Offset"] == round(res.words[0].start * 1e7) and isinstance(w0["Duration"], int)
