@@ -94,7 +94,7 @@ def shell(*, path: str, title: str, desc: str, body: str, active: str = "", css:
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:type" content="{kind}">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="{SITE}assets/social-52mb.jpg">
+<meta property="og:image" content="{SITE}assets/social-31mb.jpg">
 <link rel="canonical" href="{url}">
 <meta name="twitter:card" content="summary_large_image">
 {icons}

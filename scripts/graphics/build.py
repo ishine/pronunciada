@@ -19,5 +19,6 @@ if __name__ == "__main__":
         "make_site.py", "make_benchmarks.py",
     ):
         runpy.run_path(str(HERE / script), run_name="__main__")
-    shutil.copy2(ROOT / "docs/assets/social.jpg", ROOT / "site/assets/social-sota.jpg")
+    for name in ("social-sota.jpg", "social-31mb.jpg"):
+        shutil.copy2(ROOT / "docs/assets/social.jpg", ROOT / "site/assets" / name)
     print("copied site assets")
