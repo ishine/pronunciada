@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import functools
 import re
+import threading
 import unicodedata
 
 from ..types import Reference
 from . import _eu_common as C
 from ._eu_lts import LTS, StressModel
+from ._rules import shouted
 from .base import G2P
 
 
@@ -34,6 +36,7 @@ def _english():
     return build()
 
 
+_VOWEL = re.compile("[aeiouyà-æè-ïò-öù-ýÿœаеёиоуыэюя]")
 FOREIGN = {"ł": "l", "ø": "o", "đ": "d", "ð": "d", "þ": "t", "ß": "ss", "æ": "e", "œ": "e", "ı": "i", "å": "o", "ə": "e"}
 
 
@@ -44,6 +47,7 @@ class EuG2P(G2P):
     decimal_comma = True
     thousand_space = True
     ordinals = ""
+    months: tuple[str, ...] = ()       # the names of the months in a date like 15.05.2024
     num_lang = ""
     letters: dict[str, str] = {}       # letter -> spelled word(s) for acronyms
     symbols: dict[str, str] = {}       # symbol -> word(s)
@@ -94,6 +98,7 @@ class EuG2P(G2P):
         self.rx = C.make_token_re(self.thousand_space, self.ordinals)
         self._abbr_dot = frozenset(self.abbrev)
         self._number_words: set[str] = set()
+        self._reading = threading.local()
         self._cache = functools.lru_cache(maxsize=50000)(self._pron_uncached)
 
     # ----------------------------------------------------------------- hooks
@@ -316,7 +321,7 @@ class EuG2P(G2P):
         low = self.normalise_word(t.rstrip("."))
         if low in self.abbrev and (t.endswith(".") or low not in self.lex):
             return self.abbrev[low].split()
-        if C.is_acronym(t) and (("." in t) or self.lookup(low) is None) and self.letters:
+        if C.is_acronym(t) and ("." in t or self.lookup(low) is None and not (self._capitals() and len(low) > 3 and _VOWEL.search(low))) and self.letters:
             return [self.letters.get(ch.lower(), ch.lower()) for ch in t.replace(".", "")]
         return [low.rstrip(".")]
 
@@ -454,10 +459,17 @@ class EuG2P(G2P):
         """5 millones de dólares, but 5 mil dólares."""
         return name if scale in ("mil", "mille", "mila") else f"{self.amount_of} {name}".strip()
 
+    def _capitals(self) -> bool:
+        """The sentence being read is all in capitals, so that capitals do not mark a short form."""
+        return getattr(self._reading, "capitals", False)
+
     def words(self, text: str, warnings: list[str]) -> list[C.W]:
+        self._reading.capitals = shouted(text)
         out: list[C.W] = []
         seen = bytearray(len(text))
         toks = C.tokenize(text, self.rx, self._abbr_dot)
+        if self.months:
+            toks = C.dates(toks, text, self.months)
         plan = self.in_context(toks, text)
         for k, tok in enumerate(toks):
             a, b = tok.span
@@ -481,6 +493,8 @@ class EuG2P(G2P):
                 continue
             n_warn = len(warnings)
             w = self.build_word(tok, items, warnings)
+            if tok.ordinal == "month":
+                w.text = text[a:b]
             if w.phones:
                 out.append(w)
             elif len(warnings) == n_warn and tok.kind != "sym":

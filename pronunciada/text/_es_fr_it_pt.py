@@ -59,7 +59,8 @@ class CodeG2P(EuG2P):
         t = C.fold_apos(tok.text)
         head, apos, tail = t.partition("'")
         if apos and tail and head.lower() in self.elided and \
-                (C.is_acronym(tail) and len(tail) < 4 or len(tail) == 1 and tail.isupper()):
+                (C.is_acronym(tail) and len(tail) < 4 or len(tail) == 1 and tail.isupper()) and \
+                not (self._capitals() and (tail == "Y" or self.lookup(self.normalise_word(tail)))):
             rest = self._spell(tail) if len(tail) == 1 else self.expand_token(C.Tok(tail, tok.span, "word"), warnings)
             return [head.lower() + "'"] + rest                                          # l'ADT, dell'FBI
         if "." not in t and t[:1].isupper():

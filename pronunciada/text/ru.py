@@ -316,6 +316,7 @@ class Russian(EuG2P):
     ordinals = "[-–‐‑](?:ый|ий|ой|ей|й|ого|его|го|ому|ему|му|ым|им|ом|ем|м|ая|ья|я|ое|ее|ые|ие|е|ых|их|х|ыми|ими|ми|мя|ую|ю|ти|ью|и)|" \
                "й|го|му|я|е|х|ми|ю|ое|ая|ой"
     num_lang = "ru"
+    months = tuple("января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split())
     stress_name = "ru_stress"
     letters = {"а": "а", "б": "бэ", "в": "вэ", "г": "гэ", "д": "дэ", "е": "е", "ж": "жэ", "з": "зэ", "и": "и",
                "к": "ка", "л": "эль", "м": "эм", "н": "эн", "о": "о", "п": "пэ", "р": "эр", "с": "эс",
@@ -401,6 +402,14 @@ class Russian(EuG2P):
     def in_context(self, toks, text):
         out = super().in_context(toks, text)
         shout = text.isupper() and any(len(t.text) > 5 for t in toks)
+        for i in [i for i, t in enumerate(toks) if t.ordinal == "month"]:            # 15.05.2024 like 15 мая 2024
+            said = f"{toks[i - 1].num} {toks[i].text} {toks[i + 1].num} года"
+            plan = self.in_context(C.tokenize(said, self.rx, self._abbr_dot), said)
+            for j in (0, 2):
+                if j in plan:
+                    out[i - 1 + j] = plan[j]
+            if not re.match(r"\s*г(?:ода|од|\.)", text[toks[i + 1].span[1]:]) and out.get(i + 1, ("",))[0] == "say":
+                out[i + 1] = ("say", out[i + 1][1] + " года")
         for i, t in enumerate(toks):
             if t.text == "&" and 0 < i < len(toks) - 1 and re.search("[A-Za-z]", toks[i - 1].text + toks[i + 1].text):
                 out[i] = ("say", "энд")

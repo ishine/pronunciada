@@ -260,7 +260,8 @@ class ZhG2P(G2P):
         out: list[str] = []
         for w in self._jieba.lcut(simp, HMM=True):
             # 慢慢地走 -> jieba sometimes glues the adverbial 地 to the next word
-            if (len(w) > 1 and w[0] in "地的" and out and len(out[-1]) >= 2 and out[-1][-1] == out[-1][-2]):
+            if (len(w) > 1 and w[0] in "地的" and out and len(out[-1]) >= 2
+                    and (out[-1][-1] == out[-1][-2] or w[0] == "地" and not self._freq.get(w) and w not in _WORDS)):
                 out.append(w[0])
                 w = w[1:]
             if len(w) > 1 and ("为" in w or w[1:] == "率") and w not in self._freq and w not in _WORDS:    # 蕨为, 他率: not words
@@ -466,6 +467,8 @@ class ZhG2P(G2P):
                         r = ("dei", 3)                             # 你得去
                 elif s["wl"] == 2 and s["ci"] == 1 and w not in _GET and s["base"] == "de":
                     r = ("de", 5)                                  # 变得
+            elif c == "地" and s["base"] == "di" and s["wl"] > 2 and s["ci"] == s["wl"] - 1 and w[-2] == w[-3]:
+                r = ("de", 5)                                      # 轻轻地
             elif c == "地" and s["base"] == "di" and p and x and (s["wl"] == 1 or w in ("多地", "地说", "更多地")):
                 more = p == "多" and i > 1 and S[i - 2]["ch"] in "越更许"
                 if x not in "的上下里中是很有" and (more or p not in "场源目等这块那此各两多本外当某产片陆异"):

@@ -343,7 +343,7 @@ class Danish(RuleG2P):
         for t, span, ps in super()._tokens(text):
             if t.isdigit() and len(t) < 3 and re.match(r"\. ?[a-zæøå]", text[span[1]:]):      # den 8. juli
                 ps = self._ordinal(int(t)) or ps
-            elif t == "A" and re.match(r"-?\d", text[span[1]:]):               # A4: the letter, not ampere
+            elif t == "A" and (re.match(r"-?\d", text[span[1]:]) or not re.search(r"\d\s*$", text[:span[0]])):     # A4, vitamin A: the letter, not ampere
                 ps = ["(a)"]
             out.append((t, span, ps))
         return out

@@ -196,8 +196,12 @@ class German(EuG2P):
         if w in FUNC_PRON:
             return [FUNC_PRON[w][0].split()]
         r = super().lookup(w)
+        if w.startswith(("gross", "strass")) and w != "strass":                 # listed with a short vowel
+            r = super().lookup(w.replace("ss", "ß", 1)) or r
         if r and w[:2] == "um" and r[0][0][0] == "u" and w[2:3] in "bgz":        # umgebaut, listed with a long u
             r = [["ʊ" + r[0][0][1:]] + r[0][1:]]
+        if r is None and "ss" in w and "ß" not in w:                            # GROSSE, and Swiss spelling
+            r = super().lookup(w.replace("ss", "ß"))
         if r is None and len(w) == 1 and w in self.letters:
             r = super().lookup(self.letters[w])
         return r

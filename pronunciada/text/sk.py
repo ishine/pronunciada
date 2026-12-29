@@ -245,7 +245,7 @@ class SlovakG2P(Counting, RuleG2P):
                 parts = ["za", "hodinu"]
             elif low == "pod" and not (k and toks[k - 1][0].lower() == "a" and text[span[1]:span[1] + 1] == "."):
                 parts = [low]
-            elif parts == [low] and t[0].isupper() and not t.isupper() and re.search(r"[^\s.!?:„“\"(–]\s*$", text[:span[0]]):
+            elif parts == [low] and t[0].isupper() and not t.isupper() and re.search(r"[\w,;)]\s*$", text[:span[0]]):
                 parts = [t[0] + low[1:]]                                # a name inside the sentence
             elif parts and t.isupper() and low in SPELLED:
                 parts = SPELLED[low].split()

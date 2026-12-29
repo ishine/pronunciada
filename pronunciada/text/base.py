@@ -106,14 +106,20 @@ _SPACED = frozenset(("en", "es", "fr", "de", "it", "pt", "ru", "ko", *RULES)) - 
 # characters that are invisible in a text box but split or hide words: zero-width and direction
 # marks, the soft hyphen, the byte-order mark
 _INVISIBLE = dict.fromkeys([0x00AD, 0xFEFF, *range(0x200B, 0x2010), *range(0x202A, 0x202F),
-                            *range(0x2060, 0x2065)])
+                            *range(0x2060, 0x2065), 0xFE0E, 0xFE0F])
 # full-width letters and digits (typed with an East Asian keyboard) -> the plain ones
 _FULLWIDTH = {c: c - 0xFEE0 for r in (range(0xFF10, 0xFF1A), range(0xFF21, 0xFF3B), range(0xFF41, 0xFF5B))
               for c in r}
 _FULLWIDTH[0x3000] = 0x20
 # joined letters (copied from PDFs) and the full-width apostrophe -> the letters they stand for
-_JOINED = {0xFB00: "ff", 0xFB01: "fi", 0xFB02: "fl", 0xFB03: "ffi", 0xFB04: "ffl", 0xFB05: "st", 0xFB06: "st", 0xFF07: "'"}
+_JOINED = {0x2010: "-", 0x2011: "-", 0xFB00: "ff", 0xFB01: "fi", 0xFB02: "fl", 0xFB03: "ffi", 0xFB04: "ffl", 0xFB05: "st", 0xFB06: "st", 0xFF07: "'"}
 _LONG_RUN = None
+
+
+def _typeset(text: str) -> str:
+    """The spaces typesetters use as plain ones, except inside a number (10\u00a0000)."""
+    return "".join(" " if c in "\u00a0\u202f\u2009\u2007" and not (text[max(i - 1, 0):i].isdigit() and text[i + 1:i + 4].isdigit()
+                                                                 and len(text[i + 1:i + 4]) == 3) else c for i, c in enumerate(text))
 
 
 def prepare_text(text, lang: str) -> str:
@@ -140,7 +146,7 @@ def prepare_text(text, lang: str) -> str:
         text = "".join(" " if (c < " " or c == "\x7f" or "\x80" <= c <= "\x9f") else c for c in text)
         text = "".join(c for c in text if not "\ud800" <= c <= "\udfff")       # lone surrogates
         if lang in _SPACED:
-            text = text.translate(_FULLWIDTH)
+            text = _typeset(text.translate(_FULLWIDTH))
         if lang in ("ja", "ko"):
             # macOS and some editors store が as か + a mark and 한 as three letters; the dictionaries
             # hold the one-character forms (the other languages compose word by word)

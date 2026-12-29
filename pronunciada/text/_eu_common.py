@@ -98,11 +98,34 @@ def make_token_re(thousand_space: bool, ordinals: str) -> re.Pattern:
     )
 
 
+_DATE = re.compile(r"(?<![\d.,])(\d{1,2})\.(\d{1,2})\.(\d{4})(?![\d]|[.,]\d)")
+
+
+def dates(toks: list[Tok], text: str, months: tuple[str, ...]) -> list[Tok]:
+    """15.05.2024 as the day, the name of the month and the year, instead of a decimal number and a year."""
+    for m in _DATE.finditer(text):
+        day, month = int(m[1]), int(m[2])
+        k = next((k for k, t in enumerate(toks) if t.span[0] == m.start()), None)
+        if k is None or not (0 < day < 32 and 0 < month < 13):
+            continue
+        end = next((j for j in range(k, len(toks)) if toks[j].span[1] >= m.end()), k)
+        toks[k:end + 1] = [Tok(str(day), m.span(1), "num", "", str(day)), Tok(months[month - 1], m.span(2), "word", "month"),
+                           Tok(m[3], m.span(3), "num", "", m[3])]
+    return toks
+
+
+_QUOTE = re.compile(r"(?<![^\s(\[{«„“\"—–-])['‘‚`´](?=[^\W\d_])")      # an opening quotation mark
+
+
 def tokenize(text: str, rx: re.Pattern, abbrev_dot: frozenset[str] = frozenset()) -> list[Tok]:
     """Split text into word / number / symbol tokens with spans. A trailing '.' stays part of
     a word only for single letters ("U.N.", "J.") or when the word is a known abbreviation."""
     toks: list[Tok] = []
+    quoted, last = False, 0
     for m in rx.finditer(text):
+        if _QUOTE.search(text, last, m.end()):
+            quoted = True
+        last = m.end()
         if m.group("num") is not None:
             toks.append(Tok(m.group(0), (m.start(), m.end()), "num", m.group("ord") or "", m.group("num")))
         elif m.group("word") is not None:
@@ -115,6 +138,8 @@ def tokenize(text: str, rx: re.Pattern, abbrev_dot: frozenset[str] = frozenset()
             # strip leading/trailing hyphens and apostrophes that are quote marks
             while w and w[0] in _APOS + "-‐‑":
                 w, s = w[1:], s + 1
+            if quoted and len(w) > 1 and w[-1] in _APOS and w[:-1] != "n":         # 'word' and 'two words'
+                w, e, quoted = w[:-1], e - 1, False
             if not w:
                 continue
             toks.append(Tok(w, (s, e), "word"))

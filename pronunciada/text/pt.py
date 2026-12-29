@@ -338,6 +338,7 @@ class Portuguese(CodeG2P):
     thousand_space = True
     ordinals = "º|ª|°|o|a"
     num_lang = "pt_BR"
+    months = tuple(f"de {m} de" for m in "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split())
     letters = {"a": "á", "b": "bê", "c": "cê", "d": "dê", "e": "é", "f": "éfe", "g": "gê", "h": "agá",
                "i": "i", "j": "jota", "k": "cá", "l": "éle", "m": "eme", "n": "ene", "o": "ó", "p": "pê",
                "q": "quê", "r": "érre", "s": "ésse", "t": "tê", "u": "u", "v": "vê", "w": "dáblio",

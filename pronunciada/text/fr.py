@@ -19,7 +19,7 @@ ELIDED = {"l": "l", "d": "d", "j": "ʒ", "m": "m", "t": "t", "s": "s", "n": "n",
           "presqu": "p ʁ ɛ s k", "quelqu": "k ɛ l k"}
 # homographs / clitics. ZIPA's French labels follow the first reading of CharsiuG2P "fra"
 # (FLEURS fr_fr: "est" heard [ɛst] 77 %, "un" [yn] 84 %); the natural forms are alternatives.
-FUNC_PRON = {"est": "ɛ s t", "plus": "p l y", "tous": "t u", "fils": "f i s", "as": "a", "couvent": "k u v",
+FUNC_PRON = {"est": "ɛ s t", "plus": "p l y", "tous": "t u", "fils": "f i s", "as": "a", "couvent": "k u v ɑ̃",
              "t": "t", "-t-": "t", "ce": "s ə", "que": "k ə", "de": "d ə", "le": "l ə", "je": "ʒ ə",
              "me": "m ə", "te": "t ə", "se": "s ə", "ne": "n ə", "un": "y n", "en": "ɑ̃", "dix": "d i s",
              "six": "s i s", "huit": "ɥ i t", "cent": "s ɑ̃", "vingt": "v ɛ̃", "neuf": "n œ f", "os": "ɔ s"}
@@ -58,6 +58,7 @@ class French(CodeG2P):
     thousand_space = True
     ordinals = "er|re|ère|e|ème|es|èmes"
     num_lang = "fr"
+    months = tuple("janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split())
     letters = {"a": "#a", "b": "#bé", "c": "#cé", "d": "#dé", "e": "#e", "f": "#effe", "g": "#gé", "h": "#ache",
                "i": "#i", "j": "#ji", "k": "#ka", "l": "#elle", "m": "#emme", "n": "#enne", "o": "#o", "p": "#pé",
                "q": "#qu", "r": "#erre", "s": "#esse", "t": "#té", "u": "#u", "v": "#vé", "w": "#double #vé",
@@ -219,9 +220,14 @@ class French(CodeG2P):
             return w
         ph = w.phones
         n = len(ph)
-        if items == ["est"]:
-            ph[1].add_alt("", C.P_COMMON)
-            ph[2].add_alt("", C.P_COMMON)
+        at = 0
+        for it in items:                                                 # est, s'est, qu'est-ce que: s and t are heard in links only
+            if (it == "est" or it.endswith("'est") or re.search("(^|')est-", it)) and not re.search("['’]Est\\b", tok.text):
+                k = next((k for k in range(at, n - 2) if [p.ipa for p in ph[k:k + 3]] == ["ɛ", "s", "t"]), None)
+                if k is not None:
+                    ph[k + 1].add_alt("", C.P_COMMON)
+                    ph[k + 2].add_alt("", C.P_COMMON)
+            at += sum(len(self._cache(x)[0][0]) for x in it.split() if self._cache(x)[0])
         w.info["figure"] = tok.kind == "num"
         if tok.kind == "num" and "un" in items[:-1]:                     # 1,5 and 1 000 000: "un" as in the lone word
             at = 0

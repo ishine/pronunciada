@@ -101,6 +101,7 @@ class English(EuG2P):
     thousand_space = False
     ordinals = "st|nd|rd|th|s|'s"
     num_lang = "en"
+    months = tuple("january february march april may june july august september october november december".split())
     letters = LETTERS
     symbols = {"%": "percent", "&": "and", "$": "dollars", "€": "euros", "£": "pounds", "+": "plus",
                "=": "equals", "¥": "yen", "@": "at", "°": "degrees", "§": "section"}
@@ -108,7 +109,7 @@ class English(EuG2P):
               "etc": "et cetera", "jr": "junior", "sr": "senior", "prof": "professor", "mt": "mount",
               "no": "number", "rd": "road", "approx": "approximately", "e.g": "for example", "i.e": "that is",
               "km": "kilometers", "kg": "kilograms", "cm": "centimeters", "mm": "millimeters",
-              "a.m": "a. m.", "p.m": "p. m."}
+              "a.m": "a. m.", "p.m": "p. m.", "ph.d": "p. h. d.", "a.k.a": "a. k. a."}
     after_num = {"am": "a. m."}
     units = {"km": "kilometers", "kg": "kilograms", "cm": "centimeters", "mm": "millimeters", "m": "meters", "g": "grams", "l": "liters",
              "km²": "square kilometers", "m²": "square meters", "cm²": "square centimeters", "mm²": "square millimeters",

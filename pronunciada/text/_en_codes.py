@@ -31,7 +31,9 @@ def codes(toks, text: str, out: dict) -> None:
         nxt = toks[i + 1] if i + 1 < size else None
         beside = nxt is not None and nxt.span[0] == b
         if t.kind == "word":
-            if t.text == "A" and re.match(r"-?\d|\([A-Z]\d", text[b:]):                             # A4, not "A 4-year-old"
+            if t.text == "US" and any(c.islower() for c in text):                                  # the US, not "us"
+                out[i] = ("say", "u. s.")
+            elif t.text == "A" and re.match(r"-?\d|\([A-Z]\d", text[b:]):                             # A4, not "A 4-year-old"
                 out[i] = ("say", "a.")
             elif beside and nxt.text == "2" and t.text in SQUARE and i not in out:                  # 2 million km2
                 out[i], out[i + 1] = ("say", SQUARE[t.text]), ("drop", "")
