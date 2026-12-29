@@ -204,10 +204,15 @@ export async function to16k(audioBuffer) {
   if (chans.length === 1) return chans[0].slice();
   const mean = new Float32Array(chans[0].length);
   for (const c of chans) for (let i = 0; i < c.length; i += 1) mean[i] += c[i] / chans.length;
+  // a constant offset is not sound
   const power = (x) => {
-    let s = 0;
-    for (const v of x) s += v * v;
-    return s;
+    let sum = 0;
+    let squares = 0;
+    for (const v of x) {
+      sum += v;
+      squares += v * v;
+    }
+    return squares - (sum * sum) / Math.max(x.length, 1);
   };
   const own = chans.map(power);
   const top = Math.max(...own);

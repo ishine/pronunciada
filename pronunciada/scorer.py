@@ -456,7 +456,7 @@ class Scorer:
                 for k, v in e.items():
                     acts[k][a:a + len(v)] = v
             again = (self.adapter(lp) if self.adapter is not None else lp, fb, Activations(acts, lp), pitch)
-            more.append(self.score(wav, ref, s, _second=True, _edge=False, _rows=again))
+            more.append(self.score(wav, ref, s, _second=True, _edge=False, _rows=again, _audio=cache.get("audio")))
         cache["again"] = A.steps(res, more, idx)
         return self._assemble(cache, s)
 
@@ -506,13 +506,14 @@ class Scorer:
 
     # ------------------------------------------------------------------ public
     def score(self, audio, text, strictness: float | None = None, _second: bool = False,
-              _edge: bool = True, _rows=None) -> SentenceResult:
+              _edge: bool = True, _rows=None, _audio: dict | None = None) -> SentenceResult:
         """audio: path | bytes | (np.ndarray, sample_rate) | float32 16 kHz np.ndarray;
         text: the prompt (str) or a ready pronunciada.types.Reference.
         _second (internal, round 20): a word-level re-scoring pass of pronunciada.r20 on cached posteriors;
         skips the sentence-only delivery features and sequence head and any further round-20 pass.
         _edge (internal): False for the live scorer's updates, whose cut audio is never given room at its edges.
-        _rows (internal): (log posteriors, features, activations, pitch) of `audio` for a second listen (again.py)."""
+        _rows (internal): (log posteriors, features, activations, pitch) of `audio` for a second listen (again.py).
+        _audio (internal): the audio check of the clip itself, when `audio` has silence added at its edges."""
         from .align import score_reference, score_references
         from .audio import SAMPLE_RATE, load_audio
 
@@ -546,8 +547,8 @@ class Scorer:
             warnings.append(f"audio is very short ({dur:.2f} s)")
         if len(wav) == 0 or float(np.max(np.abs(wav))) < SILENCE_PEAK:
             warnings.append("audio is silent")
-        aq = None
-        if self.audio_check:
+        aq = None if _audio is None else dict(_audio)
+        if self.audio_check and aq is None:
             from . import quality as Q
 
             t = time.perf_counter()
@@ -1508,7 +1509,7 @@ SHORT_PROMPT_WORDS = 4          # a prompt of at most this many words, or
 SHORT_PROMPT_SYLLABLES = 8      # this many syllables, is a short phrase
 
 
-OVER_S = 0.12
+OVER_S = 0.11                    # just under six rows, so that rounding cannot decide
 
 
 def _over(lpa: np.ndarray) -> float:

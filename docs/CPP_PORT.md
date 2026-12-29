@@ -636,3 +636,16 @@ stress model and no heads.
 Not checked here: the WebAssembly build and a phone. Parity with Python is all this section
 claims. How well the tier judges a language is a separate question, measured for the ten core
 languages in `results/ipa_tier.md` and for no other.
+
+## 29 December: the second listen, and hard recordings
+
+The C++ core follows the Python scorer in what changed since 2.0.0: the second listen to doubtful words
+(`Start`, `End` in `pronunciation-scorer-impl.cc`), the words read another way, the reader who stops
+early, the short prompt with far more speech than text, and the loudness and noise measures. In the
+WebAssembly build the page runs the speech model, so `ListenAgain` returns the pieces to run next.
+
+`scripts/cpp_parity.py --edge` now also scores each clip empty, cut off early, followed by silence,
+zeros or room noise, with a bang in it, with a long silence, as integers and with infinite samples.
+With the same model file, at strictness 0.5 and one other, nothing differs by more than 0.00001 in the
+ten core languages, on whole sentences and on one- and two-word prompts. Targets that Python refuses
+are refused.

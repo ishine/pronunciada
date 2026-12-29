@@ -214,7 +214,16 @@ class PronunciationScorer {
   /// `plan.runs` which further runs the model needs, most often none; End
   /// takes their outputs, in the same order, and gives the final result.
   struct Started {
-    PronunciationResult result;  // times still on the padded clip
+    // With an `error`, or: the first listen at the strictness of the call and
+    // at 0.5, where the words to hear again are chosen. Not put together yet
+    // (times on the padded clip, no sentence): End does that.
+    PronunciationResult result, half;
+    // a word that was scored against another way of reading it
+    struct Read {
+      int32_t word = 0;
+      PronunciationResult result, half;
+    };
+    std::vector<Read> read;
     AcousticOutput acoustic;
     ModelPlan plan;
     std::vector<int32_t> words;                      // the doubtful words

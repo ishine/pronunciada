@@ -60,31 +60,41 @@ class PronunciationScorer::Impl {
                           const std::vector<ModelOutput> &more, const Target &target,
                           float strictness) const;
 
+  // Ready posteriors, without the audio.
+  PronunciationResult ScorePosteriors(const float *lp, int32_t num_frames,
+                                      double duration_s, const Target &target,
+                                      float strictness) const;
+
+ private:
+  // One pass at two strictnesses: the caller's, and 0.5, at which the later
+  // passes choose their words whatever the caller asks for (so that a stricter
+  // score is never higher). Before Settle.
+  struct Pass {
+    PronunciationResult result, half;
+  };
   // samples / acoustic: the audio and the model's extra outputs when they are
   // available (the pitch-based evidence needs them); nullptr otherwise.
   // lead, clip_n: the recording itself inside samples, when silence was added
-  // around it (clip_n < 0: all of it).
-  PronunciationResult ScorePosteriors(const float *lp, int32_t num_frames,
-                                      double duration_s, const Target &target,
-                                      float strictness,
-                                      const AcousticOutput *acoustic,
-                                      const float *samples, int32_t n,
-                                      bool second = false, int32_t lead = 0,
-                                      int32_t clip_n = -1) const;
-
- private:
-  // One pass over a recording whose rows are ready (adapted): the scores, and
-  // for the languages that have them a word's other readings.
-  PronunciationResult ScoreRows(const Prepared &p, const AcousticOutput &ac,
-                                const Target &target, float strictness, bool second,
-                                std::vector<char> *other_reading) const;
+  // around it (clip_n < 0: all of it). second: a further pass over a recording.
+  Pass Evaluate(const float *lp, int32_t num_frames, double duration_s, const Target &target,
+                float strictness, const AcousticOutput *acoustic, const float *samples,
+                int32_t n, bool second = false, int32_t lead = 0, int32_t clip_n = -1) const;
+  Pass EvaluateRows(const Prepared &p, const AcousticOutput &ac, const Target &target,
+                    float strictness, bool second) const;
+  // Both results put together, the words read another way in their place.
+  void SettleBoth(const Target &target, const std::vector<Started::Read> &read, Pass *x) const;
+  // Words of a first pass that are said as another of their readings.
+  void ReadAnotherWay(const Prepared &p, const Target &target, float strictness,
+                      Started *st) const;
   // Which rows to hear again, and the model runs for it.
-  void PlanAgain(const Prepared &p, const Target &target,
-                 const std::vector<char> &other_reading, Started *st) const;
+  void PlanAgain(const Prepared &p, const Target &target, Started *st) const;
   // The clip's own times, and the warnings about the recording.
   void Close(const Prepared &p, PronunciationResult *r) const;
   // The sentence (and a lone word's grade) from the words and sounds.
-  void Sentence(const Target &target, PronunciationResult *r) const;
+  // lone_prob: the word's probability at strictness 0.5, for a prompt of one word.
+  void Sentence(const Target &target, double lone_prob, PronunciationResult *r) const;
+  // From the words, sounds and syllables of a pass to a result.
+  void Settle(const Target &target, double lone_prob, PronunciationResult *r) const;
 
   // A cap on the shown log-odds of one confusable class of sounds
   // (pronunciada/calibrate.py apply_contrast_caps).

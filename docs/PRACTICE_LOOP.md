@@ -36,7 +36,7 @@ said = [(i, w) for i, w in enumerate(attempt.words) if not w.omitted]
 wi, word = min(said, key=lambda iw: iw[1].prob)
 pi, sound = min(enumerate(word.phones), key=lambda ip: ip[1].prob)
 
-word.text, word.prob        # "float", 0.21
+word.text, word.prob        # "float", 0.30
 sound.ipa, sound.prob       # "l", 0.19
 ```
 

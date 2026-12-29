@@ -3,6 +3,23 @@
 Each release has full notes, with the measurements behind every change, on the
 [releases page](https://github.com/moglearn/pronunciada/releases). This file is the short version.
 
+## Unreleased
+
+- The same recording with a little more or less silence in front gets nearly the same score
+  ([issue 27](https://github.com/moglearn/pronunciada/issues/27)). A word the first listen is unsure about is heard twice more from
+  slightly different starting points, and the three are averaged. The first word of the reported recording scored anywhere from 0.10 to
+  0.99 depending on where the clip began, and now stays between 0.68 and 0.98. A sentence with such a word takes longer;
+  `PRONUNCIADA_AGAIN=0` turns the second listen off.
+- A reader who stops early keeps the scores of the words they said, and the rest are marked as not said. Before, the words before the
+  stop could fail with them. A word marked `omitted` never has a passing score.
+- One word asked for and a whole sentence said fails, with a warning, where it could pass before.
+- The loudness and noise checks are no longer misled by long silence, digital zeros or a single loud bang.
+- Capitals, quotation marks, unusual spaces, dates, and numbers typed in different ways are read the same way in all 35 languages.
+- The HTTP server reads unescaped text in the address in any script.
+- npm and C++: a recording just under the length limit is no longer refused, an empty recording has `scores`, infinite samples are
+  treated as in Python, and targets that Python refuses are refused with a message. `to16k` ignores a constant offset when it
+  mixes channels.
+
 ## 2.0.0 (2026-12-28)
 
 - Pronunciada now listens with [Ciada](https://github.com/moglearn/ciada). Ciada's speech model, unchanged, and a 20 MB add-on

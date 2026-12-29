@@ -144,6 +144,14 @@ std::vector<float> ComputeFbank(const float *samples, int32_t n,
 void EdgePad(const float *samples, int32_t n, const EdgePadOptions &opts,
              int32_t *before, int32_t *after);
 
+// Whole 20 ms frames before the speech; -1 for an empty or silent recording.
+int32_t FramesBeforeSpeech(const float *samples, int32_t n, const EdgePadOptions &opts);
+
+// The level of the loud frames in dB (pronunciada/audio.py loud_level): the 95th
+// percentile, or, in a recording that is nearly all silence, 2 dB under the
+// tenth loudest frame.
+double LoudLevel(const std::vector<double> &db);
+
 }  // namespace pronunciada
 
 #endif  // PRONUNCIADA_CSRC_PRONUNCIATION_ACOUSTIC_MODEL_H_

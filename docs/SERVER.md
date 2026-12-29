@@ -47,11 +47,11 @@ $ curl -s localhost:8765/healthz
 
 $ curl -s -X POST "http://127.0.0.1:8765/v1/score?text=It%20was%20a%20beautiful%20day%20for%20a%20float&lang=en" \
        -H "Content-Type: audio/wav" --data-binary @clip.wav
-{"lang": "en", "text": "It was a beautiful day for a float", "prob": 0.710..., "words": [...], ...}
+{"lang": "en", "text": "It was a beautiful day for a float", "prob": 0.758..., "words": [...], ...}
 
 $ curl -s -F audio=@clip.wav --form-string "text=It was a beautiful night for a float" \
        --form-string lang=en http://127.0.0.1:8765/v1/score
-{..., "prob": 0.131..., "words": [..., {"text": "night", "prob": 0.036..., ...}, ...], ...}
+{..., "prob": 0.421..., "words": [..., {"text": "night", "prob": 0.003..., ...}, ...], ...}
 
 $ curl -s -X POST "http://127.0.0.1:8765/v1/score?lang=en" -H "Content-Type: audio/wav" --data-binary @clip.wav
 {"error": "text is required"}                                   (HTTP 400)

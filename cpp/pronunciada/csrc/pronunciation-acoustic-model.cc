@@ -23,6 +23,36 @@ constexpr int32_t kMinFbankFrames = 9;        // fewer: padded with silence
 constexpr float kSilenceFeat = -15.942384719848633f;  // log-mel of silence
 constexpr int32_t kEdgeFrame = 320;           // 20 ms
 
+constexpr double kDigitalSilenceDb = -90.0;
+
+// The background noise: the quietest 60 ms.
+double Quietest(const std::vector<double> &db) {
+  if (db.size() < 3) return *std::min_element(db.begin(), db.end());
+  const double k = 1.0 / 3;
+  double low = kInf;
+  for (size_t i = 0; i + 2 < db.size(); ++i) {
+    low = std::min(low, db[i] * k + db[i + 1] * k + db[i + 2] * k);
+  }
+  return low;
+}
+
+// The same without the frames of zeros, which are not the room, where the rest
+// of the recording has a steady background (0.2 s within 4 dB of its quietest
+// 60 ms); pronunciada/audio.py _floor.
+double NoiseFloor(const std::vector<double> &db) {
+  std::vector<double> live;
+  for (double v : db) {
+    if (v > kDigitalSilenceDb) live.push_back(v);
+  }
+  if (!live.empty() && live.size() < db.size()) {
+    double room = Quietest(live);
+    int32_t near = 0;
+    for (double v : live) near += std::fabs(v - room) <= 4.0;
+    if (near >= 10) return room;
+  }
+  return Quietest(db);
+}
+
 // (20 ms frames of non-speech before the speech, after it, frames in the
 // clip); false for an empty or digitally silent clip.
 bool SpeechFrames(const float *wav, int32_t len, const EdgePadOptions &o,
@@ -39,19 +69,9 @@ bool SpeechFrames(const float *wav, int32_t len, const EdgePadOptions &o,
     }
     db[i] = 10.0 * std::log10(SumPairwise(x) / kEdgeFrame + 1e-12);
   }
-  double p95 = Quantile(db, 0.95);
-  if (p95 < -90) return false;
-  // background noise: the quietest 60 ms
-  double floor = kInf;
-  if (n >= 3) {
-    const double k = 1.0 / 3;
-    for (int32_t i = 0; i + 2 < n; ++i) {
-      floor = std::min(floor, db[i] * k + db[i + 1] * k + db[i + 2] * k);
-    }
-  } else {
-    floor = *std::min_element(db.begin(), db.end());
-  }
-  double thr = std::min(std::max(p95 - o.rel_db, floor + o.noise_db), p95 - 6.0);
+  double loud = LoudLevel(db);
+  if (loud < kDigitalSilenceDb) return false;
+  double thr = std::min(std::max(loud - o.rel_db, NoiseFloor(db) + o.noise_db), loud - 6.0);
   int32_t first = -1, last = -1;
   for (int32_t i = 0; i != n; ++i) {
     if (db[i] >= thr) {
@@ -71,6 +91,20 @@ int32_t NumOutputFrames(int32_t num_fbank_frames) {
 }
 
 }  // namespace
+
+double LoudLevel(const std::vector<double> &db) {
+  double p95 = Quantile(db, 0.95);
+  if (db.size() < 10) return p95;
+  std::vector<double> v = db;
+  std::nth_element(v.begin(), v.end() - 10, v.end());
+  double gap = *(v.end() - 10) - p95;
+  return p95 + Clip((gap - 6.0) / 4.0, 0.0, 1.0) * (gap - 2.0);
+}
+
+int32_t FramesBeforeSpeech(const float *samples, int32_t n, const EdgePadOptions &o) {
+  int32_t lead = 0, trail = 0, frames = 0;
+  return SpeechFrames(samples, n, o, &lead, &trail, &frames) ? lead : -1;
+}
 
 void EdgePad(const float *samples, int32_t n, const EdgePadOptions &o,
              int32_t *before, int32_t *after) {
@@ -166,7 +200,8 @@ class AcousticModel::Impl {
     int32_t rows = NumOutputFrames(run.num_fbank);
     if (rows <= kMaxRows) return Hear(run, extra);
     // The speech model takes 20 s at a time. A longer recording is heard in
-    // windows of 10 s with 2 s more on each side, as in Python.
+    // windows of 12 s with 4 s more on each side, as in Python; every cut falls
+    // on a multiple of 8 rows, the largest block the model works on.
     ModelOutput out;
     for (int32_t at = 0; at < rows;) {
       int32_t end = rows - at <= kWindowRows + kContextRows ? rows : at + kWindowRows;
@@ -197,7 +232,7 @@ class AcousticModel::Impl {
   }
 
  private:
-  static constexpr int32_t kMaxRows = 1000, kWindowRows = 500, kContextRows = 100;
+  static constexpr int32_t kMaxRows = 1000, kWindowRows = 600, kContextRows = 200;
 
   ModelOutput Hear(const ModelRun &run, const std::vector<std::string> &extra) const {
     auto mem = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);

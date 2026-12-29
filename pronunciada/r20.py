@@ -271,7 +271,7 @@ def _alternatives(sc, res, wav, s):
         best = res.words[wi]
         for f in frags:
             try:
-                r2 = sc.score(wav, replace_word(ref, wi, f), s, _second=True)
+                r2 = sc.score(wav, replace_word(ref, wi, f), s, _second=True, _edge=False, _audio=c.get("audio"))
             except Exception:  # noqa: BLE001
                 continue
             if r2.words[wi].prob > best.prob:

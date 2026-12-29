@@ -27,7 +27,7 @@ Errors are `pronunciada.AudioError`, a subclass of `ValueError`:
 
 A recording longer than 120 s is refused too (`audio is N s long; the limit is 120 s`): memory
 grows quickly with length. Score long readings sentence by sentence, or set
-`PRONUNCIADA_MAX_AUDIO_S`.
+`PRONUNCIADA_MAX_AUDIO_S`. Over HTTP the refusal is status 400 with the same message.
 
 A recording that loads but cannot be scored well is not an error. That includes an empty take
 (no samples at all), which is scored as silence. Look at `result.audio`:
@@ -63,6 +63,10 @@ Errors:
   `word 'x' has more than 16 alternative readings` for a target you built yourself (`score_phones`)
 - `ValueError: text has a run of N letters with no space` (limit 100 letters)
 - `TypeError: text must be a str` for a list, a dict or another object
+
+When the text is a word or a short phrase and the recording holds far more speech than that, the
+score goes down and `result.warnings` says that there is much more speech in the recording than in
+the text.
 
 Words the front-end cannot read are skipped and named in `result.warnings` (`no_pron:寿司`,
 `oov:zxqv` for a word read by letter rules). Markup is not removed: strip HTML tags before scoring.

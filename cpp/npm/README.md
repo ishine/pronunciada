@@ -76,6 +76,7 @@ If your bundler moves the `.wasm` file, say where it is: `createScorer({ ..., lo
 - `scorer.score(samples, target, strictness = 0.5)`: `samples` is a mono `Float32Array` at 16 kHz, up
   to 60 seconds long. Returns `{ prob, scores, completeness, warnings, words: [{ text, prob, start, end, omitted,
   phones: [{ ipa, prob, start, end }] }] }`. Throws an `Error` for a target it cannot read.
+  A word's `score` is 0 to 10 and a sound's 0 to 2; the Python package divides both by their top mark.
 - `scorer.free()` releases its memory.
 - `to16k(audioBuffer)`: a browser `AudioBuffer` as mono 16 kHz samples.
 

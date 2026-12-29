@@ -315,18 +315,23 @@ bool ParseSyllables(const Json &syls, int32_t wi, std::vector<TargetSyllable> *s
       }
       syl.first_sound = static_cast<int32_t>((*sounds).size());
       int32_t si = static_cast<int32_t>((*syllables).size());
+      int32_t nuclei = 0;
       for (const Json &ph : phones->arr) {
         TargetSound s;
         s.ipa = Str(ph.kind == Json::kObject ? ph.Find("ipa") : nullptr);
         if (s.ipa.empty()) return fail("a sound has no 'ipa'");
         const Json *nuc = ph.Find("nucleus");
-        s.nucleus = nuc && nuc->kind == Json::kBool && nuc->b;
+        s.nucleus = nuc && ((nuc->kind == Json::kBool && nuc->b) ||
+                            (nuc->kind == Json::kNumber && nuc->num != 0));
+        nuclei += s.nucleus;
         const Json *tense = ph.Find("tense");
         if (tense && tense->kind == Json::kBool) s.tense = tense->b ? 1 : 0;
         s.length = Str(ph.Find("length"));
         s.word = wi;
         s.syllable = si;
-        if (const Json *alts = ph.Find("alts")) {
+        const Json *alts = ph.Find("alts");
+        if (alts && alts->kind != Json::kNull) {
+          if (alts->kind != Json::kArray) return fail("a sound's 'alts' is not a list");
           if (alts->arr.size() > static_cast<size_t>(kMaxSoundAlternatives)) {
             return fail("sound '" + s.ipa + "' has more than " + std::to_string(kMaxSoundAlternatives) + " alternatives");
           }
@@ -336,11 +341,12 @@ bool ParseSyllables(const Json &syls, int32_t wi, std::vector<TargetSyllable> *s
                 a.arr[1].kind != Json::kNumber || a.arr[1].num != a.arr[1].num) {
               return fail("an 'alts' entry must be [ipa, log prior]");
             }
-            s.alts.emplace_back(a.arr[0].str, a.arr[1].num);
+            s.alts.emplace_back(a.arr[0].str, std::min(a.arr[1].num, 0.0));
           }
         }
         (*sounds).push_back(std::move(s));
       }
+      if (nuclei != 1) return fail("a syllable must have exactly one 'nucleus'");
       syl.end_sound = static_cast<int32_t>((*sounds).size());
       (*syllables).push_back(std::move(syl));
     }
@@ -365,8 +371,10 @@ bool ParseTargetOrThrow(const std::string &json, Target *t, std::string *error) 
   const Json *fmt = root.Find("format");
   const Json *ver = root.Find("version");
   int32_t version = 1;
-  if ((fmt && Str(fmt) != "pronunciada-target") || !OptInt(ver, 1, &version) ||
-      version != 1) {
+  double number = 0.0;
+  bool known = !ver || (ver->kind == Json::kNumber && OptInt(ver, 1, &version)) ||
+               (ver->kind == Json::kString && ParseDouble(ver->str, &number) && number == 1.0);
+  if ((fmt && Str(fmt) != "pronunciada-target") || !known || version != 1) {
     return fail("unsupported target format or version");
   }
   if (words->arr.empty()) return fail("target has no words");
@@ -385,10 +393,12 @@ bool ParseTargetOrThrow(const std::string &json, Target *t, std::string *error) 
     word.text = Str(w.Find("text"));
     const Json *unc = w.Find("uncertain");
     word.uncertain = unc && unc->kind == Json::kBool && unc->b;
-    if (const Json *cs = w.Find("char_span")) {
-      if (cs->kind == Json::kArray && cs->arr.size() == 2 &&
-          (!OptInt(&cs->arr[0], 0, &word.char_start) ||
-           !OptInt(&cs->arr[1], 0, &word.char_end))) {
+    const Json *cs = w.Find("char_span");
+    if (cs && cs->kind != Json::kNull) {
+      if (cs->kind != Json::kArray || cs->arr.size() != 2 ||
+          cs->arr[0].kind != Json::kNumber || cs->arr[1].kind != Json::kNumber ||
+          !OptInt(&cs->arr[0], 0, &word.char_start) ||
+          !OptInt(&cs->arr[1], 0, &word.char_end)) {
         return fail("a word's 'char_span' is not two whole numbers");
       }
     }
@@ -398,7 +408,9 @@ bool ParseTargetOrThrow(const std::string &json, Target *t, std::string *error) 
     word.first_sound = static_cast<int32_t>(t->sounds.size());
     int32_t wi = static_cast<int32_t>(t->words.size());
     if (!ParseSyllables(*syls, wi, &t->syllables, &t->sounds, error)) return false;
-    if (const Json *alts = w.Find("alternatives")) {
+    const Json *alts = w.Find("alternatives");
+    if (alts && alts->kind != Json::kNull) {
+      if (alts->kind != Json::kArray) return fail("a word's 'alternatives' is not a list");
       if (alts->arr.size() > static_cast<size_t>(kMaxWordReadings)) {
         return fail("a word has more than " + std::to_string(kMaxWordReadings) + " alternative readings");
       }

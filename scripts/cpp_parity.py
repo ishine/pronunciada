@@ -67,12 +67,24 @@ def edge_cases(wav: np.ndarray, other: np.ndarray, seed: int) -> list[tuple[str,
     probabilities and the "text too long" path give must be the same on both sides. `other`: another
     clip, scored against this clip's target."""
     rng = np.random.default_rng(seed)
-    n = len(wav)                                 # long enough for the text; "cut" is the one that is not
+    n = len(wav)                                 # long enough for the text; "cut" and "stopped" are not
+    part = wav[:int(0.45 * n)]
+    room = lambda s: (2e-4 * rng.standard_normal(int(s * 16000))).astype(np.float32)  # noqa: E731
+    bang = (0.9 * rng.standard_normal(3200) * np.exp(-np.arange(3200) / 800)).clip(-1, 1).astype(np.float32)
     return [("silence", np.zeros(n, np.float32)),
             ("noise", (0.05 * rng.standard_normal(n)).astype(np.float32)),
             ("faint", (1e-4 * rng.standard_normal(n)).astype(np.float32)),
             ("cut", wav[:int(0.3 * 16000)].copy()),
-            ("other", other.copy())]
+            ("other", other.copy()),
+            ("empty", np.zeros(0, np.float32)),
+            ("stopped", part.copy()),            # a reader who stops halfway: the recording ends there, goes on in
+            ("stopped-zeros", np.concatenate([part, np.zeros(48000, np.float32)])),       # silence, in a quiet room,
+            ("stopped-room", np.concatenate([room(1.0), part, room(3.0)])),               # or after a long wait
+            ("stopped-late", np.concatenate([np.zeros(64000, np.float32), part])),
+            ("bang", np.concatenate([bang, room(0.5), 0.1 * wav])),
+            ("long-silence", np.concatenate([np.zeros(160000, np.float32), wav, np.zeros(160000, np.float32)])),
+            ("integers", np.round(32767 * wav)),
+            ("infinite", np.where(np.arange(n) % 9001 == 7, np.inf, wav).astype(np.float32))]
 
 
 def own_clock(d: dict, lead: float, clip_s: float) -> None:
@@ -333,7 +345,8 @@ def main() -> None:
                     help="score every clip at each of these strictness values (comma-separated; default 0.5)")
     ap.add_argument("--edge", action="store_true",
                     help="also score, against the first target of each language, recordings that are not a "
-                         "reading of it: digital silence, noise, faint noise, the clip cut to 0.3 s, another clip")
+                         "reading of it: digital silence, noise, the clip cut short, another clip and others (edge_cases)")
+    ap.add_argument("--edge-clips", type=int, default=1, help="how many clips --edge is done for")
     ap.add_argument("--binary", type=Path, default=CACHE / "build/pronunciada/csrc/pronunciada-score")
     ap.add_argument("--model", type=Path, default=None)
     ap.add_argument("--bundle", type=Path, default=None)
@@ -411,7 +424,8 @@ def main() -> None:
         clips = pick_clips(lang, a.clips, a.digits)
     refs, items, self_diff, direct = [], [], [], []
     r20_words = 0
-    first: dict = {}                             # --edge: the first clip of each language
+    first: dict = {}                             # --edge: the first clips of each language
+    whole: list = []
     if pitch:
         from pronunciada.prosody import f0 as F0
 
@@ -419,6 +433,7 @@ def main() -> None:
     todo = []                                    # (clip, samples, target)
     for c in clips:
         wav = load_audio(c["audio"])
+        whole.append(wav)
         # IPA tier: the pronunciation the clip's own language writes, scored as lang "ipa"
         target = phones_for(c["text"], c.get("source", lang))
         target["lang"] = lang
@@ -438,11 +453,11 @@ def main() -> None:
             w["oov"] = bool(o)
         todo.append((c, wav, target))
         key = c.get("source", lang)
-        if a.edge and key not in first:
-            first[key] = len(todo) - 1
-    for key, k in first.items():
+        if a.edge and len(first.setdefault(key, [])) < a.edge_clips:
+            first[key].append(len(todo) - 1)
+    for key, k in [(key, k) for key, ks in first.items() for k in ks]:
         c, wav, target = todo[k]
-        other = todo[k + 1][1] if k + 1 < len(todo) else wav[::-1]
+        other = whole[k + 1] if k + 1 < len(whole) else wav[::-1]
         for name, x in edge_cases(wav, other, 20261219 + LANGS.index(key) if key in LANGS else 20261219):
             todo.append((dict(c, id=f"{c['id']}-{name}"), x, target))
     for c, wav, target in todo:
@@ -473,7 +488,8 @@ def main() -> None:
                     F0.np = np
             items.append({"id": c["id"] + ("" if s == 0.5 else f" (strictness {s:g})"), "stem": str(stem), "out": o,
                           "strictness": s, "samples": int(len(wav)), "target": target, "wav": wav,
-                          "room": edge_room(wav)})
+                          "room": edge_room(load_audio(wav), sum(len(sy["phones"]) for w in target["words"]
+                                                                       for sy in w["syllables"]))})
     for k in env:
         del os.environ[k]
     full_scorer = Scorer(lang, frontend=False, **one)
@@ -545,8 +561,8 @@ def main() -> None:
     elif a.manifest:
         what = f"recordings of `{a.manifest.name}`"
     if a.edge:
-        what += ("; with, for the first clip of each language, five recordings that are not a reading of it "
-                 "(digital silence, noise, faint noise, the clip cut to 0.3 s, another clip)")
+        what += ("; with, for the first clip of each language, recordings that are not a full reading of it "
+                 "(digital silence, noise, the clip cut short, another clip and others)")
     if a.strictness != [0.5]:
         what += "; each scored at strictness " + ", ".join(f"{s:g}" for s in a.strictness)
     L = [f"# C++ core against Python: {lang}" + (" (with tones)" if pitch else ""), "",

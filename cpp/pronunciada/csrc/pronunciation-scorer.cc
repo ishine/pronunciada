@@ -259,8 +259,7 @@ PronunciationResult PronunciationScorer::ScorePosteriors(
     const float *log_probs, int32_t num_frames, double duration_s,
     const Target &target, float strictness) const {
   return Guarded<PronunciationResult>([&] {
-    return impl_->ScorePosteriors(log_probs, num_frames, duration_s, target,
-                                  strictness, nullptr, nullptr, 0);
+    return impl_->ScorePosteriors(log_probs, num_frames, duration_s, target, strictness);
   });
 }
 

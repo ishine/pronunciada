@@ -15,7 +15,16 @@ export interface ScorerOptions {
   locateFile?: (name: string) => string;
 }
 
-export interface PhoneScore { ipa: string; prob: number; start: number; end: number; [key: string]: unknown }
+export interface PhoneScore {
+  ipa: string;
+  /** 0 to 1. */
+  prob: number;
+  start: number;
+  end: number;
+  /** The grade, 0 to 2 (the Python package gives it divided by 2). */
+  score?: number;
+  [key: string]: unknown;
+}
 export interface SyllableScore { prob: number | null; start: number; end: number; [key: string]: unknown }
 export interface WordScore {
   text: string;
@@ -26,6 +35,8 @@ export interface WordScore {
   end: number;
   /** The word was not said. */
   omitted: boolean;
+  /** The grade, 0 to 10 (the Python package gives it divided by 10). */
+  score?: number;
   sounds_prob: number | null;
   /** Null where the language or the word has none. */
   tone_prob?: number | null;
@@ -36,7 +47,9 @@ export interface WordScore {
   [key: string]: unknown;
 }
 export interface SentenceScore {
+  /** 0 to 1. */
   prob: number;
+  /** 0 to 1. */
   scores: { total: number; [part: string]: number | null };
   completeness: number;
   strictness: number;
