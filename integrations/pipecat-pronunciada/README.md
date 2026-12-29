@@ -2,7 +2,7 @@
 
 Pronunciation scoring for [Pipecat](https://github.com/pipecat-ai/pipecat) voice agents, with [Pronunciada](https://github.com/moglearn/pronunciada).
 
-Your bot asks the user to say a sentence. This processor listens to the user's turn and tells you how well each word and each sound was pronounced. It runs on the machine the bot runs on, with 31 MB of speech models and no API key, in 30 languages, among them English, Mandarin, Japanese, Spanish, French, German, Italian, Portuguese, Russian and Korean ([full list](https://github.com/moglearn/pronunciada/blob/main/docs/LANGUAGES.md)).
+Your bot asks the user to say a sentence. This processor listens to the user's turn and tells you how well each word and each sound was pronounced. It runs on the machine the bot runs on, with 31 MB of speech models and no API key, in 35 languages, among them English, Mandarin, Japanese, Spanish, French, German, Italian, Portuguese, Russian and Korean ([full list](https://github.com/moglearn/pronunciada/blob/main/docs/LANGUAGES.md)).
 
 It is made for language-tutor bots: read-after-me drills, shadowing, placement checks.
 
@@ -104,7 +104,7 @@ The recording is a learner from the speechocean762 test set. The annotators mark
 
 ## Compatibility
 
-Tested with Pipecat v1.18.0 and Pronunciada 1.3.0, Python 3.12. Needs Python 3.11 or later.
+Tested with Pipecat v1.19.0 and Pronunciada 2.0.0, Python 3.12. Needs Python 3.11 or later.
 
 ## Tests
 

@@ -191,9 +191,9 @@ Mandarin accepts Simplified and Traditional Chinese. Japanese adds about 300 MB 
 
 </details>
 
-## Forced alignment in 40+ languages
+## Forced alignment
 
-Align a recording to its transcript to get word and sound timestamps in seconds. Use ordinary text for the 35 languages above. For other languages, supply an [IPA transcription](docs/LANGUAGES.md#ipa) with `lang="ipa"`.
+Align a recording to its transcript to get word and sound timestamps in seconds. This takes ordinary text in the 35 languages above. For other languages, use [Ciada](https://github.com/moglearn/ciada) directly. It aligns 1,000+ languages, 102 of them built in.
 
 ```python
 from pronunciada import timings
