@@ -9,7 +9,11 @@ Each release has full notes, with the measurements behind every change, on the
   ([issue 27](https://github.com/moglearn/pronunciada/issues/27)). A word the first listen is unsure about is
   heard again from a slightly different starting point, and a third time if the two disagree, and the results are averaged. The first
   word of the reported recording scored anywhere from 0.10 to 0.99 depending on where the clip began, and now stays between
-  0.68 and 0.98. A sentence with such a word takes longer; `PRONUNCIADA_AGAIN=0` turns this off.
+  0.68 and 0.98. A sentence with such a word takes about twice as long;
+  `PRONUNCIADA_AGAIN=0` turns this off. Overall scoring is about a quarter slower: 73 times real time on an Apple M3 Pro instead of 97,
+  and 224 in batches, where 2.0.0 reached 297 the same hour (327 on the day of its release).
+- Scored again on every benchmark ([results](results/second_listen.md)): 122 of 163 learner comparisons with other systems are significant wins
+  (119 before) and none a loss. Against Azure it is 63 of 84 (64 before), and none a loss.
 - Somebody who reads only part of the text keeps the scores of the words they said, and the rest are marked as not said. It does not
   matter whether they stopped early, started late, or skipped a passage. Before, the words that were said could fail along with the
   others: with one sentence read out of eight, all of them did. A word marked `omitted` never has a passing score. `timings()`
