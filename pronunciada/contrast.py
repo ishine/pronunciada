@@ -347,7 +347,9 @@ def contrast(result, word_index: int, phone_index: int, against: str | None = No
     c = getattr(result, "_pronunciada", None)
     if c is None or c.get("lpa") is None:
         raise ValueError("result has no cached evidence (was it produced by Scorer.score?)")
-    ref = c["ref"]
+    from .unread import place, whole
+
+    ref = whole(c)
     for name, v in (("word_index", word_index), ("phone_index", phone_index)):
         if isinstance(v, bool) or not isinstance(v, (int, np.integer)):
             raise TypeError(f"{name} must be an int, got {type(v).__name__}")
@@ -358,7 +360,11 @@ def contrast(result, word_index: int, phone_index: int, against: str | None = No
     p0, p1 = ref.words[word_index].phones
     if not 0 <= phone_index < p1 - p0:
         raise IndexError(f"phone_index {phone_index} out of range for word {word_index}")
-    i = p0 + phone_index
+    at = place(c, word_index)
+    if at is None:                          # the word is in a stretch of the text that was not read
+        return {"expected": ref.phones[p0 + phone_index].ipa, "against": against, "prob": None, "margin": None, "named": False}
+    ref = c["ref"]
+    i = ref.words[at].phones[0] + phone_index
     T = table(result)
     exp = T.names[i][0]
     if against is not None:

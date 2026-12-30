@@ -202,12 +202,18 @@ class PronunciationScorer {
     ModelPlan plan;
     std::vector<std::string> outputs;
     bool has_room = false;  // MakeRoom has looked at it
+    // Where long stretches of the text were not read: the words that were, and
+    // the text with only those, which is what is scored. End puts the others back.
+    std::vector<bool> said;
+    Target part;
     std::string error;
   };
   Prepared Prepare(const float *samples, int32_t n, int32_t sample_rate,
                    const Target &target) const;
   /// Between the two: when the model heard much less than the text has, the
-  /// reader stopped halfway or the recording is cut. Then this puts silence on
+  /// reader stopped halfway or the recording is cut. Stretches of the text that
+  /// were not read are then left out of the scoring and marked as omitted at
+  /// the end. If the model still heard less than the rest has, this puts silence on
   /// both sides of the recording, where the words that were not said can go,
   /// and returns true: run the model again on the new `prepared->plan`. Only
   /// the first call for a recording can return true. Score() does this too.

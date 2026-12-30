@@ -17,6 +17,7 @@ set(sources
   pronunciation-scorer.cc
   pronunciation-sentence-head.cc
   pronunciation-target.cc
+  pronunciation-unread.cc
   wave-reader.cc
 )
 

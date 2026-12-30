@@ -127,15 +127,16 @@ function createThreadedPronunciationScorer(Module, ort, session, bundleBytes) {
   }
 
   // The speech model on T mel rows. It takes 1000 output rows (20 s) at a time: a longer recording is heard
-  // in windows of 10 s with 2 s more on each side, as in Python and in the C++ core.
+  // in windows of 12 s with 4 s more on each side, as in Python and in the C++ core.
+  const WINDOW = 600, AROUND = 200;  // rows of 20 ms: kWindowRows and kContextRows in the core
   async function hear(x, T, names) {
     const rows = Math.max((T - 7) >> 1, 0);
     const spans = [];
     if (rows <= 1000) spans.push([0, rows, 0, rows]);
     else {
       for (let at = 0; at < rows;) {
-        const end = rows - at <= 600 ? rows : at + 500;
-        spans.push([Math.max(0, at - 100), Math.min(rows, end + 100), at, end]);
+        const end = rows - at <= WINDOW + AROUND ? rows : at + WINDOW;
+        spans.push([Math.max(0, at - AROUND), Math.min(rows, end + AROUND), at, end]);
         at = end;
       }
     }
@@ -156,47 +157,55 @@ function createThreadedPronunciationScorer(Module, ort, session, bundleBytes) {
     return {whole, rows};
   }
 
+  let before = Promise.resolve();  // the recording being scored: the next one waits for it, since both use the same memory
+
+  async function scoreNow(samples, sampleRate, target, strictness) {
+    const text = typeof target === 'string' ? target : JSON.stringify(target);
+    const ps = alloc(samples.length * 4);
+    Module.HEAPF32.set(samples, ps / 4);
+    let runs;
+    try {
+      runs = withString(text, (t) => Module._PronunciadaWasmPrepare(handle, ps, samples.length, sampleRate, t));
+    } finally {
+      Module._free(ps);
+    }
+    if (runs < 0) return {error: Module.UTF8ToString(Module._PronunciadaWasmExternalError(handle))};
+    const layers = takeString(Module._PronunciadaWasmOutputNames(handle)).split('\n').filter((x) => x);
+    const names = ['log_probs', ...layers];
+    const t0 = performance.now();
+    const strict = strictness === undefined ? 0.5 : strictness;
+    const run = async (count) => {
+      for (let k = 0; k < count; k++) {
+        const T = Module._PronunciadaWasmRunFrames(handle, k);
+        const pf = Module._PronunciadaWasmRunFeatures(handle, k);
+        const x = new Float32Array(Module.HEAPF32.buffer, pf, T * 80).slice();
+        const {whole, rows} = await hear(x, T, names);
+        for (const name of names) setOutput(k, name, whole[name], rows);
+      }
+    };
+    await run(runs);
+    let msModel = performance.now() - t0;
+    // doubtful words are heard again, only the part of the recording around them,
+    // and a recording that holds only a part of the text, with silence around it
+    for (let more; (more = Module._PronunciadaWasmListenAgain(handle, strict)) > 0;) {
+      const t1 = performance.now();
+      await run(more);
+      msModel += performance.now() - t1;
+    }
+    const r = JSON.parse(takeString(Module._PronunciadaWasmFinish(handle, strict)));
+    if (r.timing_ms) r.timing_ms.model = msModel;
+    return r;
+  }
+
   return {
     language: Module.UTF8ToString(Module._PronunciadaWasmExternalLanguage(handle)),
     threaded: true,
 
     // as score() of createPronunciationScorer, but returns a Promise
-    async score(samples, sampleRate, target, strictness) {
-      const text = typeof target === 'string' ? target : JSON.stringify(target);
-      const ps = alloc(samples.length * 4);
-      Module.HEAPF32.set(samples, ps / 4);
-      let runs;
-      try {
-        runs = withString(text, (t) => Module._PronunciadaWasmPrepare(handle, ps, samples.length, sampleRate, t));
-      } finally {
-        Module._free(ps);
-      }
-      if (runs < 0) return {error: Module.UTF8ToString(Module._PronunciadaWasmExternalError(handle))};
-      const layers = takeString(Module._PronunciadaWasmOutputNames(handle)).split('\n').filter((x) => x);
-      const names = ['log_probs', ...layers];
-      const t0 = performance.now();
-      const strict = strictness === undefined ? 0.5 : strictness;
-      const run = async (count) => {
-        for (let k = 0; k < count; k++) {
-          const T = Module._PronunciadaWasmRunFrames(handle, k);
-          const pf = Module._PronunciadaWasmRunFeatures(handle, k);
-          const x = new Float32Array(Module.HEAPF32.buffer, pf, T * 80).slice();
-          const {whole, rows} = await hear(x, T, names);
-          for (const name of names) setOutput(k, name, whole[name], rows);
-        }
-      };
-      await run(runs);
-      let msModel = performance.now() - t0;
-      // doubtful words are heard again, only the part of the recording around them,
-      // and a recording that holds only a part of the text, with silence around it
-      for (let more; (more = Module._PronunciadaWasmListenAgain(handle, strict)) > 0;) {
-        const t1 = performance.now();
-        await run(more);
-        msModel += performance.now() - t1;
-      }
-      const r = JSON.parse(takeString(Module._PronunciadaWasmFinish(handle, strict)));
-      if (r.timing_ms) r.timing_ms.model = msModel;
-      return r;
+    score(...recording) {
+      const result = before.then(() => scoreNow(...recording));
+      before = result.catch(() => {});
+      return result;
     },
 
     free() {

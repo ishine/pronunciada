@@ -70,14 +70,15 @@ async function forget(urls) {
   }
 }
 
-// Language files of earlier versions are not used any more.
+// Files of earlier versions are not used any more. An address without a version was given by hand: it stays.
 async function prune(files) {
   try {
     const inUse = files.filter((f) => !(f instanceof Uint8Array || f instanceof ArrayBuffer)).map((f) => new URL(f, globalThis.location?.href).href);
     const cache = await caches.open(CACHE);
     for (const r of await cache.keys()) {
       const v = new URL(r.url).searchParams.get('v');
-      if (r.url.startsWith(FILES.replace(/models-2\/$/, 'models')) && v !== DATA && r.url !== FILES + MODEL && !inUse.includes(r.url)) await cache.delete(r);
+      const old = r.url.startsWith(FILES) ? v && v !== DATA : r.url.startsWith(FILES.replace(/models-2\/$/, 'models/'));
+      if (old && r.url !== FILES + MODEL && !inUse.includes(r.url)) await cache.delete(r);
     }
   } catch (e) {
     // no Cache Storage

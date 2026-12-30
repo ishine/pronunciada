@@ -19,6 +19,7 @@
 #include "pronunciada/csrc/pronunciation-delivery.h"
 #include "pronunciada/csrc/pronunciation-lattice.h"
 #include "pronunciada/csrc/pronunciation-math.h"
+#include "pronunciada/csrc/pronunciation-unread.h"
 
 namespace pronunciada {
 
@@ -845,15 +846,32 @@ bool PronunciationScorer::Impl::MakeRoom(const std::vector<ModelOutput> &outputs
   }
   p->has_room = true;
   const AcousticOutput ac = AcousticModel::Combine(p->plan, outputs);
-  int32_t heard = 0, previous = -1;
+  std::vector<int32_t> sounds;
+  int32_t previous = -1;
   for (int32_t t = 0; t < ac.num_frames; ++t) {
     const float *row = ac.log_probs.data() + static_cast<size_t>(t) * ac.vocab;
     int32_t id = static_cast<int32_t>(std::max_element(row, row + ac.vocab) - row);
-    heard += id != previous && id >= 4;  // ids 0-3 are not speech
+    if (id != previous && id >= 4) sounds.push_back(id);  // ids 0-3 are not speech
     previous = id;
   }
+  std::vector<std::vector<int32_t>> symbols(target.words.size());
+  for (const TargetSound &s : target.sounds) {
+    for (const std::string &c : SplitUtf8(s.ipa)) {
+      auto it = token_id_.find(c);
+      symbols[s.word].push_back(it == token_id_.end() ? -1 : it->second);
+    }
+  }
+  p->said = SaidWords(sounds, symbols);
+  if (!p->said.empty()) p->part = PartOf(target, p->said);
   size_t wanted = 0;
-  for (const TargetSound &s : target.sounds) wanted += SplitUtf8(s.ipa).size();
+  int32_t num_words = 0;
+  for (size_t k = 0; k != symbols.size(); ++k) {
+    if (!p->said.empty() && !p->said[k]) continue;
+    wanted += symbols[k].size();
+    ++num_words;
+  }
+  if (num_words < 2) return false;
+  const size_t heard = sounds.size();
   if (heard == 0 || heard >= kPartly * wanted) return false;
   double s = std::min(std::max(kPartlyRoomS * (static_cast<double>(wanted) - heard),
                                kPartlyLeastS),
@@ -913,8 +931,9 @@ PronunciationResult PronunciationScorer::Impl::Finish(const Prepared &p,
 }
 
 PronunciationScorer::Started PronunciationScorer::Impl::Start(
-    const Prepared &p, const std::vector<ModelOutput> &outputs, const Target &target,
+    const Prepared &p, const std::vector<ModelOutput> &outputs, const Target &whole,
     float strictness) const {
+  const Target &target = p.said.empty() ? whole : p.part;
   Started st;
   PronunciationResult &r = st.result;
   if (!p.error.empty()) {
@@ -1083,7 +1102,8 @@ static void Move(double *p, double step) {
 
 void PronunciationScorer::Impl::ListenAgain(const Prepared &p,
                                             const std::vector<ModelOutput> &outputs,
-                                            const Target &target, Started *st) const {
+                                            const Target &whole, Started *st) const {
+  const Target &target = p.said.empty() ? whole : p.part;
   if (!st->result.error.empty() || st->plan.runs.empty()) return;
   if (outputs.size() != st->plan.runs.size()) {
     st->result = PronunciationResult();
@@ -1103,10 +1123,15 @@ void PronunciationScorer::Impl::ListenAgain(const Prepared &p,
       ModelRun run;
       run.skip = st->plan.runs[at].skip;
       run.keep = st->plan.runs[at].keep;
+      run.num_fbank = st->plan.runs[at].num_fbank;
       plan.runs.push_back(std::move(run));
       outs.push_back(outputs[at]);
     }
     AcousticOutput part = AcousticModel::Combine(plan, outs);
+    if (part.num_frames != span.second - span.first || part.vocab != ac.vocab ||
+        part.layer_dim != ac.layer_dim) {
+      throw std::runtime_error("the model outputs of a further listen have another shape than those of the first");
+    }
     std::copy(part.log_probs.begin(), part.log_probs.end(),
               ac.log_probs.begin() + static_cast<size_t>(span.first) * ac.vocab);
     for (const auto &kv : part.layers) {
@@ -1141,7 +1166,8 @@ void PronunciationScorer::Impl::ListenAgain(const Prepared &p,
 }
 
 PronunciationResult PronunciationScorer::Impl::End(const Prepared &p, Started st,
-                                                   const Target &target) const {
+                                                   const Target &whole) const {
+  const Target &target = p.said.empty() ? whole : p.part;
   if (!st.result.error.empty()) return std::move(st.result);
   Pass x;
   x.result = std::move(st.result);
@@ -1196,6 +1222,7 @@ PronunciationResult PronunciationScorer::Impl::End(const Prepared &p, Started st
   }
   SettleBoth(target, st.read, &x);
   Close(p, &x.result);
+  if (!p.said.empty()) PutBack(whole, p.said, &x.result);
   return std::move(x.result);
 }
 

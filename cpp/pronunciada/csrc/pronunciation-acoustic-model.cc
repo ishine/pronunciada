@@ -406,6 +406,10 @@ AcousticOutput AcousticModel::Combine(const ModelPlan &plan,
         mo.log_probs.size() != static_cast<size_t>(mo.num_frames) * mo.vocab) {
       throw std::runtime_error("a model output's log_probs do not have [frames][vocab] values");
     }
+    if (run.num_fbank > 0 && mo.num_frames != NumOutputFrames(run.num_fbank)) {
+      throw std::runtime_error("the model gave " + std::to_string(mo.num_frames) + " rows and its input has " +
+                               std::to_string(NumOutputFrames(run.num_fbank)));
+    }
     for (const auto &kv : mo.layers) {
       auto d = mo.layer_dim.find(kv.first);
       if (d == mo.layer_dim.end() || d->second <= 0 ||

@@ -10,8 +10,9 @@ Each release has full notes, with the measurements behind every change, on the
   heard again from a slightly different starting point, and a third time if the two disagree, and the results are averaged. The first
   word of the reported recording scored anywhere from 0.10 to 0.99 depending on where the clip began, and now stays between
   0.68 and 0.98. A sentence with such a word takes longer; `PRONUNCIADA_AGAIN=0` turns this off.
-- A reader who stops early keeps the scores of the words they said, and the rest are marked as not said. Before, the words before the
-  stop could fail with them. A word marked `omitted` never has a passing score.
+- Somebody who reads only part of the text keeps the scores of the words they said, and the rest are marked as not said. It does not
+  matter whether they stopped early, started late, or skipped a passage. Before, the words that were said could fail along with the
+  others: with one sentence read out of eight, all of them did. A word marked `omitted` never has a passing score.
 - One word asked for and a whole sentence said fails, with a warning, where it could pass before.
 - Only the first or the last half of a word said no longer passes as the word. Of 928 recordings cut in the middle of the word, 8 %
   still pass (31 % before), and one of 516 whole words fails that passed. German phrases of two or three words no longer pass
@@ -26,6 +27,8 @@ Each release has full notes, with the measurements behind every change, on the
 - npm and C++: a recording just under the length limit is no longer refused, an empty recording has `scores`, infinite samples are
   treated as in Python, and targets that Python refuses are refused with a message. `to16k` ignores a constant offset when it
   mixes channels.
+- npm and browser: two `score()` calls at the same time on one scorer no longer mix their results, a recording longer than 20 seconds
+  is scored as in Python, and the cache of model files no longer deletes a file that is in use.
 
 ## 2.0.0 (2026-12-28)
 

@@ -346,6 +346,9 @@ def main() -> None:
     ap.add_argument("--edge", action="store_true",
                     help="also score, against the first target of each language, recordings that are not a "
                          "reading of it: digital silence, noise, the clip cut short, another clip and others (edge_cases)")
+    ap.add_argument("--unread", action="store_true",
+                    help="the text goes on where the reader does not: the sentences of other clips before the clip's own, "
+                         "after it, around it, or between two that are read (pronunciada/unread.py)")
     ap.add_argument("--edge-clips", type=int, default=1, help="how many clips --edge is done for")
     ap.add_argument("--binary", type=Path, default=CACHE / "build/pronunciada/csrc/pronunciada-score")
     ap.add_argument("--model", type=Path, default=None)
@@ -422,6 +425,15 @@ def main() -> None:
         clips = [dict(c, source=src) for src in a.source for c in pick_clips(src, a.clips)]
     else:
         clips = pick_clips(lang, a.clips, a.digits)
+    if a.unread:
+        n = len(clips)
+        joined = []
+        for i, c in enumerate(clips):
+            read = [(1, 0, 0, 0), (0, 0, 1), (0, 1, 0), (1, 0, 1)][i % 4]
+            part = [clips[(i + k) % n] for k in range(len(read))]
+            joined.append(dict(c, id=f"{c['id']}-unread", text=("" if lang in ("ja", "zh") else " ").join(x["text"] for x in part),
+                               read=[x["audio"] for x, on in zip(part, read) if on]))
+        clips = joined
     refs, items, self_diff, direct = [], [], [], []
     r20_words = 0
     first: dict = {}                             # --edge: the first clips of each language
@@ -432,7 +444,7 @@ def main() -> None:
         direct_scorer = Scorer(lang, frontend=False, **kw, **one)     # its own cache of posteriors
     todo = []                                    # (clip, samples, target)
     for c in clips:
-        wav = load_audio(c["audio"])
+        wav = np.concatenate([load_audio(x) for x in c.get("read", [c["audio"]])])
         whole.append(wav)
         # IPA tier: the pronunciation the clip's own language writes, scored as lang "ipa"
         target = phones_for(c["text"], c.get("source", lang))

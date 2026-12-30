@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <stdexcept>
+#include <string>
 #include <unordered_map>
 
 #include "onnxruntime_cxx_api.h"  // NOLINT
@@ -66,6 +68,9 @@ class SentenceHead::Impl {
     for (size_t l = 0; l != layers_.size(); ++l) {
       const std::vector<float> &m = means.at(layers_[l]);
       int64_t dim = lay_mu_[l].size();
+      if (m.size() != static_cast<size_t>(n * dim)) {
+        throw std::runtime_error("the model output '" + layers_[l] + "' is not as wide as the bundle expects");
+      }
       xs[l].resize(m.size());
       for (int64_t i = 0; i != n; ++i) {
         for (int64_t c = 0; c != dim; ++c) {

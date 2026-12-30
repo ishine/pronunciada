@@ -569,14 +569,20 @@ class Scorer:
         from .ahead import Ahead
         from .prosody.f0 import track as _f0_track
 
-        ahead = self._ahead
+        ahead, whole, said = self._ahead, ref, None
         if _rows is None:
             pitch = Ahead(lambda: _f0_track(np.asarray(wav, dtype=np.float32)), start=ahead)
             lpa, fb, emb = self._posteriors(wav, timing)
             if _edge and len(ref.words) > 1:
+                from . import unread as _U
                 from .mismatch import heard
+                from .text.ipa import to_ids
 
-                room = room_for_unsaid(len(heard(emb.lp if emb else lpa)), sum(len(p.ipa) for p in ref.phones))
+                sounds = heard(emb.lp if emb else lpa)
+                said = _U.said_words(sounds, [[i for p in ref.phones[slice(*w.phones)] for i in to_ids(p.ipa)] for w in ref.words])
+                if said:                         # the words that were not read come back at the end
+                    ref = _U.part(ref, said)
+                room = room_for_unsaid(len(sounds), sum(len(p.ipa) for p in ref.phones)) if len(ref.words) > 1 else 0
                 if room:
                     quiet = np.zeros(room, np.float32)
                     wav, edge = np.concatenate([quiet, clip, quiet]), room / SAMPLE_RATE
@@ -861,6 +867,9 @@ class Scorer:
             timing["again"] = (time.perf_counter() - t) * 1e3
         if want != s:
             res = self._assemble(cache, want)
+        if said:
+            cache["unread"] = (whole, said)
+            res = _U.put_back(res)
         timing["total"] = (time.perf_counter() - t_all) * 1e3
         res.timing_ms = {k: round(v, 3) for k, v in timing.items()}
         return res
@@ -901,6 +910,10 @@ class Scorer:
             raise ValueError("result has no cached evidence (was it produced by Scorer.score?)")
         t = time.perf_counter()
         res = self._assemble(cache, strictness)
+        if cache.get("unread"):
+            from .unread import put_back
+
+            res = put_back(res)
         res.timing_ms = {"rescore": round((time.perf_counter() - t) * 1e3, 3)}
         return res
 
@@ -934,11 +947,18 @@ class Scorer:
 
             sentence = {k: 10 * v for k, v in _J.sentence_grades(
                 {k: min(max(v / 10, 0.0), 1.0) for k, v in sentence.items()}, c["judge"]["sentence"], "en").items()}
-        return {"phone_score": c["s_reg"], "phone_z_len": c["s_zl"], "phone_z_str": c["s_zs"],
-                "word_accuracy": c["w_reg"], "word_z_len": c["w_zl"], "word_z_str": c["w_zs"],
+        from .unread import spread
+
+        low = float(C.logit(C.P_CLIP))           # of what was not read
+        if c.get("unread"):
+            said = c["unread"][1]
+            sentence = {k: v * sum(said) / len(said) if k in ("accuracy", "total") else v for k, v in sentence.items()}
+        return {"phone_score": spread(c, c["s_reg"], 0.0, True), "phone_z_len": spread(c, c["s_zl"], low, True),
+                "phone_z_str": spread(c, c["s_zs"], low, True), "word_accuracy": spread(c, c["w_reg"], 0.0),
+                "word_z_len": spread(c, c["w_zl"], low), "word_z_str": spread(c, c["w_zs"], low),
                 "sentence": sentence,
                 "sentence_z_len": float(c["sent_zl"]), "sentence_z_str": float(c["sent_zs"]),
-                "omitted": c["W"]["omitted_f"].astype(bool)}
+                "omitted": spread(c, c["W"]["omitted_f"].astype(bool), True)}
 
     def sound_outputs(self, result: SentenceResult, model) -> dict:
         """Outputs of another sound calibrator (LevelModel or packaged name) on the cached

@@ -55,9 +55,19 @@ def _miscue_items(result, items=None):
     if getattr(result, "_pronunciada", None) is None:
         return None
     from ..coach import coaching
+    from ..unread import scored
 
     try:
-        return coaching(result, sensitivity="balanced")
+        part, at = scored(result)
+        found = coaching(part, sensitivity="balanced")
+        if len(at) == len(result.words):
+            return found
+        for it in found:
+            for k in ("word_index", "after_word"):
+                if it.get(k) is not None and 0 <= it[k] < len(at):
+                    it[k] = at[it[k]]
+        read = set(at)
+        return found + [{"kind": "missing_word", "word": w.text, "word_index": k} for k, w in enumerate(result.words) if k not in read]
     except Exception as e:  # noqa: BLE001  (the scores are still valid; only the error labels are lost)
         import warnings
 
@@ -71,7 +81,9 @@ def _syllable_phones(result, wi: int, w) -> list[list[int]]:
     nsy = len(w.syllables)
     c = getattr(result, "_pronunciada", None)
     if c is not None:
-        ref = c["ref"]
+        from ..unread import whole
+
+        ref = whole(c)
         s0 = ref.words[wi].syllables[0]
         p0 = ref.words[wi].phones[0]
         groups = [[] for _ in range(nsy)]

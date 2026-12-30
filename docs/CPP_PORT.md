@@ -193,6 +193,7 @@ cpp/
     pronunciation-features.{h,cc}          sound, word and sentence tables
     pronunciation-calibrator.{h,cc}        tree ensembles and calibration maps
     pronunciation-target.{h,cc}            the target (expected sounds) and its JSON reader
+    pronunciation-unread.{h,cc}            stretches of the text that were not read
     pronunciation-math.h                   log-add, summation orders, quantiles
     pronunciation-pitch.{h,cc}             pitch tracker and frame features
     pronunciation-prosody.{h,cc}           tone and stress models, tone factor, character score
