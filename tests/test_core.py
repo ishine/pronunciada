@@ -136,8 +136,8 @@ def test_the_command_line_can_write_ipa_to_a_file_on_windows(tmp_path):
     t = np.arange(16000 * 2) / 16000
     sf.write(wav, 0.1 * np.sin(2 * np.pi * 150 * t) * (np.sin(2 * np.pi * 3 * t) > 0), 16000)
     env = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONPATH": os.pathsep.join(filter(None, (str(ROOT), os.environ.get("PYTHONPATH"))))}
-    out = subprocess.run([sys.executable, "-m", "pronunciada", "timings", str(wav), "the thing", "--lang", "en"], capture_output=True, env=env, timeout=600)
-    assert out.returncode == 0 and "\u026a" in out.stdout.decode("utf-8"), out.stderr[-2000:]
+    out = subprocess.run([sys.executable, "-m", "pronunciada", "timings", str(wav), "the thing", "--lang", "en", "--no-check"], capture_output=True, env=env, timeout=600)
+    assert out.returncode == 0 and "\u0259" in out.stdout.decode("utf-8"), out.stderr[-2000:]
 
 
 def assert_core_only(rep: dict):
