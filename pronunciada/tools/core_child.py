@@ -9,7 +9,7 @@ job.json: {"lang": "es", "items": [{"id": ..., "samples": "<path of a float32 .n
            pipeline Scorer(lang, **kw).score(audio, text) runs (for comparisons).
 Output: {"results": {id: {"result": to_dict() without timing_ms, "rescore": {s: to_dict()}, "details": ...}},
          "modules": sorted top-level modules loaded, "pronunciada_modules": [...],
-         "opened": every file path opened (audit hook), "peak_rss_bytes": ..., "seconds": {...}}
+         "opened": every file path opened (audit hook), "peak_rss_bytes": ... (0 on Windows), "seconds": {...}}
 Only the standard library is imported before the audit hook is installed.
 """
 from __future__ import annotations
@@ -84,10 +84,13 @@ def main(argv=None) -> None:
         if job.get("details"):
             rec["details"] = _plain(sc.details(r))
         out[it["id"]] = rec
-    import resource
+    try:
+        import resource
 
-    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    rss = rss if sys.platform == "darwin" else rss * 1024          # macOS: bytes, Linux: KiB
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        rss = rss if sys.platform == "darwin" else rss * 1024      # macOS: bytes, Linux: KiB
+    except ImportError:                                            # Windows has no such module
+        rss = 0
     mods = sorted({m.split(".")[0] for m in sys.modules})
     print(json.dumps({"results": out, "modules": mods,
                       "pronunciada_modules": sorted(m for m in sys.modules if m.startswith("pronunciada")),

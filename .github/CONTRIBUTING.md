@@ -9,7 +9,7 @@ days. For a large change, open an issue first so we can agree on the approach be
 ## Setup
 
 ```bash
-git clone https://github.com/moglearn/pronunciada
+git clone --single-branch --filter=blob:none https://github.com/moglearn/pronunciada
 cd pronunciada
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[all,dev]"
