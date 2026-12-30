@@ -234,6 +234,24 @@ def figure_runs() -> str:
             + "".join(f"<div><b>{n}</b><span>{label}</span></div>" for n, label in cells) + "</div>")
 
 
+def hero_art() -> str:
+    """The ribbon of the README's cover, drawn for the wide hero. It leaves the left side quiet for the text."""
+    import math
+
+    paths = []
+    for k in range(64):
+        u = k / 63
+        light = 0.30 + 0.62 * math.cos(u * 4.7 + 1.4) ** 2
+        d = (f"M{380 + 300 * u:.0f} 900C{900 + 260 * u:.0f} {690 - 720 * u:.0f} {700 + 640 * u:.0f} {-190 + 1180 * u:.0f} {1090 + 190 * u:.0f} {270 + 190 * u:.0f}"
+             f"S{1450 + 60 * u:.0f} {150 + 560 * u:.0f} 1680 {150 + 240 * u:.0f}")
+        paths.append(f'<path opacity="{light:.2f}" d="{d}"/>')
+    return ('<svg class="art" viewBox="0 0 1600 860" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><defs>'
+            '<linearGradient id="silk" x1="560" y1="860" x2="1600" y2="60" gradientUnits="userSpaceOnUse">'
+            '<stop stop-color="#4f90ff" stop-opacity="0"/><stop offset=".26" stop-color="#8fd6ff" stop-opacity=".75"/><stop offset=".45" stop-color="#ecf9ff"/>'
+            '<stop offset=".68" stop-color="#a2ffec" stop-opacity=".6"/><stop offset=".86" stop-color="#faffff"/><stop offset="1" stop-color="#bfecff" stop-opacity=".25"/>'
+            f'</linearGradient></defs><g fill="none" stroke="url(#silk)" stroke-width="1.6">{"".join(paths)}</g></svg>')
+
+
 def hero_wave() -> str:
     """The opener: the learner recording as a waveform cut at its word boundaries, each word with its probability.
     Real output (site/samples/en-learner-1). Two sizes are drawn, for wide and for narrow screens; the page's script
@@ -286,9 +304,12 @@ def hero_wave() -> str:
 
     play = ('<button class="pill light hw-play" type="button"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2.5 1.2v9.6L10.6 6z"/></svg>'
             '<span>Hear the recording</span></button>')
+    last = words[-1]
+    assert last["text"] == "float"
+    cells = "".join(f'<li{" class=low" if p["prob"] < 0.5 else ""}><b>/{p["ipa"]}/</b><span>{p["prob"]:.2f}</span></li>' for p in last["phones"])
     return (f'<div class="hero-card" data-src="samples/en-learner-1.mp3" data-t0="{t0:.3f}" data-t1="{t1:.3f}">'
             f'{svg(900, 170, 21, 14, 3, 3, "wide")}{svg(430, 110, 14, 10.5, 2, 2, "narrow")}'
-            f'<div class="hw-foot">{play}<p>A learner from the speechocean762 test set. The number under each word is the probability that a human rater accepts it. <a href="samples/">Eight more recordings</a></p></div></div>')
+            f'<div class="hw-foot">{play}<div class="hw-sounds"><span>The sounds in “float”</span><ul>{cells}</ul></div></div></div>')
 
 
 def runs() -> str:
@@ -352,7 +373,7 @@ def readme_images() -> None:
     render(card_html, ROOT / "docs/assets/languages-35.jpg", 920, height_of(card_html, 920))
 
 
-BLOCKS = {"stats": stats, "hero-wave": hero_wave, "chart-systems": chart_systems, "chart-headtohead": chart_headtohead, "chart-tally": chart_tally, "runs": runs, "chart-cost": chart_cost, "chart-speed": chart_speed}
+BLOCKS = {"stats": stats, "hero-art": hero_art, "hero-wave": hero_wave, "chart-systems": chart_systems, "chart-headtohead": chart_headtohead, "chart-tally": chart_tally, "runs": runs, "chart-cost": chart_cost, "chart-speed": chart_speed}
 
 
 if __name__ == "__main__":

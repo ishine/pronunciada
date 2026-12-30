@@ -25,6 +25,7 @@ const state = {
   data: null, // sentences.json
   lang: null,
   sentence: 0,
+  live: null, // the example whose recording is being scored here
   requesting: false, // waiting for the microphone permission dialog
   consented: false, // the visitor agreed to download the model (or it is already kept)
   typed: null, // {text, target} of the visitor's own sentence, for the chosen language
@@ -168,6 +169,7 @@ async function start() {
     langs.add(option);
   }
   langs.onchange = () => chooseLanguage(langs.value);
+  makePicks();
   const guess = (navigator.language || 'en').slice(0, 2);
   const first = state.data.languages.find((L) => L.lang === guess) ? guess : 'en';
   // the first visit downloads the model only after a click (phones on mobile data)
@@ -194,23 +196,23 @@ function language() {
   return state.data.languages.find((L) => L.lang === state.lang);
 }
 
-async function chooseLanguage(lang) {
+async function chooseLanguage(lang, sentence = 0) {
   if (state.busy || state.recorder) return;
   state.lang = lang;
   el('langs').value = lang;
   state.typed = null;
-  state.sentence = 0;
+  state.sentence = sentence;
   el('typedtext').value = '';
   el('typedtext').lang = lang;
   typedNote();
   el('facts').hidden = true;
   el('benchStatus').textContent = '';
-  changeSentence(0);
+  changeSentence(sentence);
   if (state.consented) await prepare();
   else {
     const size = mb(state.data.model_bytes + language().bundle_bytes);
-    el('loadtext').textContent = 'Set up scoring · ' + size;
-    status('Download the model and language file once to record or open an audio file.');
+    el('loadtext').textContent = 'Record yourself';
+    status(`The first time downloads the scorer (${size}). It stays in this browser.`);
     setBusy(false);
   }
 }
@@ -230,14 +232,38 @@ async function prepare() {
     await loadScorer(state.lang);
     state.consented = true;
     readyMessage();
+    return true;
   } catch (e) {
     status('Could not load the scorer. Check your connection and try again.');
-    el('loadtext').textContent = 'Retry download';
+    el('loadtext').textContent = 'Try again';
+    return false;
   } finally {
     setBusy(false);
   }
 }
-el('load').onclick = prepare;
+el('load').onclick = async () => {
+  if ((await prepare()) && !el('record').disabled) {
+    status('Ready. Press Record and read the sentence aloud.');
+    el('record').focus({preventScroll: true});
+  }
+};
+
+// Score the example's recording here, with the same scorer that takes the visitor's own.
+el('live').onclick = async () => {
+  const chosen = current().example;
+  if (!chosen || state.busy || state.recorder) return;
+  pause();
+  if (!(state.scorer && state.scorerLang === state.lang) && !(await prepare())) return;
+  try {
+    const saved = await example(chosen);
+    if (current().example !== chosen) return;
+    state.samples = saved.samples;
+    state.live = chosen;
+    await score();
+  } catch (e) {
+    status('The example could not be loaded. Please try again.');
+  }
+};
 
 async function loadScorer(lang) {
   if (state.scorerLang === lang) return;
@@ -307,10 +333,11 @@ function changeSentence(k) {
   el('sentence').lang = L.lang;
   editSentence(false);
   state.samples = null;
+  state.live = null;
   el('again').hidden = true;
   personal = null;
-  if (view && !view.example) showExample();
   el('switch').hidden = true;
+  showExample();
   if (state.scorerLang === state.lang) readyMessage();
 }
 
@@ -319,6 +346,35 @@ function move(delta) {
   const choices = Array.from({length: n}, (_, i) => i);
   if (state.typed) choices.push(-1);
   changeSentence(choices[(choices.indexOf(state.sentence) + delta + choices.length) % choices.length]);
+}
+
+// ---- examples: recordings with saved scores, one for every language
+
+const PICKS = [
+  ['en-learner-1', 'English', 'a missing sound'],
+  ['zh-learner-1', 'Mandarin', 'a wrong tone'],
+  ['en-clean', 'English', 'no mistakes'],
+  ['es-native', 'Spanish', 'native speaker'],
+  ['ja-native', 'Japanese', 'native speaker'],
+];
+function makePicks() {
+  for (const [id, lang, what] of PICKS) {
+    const L = state.data.languages.find((x) => x.sentences.some((s) => s.example?.id === id));
+    if (!L) continue;
+    const b = document.createElement('button');
+    const name = document.createElement('b');
+    name.textContent = lang;
+    b.append(name, what);
+    b.dataset.id = id;
+    b.onclick = async () => {
+      if (state.busy || state.recorder) return;
+      const at = L.sentences.findIndex((s) => s.example?.id === id);
+      if (L.lang !== state.lang) await chooseLanguage(L.lang, at);
+      else changeSentence(at);
+      toResult();
+    };
+    el('picks').append(b);
+  }
 }
 el('prev').onclick = () => move(-1);
 el('next').onclick = () => move(1);
@@ -448,6 +504,12 @@ function setBusy(busy) {
   for (const id of ['langs', 'prev', 'next', 'write', 'typedtext', 'typedgo', 'load']) el(id).disabled = held;
   el('load').hidden = ready;
   el('record').hidden = el('filelabel').hidden = !ready;
+  el('live').hidden = !current()?.example;
+  el('live').disabled = held || editing;
+  for (const b of el('picks').children) {
+    b.disabled = held;
+    b.setAttribute('aria-pressed', String(b.dataset.id === current()?.example?.id));
+  }
   el('record').disabled =
     busy || editing || !ready || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
   el('filelabel').disabled = held || editing || !ready;
@@ -489,9 +551,10 @@ async function readAndScore(getBuffer) {
     if (!samples.length) throw new Error('empty recording');
 
     state.samples = samples;
+    state.live = null;
     personal = null;
-    if (view && !view.example) showExample();
     el('switch').hidden = true;
+    if (view && !view.example) showExample();
   } catch (e) {
     status('This recording could not be read. Please try again.');
     return;
@@ -660,25 +723,33 @@ async function scoreNow() {
     `${sec.toFixed(1)} s of speech scored in ${Math.round(ms)} ms.` +
       (r.warnings.length ? ' ' + notes(r.warnings) : '')
   );
-  personal = {result: r, samples: state.samples, lang: L.lang};
-  renderResult(r, state.samples, L.lang, false);
-  if (matchMedia('(max-width:825px)').matches) {
-    el('result-title').focus({preventScroll: true});
-    el('result').scrollIntoView({block: 'start'});
+  if (state.live) {
+    const chosen = state.live;
+    el('again').hidden = true;
+    renderResult(r, state.samples, L.lang, chosen);
+    el('note').textContent = `Scored on this device in ${Math.round(ms)} ms. ${chosen.note}`;
+  } else {
+    personal = {result: r, samples: state.samples, lang: L.lang};
+    renderResult(r, state.samples, L.lang, null);
   }
+  toResult();
+}
+
+// on a phone the result sits below the sentence
+function toResult() {
+  if (!matchMedia('(max-width:825px)').matches) return;
+  el('result-title').focus({preventScroll: true});
+  el('result').scrollIntoView({block: 'start'});
 }
 
 function renderResult(r, samples, lang, example) {
   pause();
   view = {r, samples, example, position: 0, duration: samples.length / 16000};
   const compare = el('switch');
-  compare.hidden =
-    !personal ||
-    !exampleData ||
-    personal.lang !== 'en' ||
-    current().text.replace(/[.?!]$/, '') !== exampleData.result.text;
-  compare.textContent = example ? 'Back to your result' : 'Compare with example';
-  el('result-title').textContent = example ? 'Learner example' : 'Your result';
+  compare.hidden = !personal || !current().example;
+  compare.textContent = example ? 'Back to your result' : 'Compare with the example';
+  el('result-title').textContent = example ? example.who : 'Your result';
+  el('note').textContent = example ? example.note : '';
   el('analysis').hidden = el('total').hidden = false;
   el('exampleStatus').hidden = true;
   el('seek').max = view.duration;
@@ -711,7 +782,9 @@ function renderResult(r, samples, lang, example) {
     t1.lang = lang;
     const t2 = document.createElement('span');
     t2.textContent = pct(w.prob) + (w.omitted ? ' · not said' : '');
-    b.append(t1, t2);
+    const bar = document.createElement('i');
+    bar.style.setProperty('--p', w.prob.toFixed(2));
+    b.append(t1, bar, t2);
     b.setAttribute('aria-label', w.text + ', ' + t2.textContent + ', inspect sounds');
     b.onclick = () => showWord(k);
     words.appendChild(b);
@@ -719,39 +792,49 @@ function renderResult(r, samples, lang, example) {
   if (r.words.length) showWord(weakest);
 }
 
-let personal, view, exampleData, context, source, frame;
+let personal, view, context, source, frame;
 const canvas = el('wave').querySelector('canvas');
 
-async function getExample() {
-  try {
-    const [info, audio] = await Promise.all([
-      fetch('en-learner-1.json').then((r) => r.json()),
-      fetch('en-learner-1.mp3').then((r) => r.arrayBuffer()),
-    ]);
-    exampleData = {result: info.result, samples: await decode(audio)};
-    if (!view) showExample();
-  } catch {
-    el('exampleStatus').textContent = 'Example unavailable. Your own results will appear here.';
+const examples = new Map(); // id -> promise of {result, samples}
+function example({id}) {
+  if (!examples.has(id)) {
+    examples.set(
+      id,
+      Promise.all([
+        fetch(`examples/${id}.json`).then((r) => r.json()),
+        fetch(`examples/${id}.mp3`).then((r) => r.arrayBuffer()).then(decode),
+      ])
+        .then(([result, samples]) => ({result, samples}))
+        .catch((e) => {
+          examples.delete(id);
+          throw e;
+        })
+    );
   }
+  return examples.get(id);
 }
 
-el('switch').onclick = () => {
+el('switch').onclick = async () => {
   if (!personal) return;
   const index = view.index;
-  if (view.example) renderResult(personal.result, personal.samples, personal.lang, false);
-  else showExample();
+  if (view.example) renderResult(personal.result, personal.samples, personal.lang, null);
+  else await showExample();
   if (view.r.words[index]) showWord(index);
 };
 
-function showExample() {
-  if (exampleData) {
-    renderResult(exampleData.result, exampleData.samples, 'en', true);
-  } else {
-    pause();
-    view = null;
-    el('analysis').hidden = el('total').hidden = true;
-    el('result-title').textContent = 'Learner example';
-    el('exampleStatus').hidden = false;
+// The example of the sentence on the left. A sentence without one leaves the last example in place.
+async function showExample() {
+  const chosen = current().example || view?.example || language().sentences.find((s) => s.example)?.example;
+  if (!chosen || (view?.example === chosen && view.saved)) return;
+  const lang = state.lang;
+  try {
+    const saved = await example(chosen);
+    if (lang !== state.lang || (current().example && current().example !== chosen)) return;
+    if (personal && !view?.example && el('switch').hidden) return;
+    renderResult(saved.result, saved.samples, lang, chosen);
+    view.saved = true;
+  } catch {
+    if (!view) el('exampleStatus').textContent = 'Example unavailable. Your own results will appear here.';
   }
 }
 
@@ -782,11 +865,19 @@ function showWord(k) {
     cell.append(group, times);
     sounds.append(cell);
   }
-  el('hint').textContent = w.omitted
-    ? 'This word was not detected.'
-    : view.example && w.text === 'float'
-      ? 'Listen for the missing /l/ in “float”. Select another word to inspect its sounds.'
-      : 'Select a word to see its individual sounds and timing.';
+  const tones = (w.syllables || []).filter((q) => q.tone_expected && q.tone_prob != null);
+  el('tones').hidden = !tones.length;
+  el('tones').replaceChildren(
+    ...tones.map((q) => {
+      const cell = document.createElement('span');
+      cell.className = q.tone_prob < 0.5 ? 'low' : '';
+      const name = document.createElement('b');
+      name.textContent = q.text;
+      cell.append(name, ` tone ${q.tone_expected} `, pct(q.tone_prob));
+      return cell;
+    })
+  );
+  el('hint').textContent = w.omitted ? 'This word was not detected.' : 'Select a word to see its sounds and when they were said.';
   draw();
 }
 
@@ -820,11 +911,15 @@ function draw() {
     const x = ((i + 0.5) * width) / cols,
       t = (x / width) * duration;
     const h = Math.max(0.35, a * (height / 2 - 2));
-    ctx.strokeStyle = t < position ? '#75c4ff' : t >= w.start && t <= w.end ? '#658bff' : '#f9faff';
+    ctx.strokeStyle = t < position ? '#7df0d6' : t >= w.start && t <= w.end ? '#8fb4ff' : '#f9faff';
     ctx.beginPath();
     ctx.moveTo(x, height / 2 - h);
     ctx.lineTo(x, height / 2 + h);
     ctx.stroke();
+  });
+  [...el('words').children].forEach((b, j) => {
+    const q = view.r.words[j];
+    b.classList.toggle('on', !!source && position >= q.start && position < q.end);
   });
   el('seek').value = position;
   el('seek').setAttribute('aria-valuetext', position.toFixed(1) + ' of ' + duration.toFixed(1) + ' seconds');
@@ -910,7 +1005,6 @@ el('seek').oninput = () => {
   draw();
 };
 start().catch(() => status('Could not load the sentences. Reload to try again.'));
-getExample();
 
 // ---- "measure this device"
 

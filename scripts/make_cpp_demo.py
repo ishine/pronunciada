@@ -9,6 +9,7 @@ the page:
     models/pronunciada-<lang>.bin   the ten language files (scripts/export_cpp_bundle.py)
     samples/<lang>.wav, .target.json  one recording per language (FLEURS train, CC BY 4.0) for
                                     "measure this device"
+    examples/                       recordings with their saved scores (scripts/add_demo_examples.py)
     sentences.json                  the sentences shown on the page with their expected sounds
                                     (pronunciada.core.phones_for, computed here, never in the browser)
     tests/manifest.json, tests/<lang>/  the WebAssembly check (selftest.html, selftest.js): recordings,
@@ -52,6 +53,7 @@ SENTENCES = {
 }
 
 
+from add_demo_examples import add as add_examples  # noqa: E402
 from make_targets import target_for  # noqa: E402  (same folder)
 
 
@@ -111,6 +113,7 @@ def main() -> None:
     sent["model_bytes"] = sizes["model"]
     (d / "tests" / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     (d / "sentences.json").write_text(json.dumps(sent, ensure_ascii=False), encoding="utf-8")
+    add_examples(d)
     print({k: round(v / 1e6, 2) for k, v in sizes.items()}, "MB ->", d)
 
 

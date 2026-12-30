@@ -22,7 +22,7 @@
   <a href="https://pronunciada.dev/docs/">Docs</a>
 </p>
 
-**Pronunciada** scores each sound, word and sentence offline from a recording and its transcript.
+**Pronunciada** compares a recording with the sentence the speaker was reading, and scores how each sound, each word and the whole sentence was pronounced. It runs offline on a laptop, on a phone or in the browser. It is built on **[Ciada](https://github.com/moglearn/ciada)**, our forced aligner for 1,000+ languages.
 
 https://github.com/user-attachments/assets/6cb1bd6b-a5e9-4f4c-a1c9-bec9cb55f9e3
 
@@ -31,6 +31,22 @@ https://github.com/user-attachments/assets/6cb1bd6b-a5e9-4f4c-a1c9-bec9cb55f9e3
   <source media="(max-width: 1160px)" srcset="docs/assets/readme-metrics-ciada-medium.jpg">
   <img src="docs/assets/readme-metrics-ciada.jpg" width="100%" alt="119 significant wins and no significant losses on learner speech. First for sentence accuracy among the systems we tested on speechocean762 and OMPAL. 327 times real time with many recordings at once on an Apple M3 Pro CPU.">
 </picture>
+
+## What it does
+
+Every score is the chance that a human rater would accept the pronunciation. In one test recording, a learner reads “It was a beautiful day for a float” and leaves out the /l/. The word *float* scores 21%, and its sounds show why:
+
+| /f/ | /l/ | /oʊ/ | /t/ |
+| :---: | :---: | :---: | :---: |
+| 87% | **19%** | 22% | 89% |
+
+The human raters marked the same sound. [Hear it and see every score](https://pronunciada.dev/samples/), or [try your own voice](https://pronunciada.dev/demo/).
+
+This matters for three reasons:
+
+- **It shows what to practice.** Speech recognition is built to understand people despite their accent, so it says little about how a word was pronounced. Pronunciada points to the sound that needs work.
+- **Recordings stay private.** Cloud services need every recording uploaded. Here, nothing leaves the device.
+- **It costs nothing to run.** There is no server and no fee per recording. In [84 tests against Microsoft Azure's paid service](https://pronunciada.dev/benchmarks/), it was significantly better in 64 and worse in none.
 
 ## Accuracy
 
@@ -193,7 +209,16 @@ Mandarin accepts Simplified and Traditional Chinese. Japanese adds about 300 MB 
 
 ## Forced alignment
 
-Align a recording to its transcript to get word and sound timestamps in seconds. This takes ordinary text in the 35 languages above. For other languages, use [Ciada](https://github.com/moglearn/ciada) directly. It aligns 1,000+ languages, 102 of them built in.
+To find out only when each word was said, use **[Ciada](https://github.com/moglearn/ciada)**. It is a smaller install, it aligns 1,000+ languages (102 of them built in), and it has a [demo in the browser](https://ciada.dev/demo/).
+
+<a href="https://github.com/moglearn/ciada">
+  <picture>
+    <source media="(max-width: 610px)" srcset="docs/assets/ciada-pair-compact.png">
+    <img src="docs/assets/ciada-pair.png" width="100%" alt="Ciada finds when each sound was said. Pronunciada scores how well each sound was said.">
+  </picture>
+</a>
+
+Pronunciada gives the same times next to its scores, for ordinary text in the 35 languages above:
 
 ```python
 from pronunciada import timings

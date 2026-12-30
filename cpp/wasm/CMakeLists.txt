@@ -109,8 +109,6 @@ install(
     "$<TARGET_FILE_DIR:pronunciada-wasm-main>/pronunciada-wasm-main.wasm"
     "index.html"
     "demo.css"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../site/samples/en-learner-1.mp3"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../site/samples/en-learner-1.json"
     "app.js"
     "pronunciada.js"
     "text-engine.mjs"
@@ -119,6 +117,13 @@ install(
     "selftest.html"
     "selftest.js"
     "_headers"
+  DESTINATION
+    bin/wasm
+)
+
+install(
+  DIRECTORY
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../site/assets/fonts"
   DESTINATION
     bin/wasm
 )

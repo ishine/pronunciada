@@ -29,6 +29,14 @@ def github_button() -> str:
             f'<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="{GH_MARK}"/></svg><span>GitHub</span></a>')
 
 
+# Pages of the site are fetched ahead: Chrome draws the page a visitor points at before the click, other browsers find it in
+# their cache. The demo is left out, since it is a frame with files of its own (assets/navigation.js prepares it).
+AHEAD = ('<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/demo/*"}},'
+         '{"selector_matches":"header a,.pills a,.tabs a,.more a,.hw-foot a"}]},"eagerness":"moderate"}]}</script>\n'
+         '<script>addEventListener("load",()=>setTimeout(()=>{if(!navigator.connection?.saveData&&!document.prerendering)'
+         'document.querySelectorAll("header .nav a:not([aria-current])").forEach(a=>fetch(new URL(a.href).pathname,{priority:"low"}).catch(()=>{}))},400))</script>')
+
+
 def top(prefix: str = "", active: str = "", art: str | None = None) -> str:
     """The top bar. prefix: the way back to the site root ("" on the home page, "../" one level down, or the
     site's full address on a page that lives elsewhere). art: where that page keeps the logo, if not on the site."""
@@ -53,6 +61,7 @@ def footer(prefix: str = "", art: str | None = None) -> str:
       <a href="{prefix}samples/">Samples</a>
       <a href="{prefix}docs/">Docs</a>
       <a href="{DEMO}">Browser demo</a>
+      <a href="https://ciada.dev/">Ciada</a>
       <a href="{GITHUB}">GitHub</a>
       <a href="https://pypi.org/project/pronunciada/">PyPI</a>
       <a href="https://huggingface.co/kimitonatsu/pronunciada">Hugging Face</a>
@@ -75,7 +84,7 @@ def shell(*, path: str, title: str, desc: str, body: str, active: str = "", css:
         art, url = f"{prefix}assets/", f"{SITE}{path}"
     home = HOME.read_text(encoding="utf-8")
     base = re.search(r"<style>(.*?)</style>", home, re.S).group(1).replace("url(assets/", f"url({art}")
-    fonts = "\n".join(re.findall(r'<link[^>]+fonts\.g[^>]+>', home))
+    fonts = "\n".join(re.findall(r'<link rel="preload"[^>]+>', home)).replace('href="assets/', f'href="{art}')
     if path == "demo/":
         fonts = '<link rel="preconnect" href="https://demo.pronunciada.dev">\n' + fonts
     icons = (f'<link rel="icon" href="{art}favicon.svg" type="image/svg+xml">' if elsewhere else
@@ -109,7 +118,7 @@ def shell(*, path: str, title: str, desc: str, body: str, active: str = "", css:
 {footer(prefix, art if elsewhere else None)}
 </main>
 {f"<script data-page-init>{script}</script>" if script else ""}{tail}
-{'' if elsewhere else '<script defer src="/assets/navigation.js"></script>'}
+{'' if elsewhere else AHEAD + chr(10) + '<script defer src="/assets/navigation.js"></script>'}
 </body>
 </html>
 """
@@ -142,7 +151,7 @@ main.scorer{width:100%;max-width:none;flex:1;min-height:0;padding:0;margin:0}
 def fill_home() -> None:
     """Write the shared top bar and footer into the hand-written home page (its gen:top and gen:footer blocks)."""
     page = HOME.read_text(encoding="utf-8")
-    for name, block in (("top", top()), ("footer", footer())):
+    for name, block in (("top", top()), ("footer", footer()), ("ahead", AHEAD)):
         pattern = re.compile(rf"(<!-- gen:{name} -->).*?(<!-- /gen:{name} -->)", re.S)
         assert pattern.search(page), f"marker gen:{name} is missing from site/index.html"
         page = pattern.sub(lambda m: f"{m.group(1)}\n{block}\n{m.group(2)}", page)
@@ -173,3 +182,20 @@ if __name__ == "__main__":
     fill_home()
     fill_demo()
     print("filled the top bar and footer of site/index.html and the top bar of the demo page")
+
+
+def refresh(page: str, prefix: str, active: str, old_home: str) -> str:
+    """A finished page with today's shared parts (fonts, stylesheet, top bar, footer, scripts) and its own content untouched.
+    old_home: the home page the finished one was built with, since its stylesheet is what gets replaced."""
+    styles = lambda text: re.search(r"<style>(.*?)</style>", text, re.S).group(1).replace("url(assets/", f"url({prefix}assets/")
+    home = HOME.read_text(encoding="utf-8")
+    before, after = styles(old_home), styles(home)
+    if before != after:
+        assert before in page, "this page was built with another stylesheet"
+        page = page.replace(before, after)
+    fonts = "\n".join(re.findall(r'<link rel="preload"[^>]+>', home)).replace('href="assets/', f'href="{prefix}assets/')
+    page = re.sub(r'<link rel="preconnect" href="https://fonts.googleapis.com">.*?rel="stylesheet">', lambda m: fonts, page, count=1, flags=re.S)
+    page = re.sub(r'<header class="top">.*?</header>', lambda m: top(prefix, active), page, count=1, flags=re.S)
+    page = re.sub(r"<footer>.*?</footer>", lambda m: footer(prefix), page, count=1, flags=re.S)
+    script = '<script defer src="/assets/navigation.js"></script>'
+    return re.sub(r'(<script type="speculationrules">.*?)?' + re.escape(script), lambda m: AHEAD + "\n" + script, page, count=1, flags=re.S)
