@@ -104,7 +104,7 @@ HOW_TO = {
                  "your voice on. Hold it for a moment before the vowel.",
     # one entry per sound of each language you teach
 }
-advice = HOW_TO[("en", sound.ipa)]
+advice = HOW_TO.get(("en", sound.ipa), "Listen to the model once more, then say the word slowly.")
 ```
 
 English has 40 sounds as Pronunciada counts them and the other languages have between 27 and
