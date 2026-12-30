@@ -179,6 +179,7 @@ def test_prosody_channel(tts, monkeypatch):
     monkeypatch.setenv("PRONUNCIADA_STRESS_REL", "0")
     monkeypatch.setenv("PRONUNCIADA_UNCERTAIN_WORD", "0")
     monkeypatch.setenv("PRONUNCIADA_JUDGE", "0")            # the judge is averaged in last (tests/test_judge.py)
+    monkeypatch.setattr("pronunciada.mismatch.half_said", lambda llr_del: 0.0)      # an English voice says half of 你好
     for lang, text in (("en", TEXT), ("zh", "你好")):
         sc = pronunciada.Scorer(lang, threads=4)
         res = sc.score(tts("ni hao" if lang == "zh" else TEXT), text)

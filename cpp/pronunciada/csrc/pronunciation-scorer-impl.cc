@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
+#include <iterator>
+#include <numeric>
 #include <map>
 #include <stdexcept>
 #include <utility>
@@ -38,6 +40,7 @@ constexpr double kOverS = 0.11;
 constexpr double kOmittedMax = 0.49;  // the highest probability of an omitted word
 constexpr double kDecideAt = 0.5;     // pronunciada/scorer.py DECIDE_AT
 // pronunciada/mismatch.py MUCH, MUCH_FREE, MUCH_SLOPE
+constexpr double kNotSaid = 0.05;  // scorer.py NOT_SAID
 constexpr double kMuch = 3.0, kMuchFree = 10.0, kMuchSlope = 2.0;
 
 double NowMs() {
@@ -890,11 +893,14 @@ PronunciationResult PronunciationScorer::Impl::Score(const float *samples,
   }
   double ms_model = NowMs() - t0;
   Started st = Start(p, outs, target, strictness);
-  t0 = NowMs();
-  outs.clear();
-  for (const ModelRun &run : st.plan.runs) outs.push_back(model_->Forward(run, p.outputs));
-  ms_model += NowMs() - t0;
-  r = End(p, std::move(st), outs, target, strictness);
+  while (!st.plan.runs.empty()) {
+    t0 = NowMs();
+    outs.clear();
+    for (const ModelRun &run : st.plan.runs) outs.push_back(model_->Forward(run, p.outputs));
+    ms_model += NowMs() - t0;
+    ListenAgain(p, outs, target, &st);
+  }
+  r = End(p, std::move(st), target);
   r.ms_model = ms_model;
   return r;
 }
@@ -903,11 +909,7 @@ PronunciationResult PronunciationScorer::Impl::Finish(const Prepared &p,
                                                       const std::vector<ModelOutput> &outputs,
                                                       const Target &target,
                                                       float strictness) const {
-  Started st = Start(p, outputs, target, strictness);
-  st.words.clear();  // the first listen only
-  st.shifts = 0;
-  st.plan.runs.clear();
-  return End(p, std::move(st), {}, target, strictness);
+  return End(p, Start(p, outputs, target, strictness), target);  // the first listen only
 }
 
 PronunciationScorer::Started PronunciationScorer::Impl::Start(
@@ -933,6 +935,7 @@ PronunciationScorer::Started PronunciationScorer::Impl::Start(
   }
   double t1 = NowMs();
   if (judge_) ac.log_probs_model = ac.log_probs;
+  ac.evidence = std::make_shared<FirstEvidence>();
   if (has_adapter_) {
     adapter_.Apply(&ac.log_probs, ac.num_frames, ac.vocab);
     if (!ac.log_probs_alone.empty()) {
@@ -946,6 +949,7 @@ PronunciationScorer::Started PronunciationScorer::Impl::Start(
   if (!r.error.empty()) return st;
   ReadAnotherWay(p, target, strictness, &st);
   r.ms_adapter = t2 - t1;
+  ChooseWords(target, &st);
   PlanAgain(p, target, &st);
   return st;
 }
@@ -954,7 +958,8 @@ PronunciationScorer::Started PronunciationScorer::Impl::Start(
 // apart and the model works on pairs of them, so where a recording begins
 // decides which slice of a sound each pair covers, and a word that is hard to
 // judge can change a lot with it. Such a word is heard again with the pairs a
-// third earlier and later, only the part of the recording around it.
+// third later and, unless that agrees with the first listen, once more with the
+// pairs a third earlier, only the part of the recording around it.
 static const int32_t kAgainRow = 320;
 static const int32_t kAgainShifts[] = {213, -213};
 static const double kAgainLow = 0.02, kAgainHigh = 0.8;
@@ -965,16 +970,19 @@ static const double kAgainFullLow = 0.04, kAgainFullHigh = 0.7;
 // one of them
 static const int32_t kAgainBlock = 8;
 static const int32_t kAgainKeep = 10, kAgainContext = 40;
+// log-odds between the first two listens below which a word needs no third one
+static const double kAgainAgree = 0.5;
 
-void PronunciationScorer::Impl::PlanAgain(const Prepared &p, const Target &target,
-                                          Started *st) const {
+static double AgainLogit(double x) {
+  x = Clip(x, 1e-4, 1 - 1e-4);
+  return std::log(x / (1 - x));
+}
+
+void PronunciationScorer::Impl::ChooseWords(const Target &target, Started *st) const {
   const char *off = std::getenv("PRONUNCIADA_AGAIN");
   PronunciationResult r = st->half;
   Settle(target, r.words[0].prob, &r);
   if ((off && std::string(off) == "0") || !r.parts.judged || r.parts.not_heard) return;
-  int32_t rows = st->acoustic.num_frames;
-  const float *wav = p.samples.data();
-  int32_t n = static_cast<int32_t>(p.samples.size());
   for (int32_t k = 0; k != static_cast<int32_t>(r.words.size()); ++k) {
     const WordScore &w = r.words[k];
     if (!(w.prob > kAgainLow && w.prob < kAgainHigh)) continue;
@@ -983,7 +991,18 @@ void PronunciationScorer::Impl::PlanAgain(const Prepared &p, const Target &targe
     if (read) continue;
     st->words.push_back(k);
   }
-  if (st->words.empty()) return;
+}
+
+void PronunciationScorer::Impl::PlanAgain(const Prepared &p, const Target &target,
+                                          Started *st) const {
+  st->plan.runs.clear();
+  st->spans.clear();
+  if (st->words.empty() || st->heard.size() == std::size(kAgainShifts)) return;
+  const PronunciationResult &r = st->half;
+  const int32_t shift = kAgainShifts[st->heard.size()];
+  int32_t rows = st->acoustic.num_frames;
+  const float *wav = p.samples.data();
+  int32_t n = static_cast<int32_t>(p.samples.size());
   int32_t before = 0, after = 0;
   EdgePad(wav, n, pad_, &before, &after);
   int32_t lead = before;
@@ -997,6 +1016,7 @@ void PronunciationScorer::Impl::PlanAgain(const Prepared &p, const Target &targe
     for (std::vector<float> &h : heads) {
       h.resize(h.size() + static_cast<size_t>(gap - before) * kAgainRow, 0.0f);
     }
+    st->whole = true;
     st->spans.emplace_back(0, rows);
   } else {
     heads.emplace_back();
@@ -1024,34 +1044,27 @@ void PronunciationScorer::Impl::PlanAgain(const Prepared &p, const Target &targe
                             [](const std::pair<int32_t, int32_t> &x) { return x.second <= x.first; }),
              sp.end());
   }
-  if (st->spans.empty()) {
-    st->words.clear();
-    return;
-  }
   int32_t all = (n + kAgainRow - 1) / kAgainRow;
   st->heads = static_cast<int32_t>(heads.size());
-  for (int32_t shift : kAgainShifts) {
-    ++st->shifts;
-    for (const auto &span : st->spans) {
-      int32_t first = std::max(0, span.first - kAgainContext);
-      if (first > 0) first = std::max(0, first - (first + lead) % kAgainBlock);
-      int32_t last = std::min(all, span.second + kAgainContext);
-      int32_t k = first == 0 ? before : 0;  // rows of silence around the recording
-      int32_t m = last == all ? after : 0;
-      int32_t lo = (first - k) * kAgainRow - shift;
-      int32_t hi = (last + m) * kAgainRow + kAgainRow / 2 - shift;
-      std::vector<float> x(hi - lo, 0.0f);
-      int32_t s = std::max(lo, 0), e = std::min(hi, n);
-      if (e > s) std::copy(wav + s, wav + e, x.begin() + (s - lo));
-      for (const std::vector<float> &h : heads) {
-        std::vector<float> y(h);
-        y.insert(y.end(), x.begin(), x.end());
-        ModelRun run;
-        run.skip = span.first - first + k + static_cast<int32_t>(h.size()) / kAgainRow;
-        run.keep = span.second - span.first;
-        run.features = ComputeFbank(y.data(), static_cast<int32_t>(y.size()), &run.num_fbank);
-        st->plan.runs.push_back(std::move(run));
-      }
+  for (const auto &span : st->spans) {
+    int32_t first = std::max(0, span.first - kAgainContext);
+    if (first > 0) first = std::max(0, first - (first + lead) % kAgainBlock);
+    int32_t last = std::min(all, span.second + kAgainContext);
+    int32_t k = first == 0 ? before : 0;  // rows of silence around the recording
+    int32_t m = last == all ? after : 0;
+    int32_t lo = (first - k) * kAgainRow - shift;
+    int32_t hi = (last + m) * kAgainRow + kAgainRow / 2 - shift;
+    std::vector<float> x(hi - lo, 0.0f);
+    int32_t s = std::max(lo, 0), e = std::min(hi, n);
+    if (e > s) std::copy(wav + s, wav + e, x.begin() + (s - lo));
+    for (const std::vector<float> &h : heads) {
+      std::vector<float> y(h);
+      y.insert(y.end(), x.begin(), x.end());
+      ModelRun run;
+      run.skip = span.first - first + k + static_cast<int32_t>(h.size()) / kAgainRow;
+      run.keep = span.second - span.first;
+      run.features = ComputeFbank(y.data(), static_cast<int32_t>(y.size()), &run.num_fbank);
+      st->plan.runs.push_back(std::move(run));
     }
   }
 }
@@ -1063,67 +1076,85 @@ struct AgainStep {
   std::vector<double> sounds, syllables, syllable_tones;
 };
 
-static double AgainLogit(double x) {
-  x = Clip(x, 1e-4, 1 - 1e-4);
-  return std::log(x / (1 - x));
-}
-
 static void Move(double *p, double step) {
   if (*p < 0 || step != step) return;
   *p = Clip(Sigmoid(AgainLogit(*p) + step), 1e-4, 1 - 1e-4);
 }
 
-PronunciationResult PronunciationScorer::Impl::End(const Prepared &p, Started st,
-                                                   const std::vector<ModelOutput> &more,
-                                                   const Target &target,
-                                                   float /*strictness: as in Start*/) const {
-  if (!st.result.error.empty()) return std::move(st.result);
-  if (more.size() != st.plan.runs.size()) {
-    PronunciationResult r;
-    r.error = "End needs one model output per planned run";
-    return r;
+void PronunciationScorer::Impl::ListenAgain(const Prepared &p,
+                                            const std::vector<ModelOutput> &outputs,
+                                            const Target &target, Started *st) const {
+  if (!st->result.error.empty() || st->plan.runs.empty()) return;
+  if (outputs.size() != st->plan.runs.size()) {
+    st->result = PronunciationResult();
+    st->result.error = "ListenAgain needs one model output per planned run";
+    st->plan.runs.clear();
+    return;
   }
-  std::vector<PronunciationResult> heard;
+  AcousticOutput ac = st->acoustic;
+  ac.again = true;
+  ac.log_probs_alone.clear();
+  ac.log_probs = ac.log_probs_model;
   size_t at = 0;
-  for (int32_t q = 0; q != st.shifts; ++q) {
-    AcousticOutput ac = st.acoustic;
-    ac.again = true;
-    ac.log_probs_alone.clear();
-    ac.log_probs = ac.log_probs_model;
-    for (const auto &span : st.spans) {
-      ModelPlan plan;
-      std::vector<ModelOutput> outs;
-      for (int32_t h = 0; h != st.heads; ++h, ++at) {
-        ModelRun run;
-        run.skip = st.plan.runs[at].skip;
-        run.keep = st.plan.runs[at].keep;
-        plan.runs.push_back(std::move(run));
-        outs.push_back(more[at]);
-      }
-      AcousticOutput part = AcousticModel::Combine(plan, outs);
-      std::copy(part.log_probs.begin(), part.log_probs.end(),
-                ac.log_probs.begin() + static_cast<size_t>(span.first) * ac.vocab);
-      for (const auto &kv : part.layers) {
-        std::copy(kv.second.begin(), kv.second.end(),
-                  ac.layers.at(kv.first).begin() +
-                      static_cast<size_t>(span.first) * ac.layer_dim.at(kv.first));
-      }
+  for (const auto &span : st->spans) {
+    ModelPlan plan;
+    std::vector<ModelOutput> outs;
+    for (int32_t h = 0; h != st->heads; ++h, ++at) {
+      ModelRun run;
+      run.skip = st->plan.runs[at].skip;
+      run.keep = st->plan.runs[at].keep;
+      plan.runs.push_back(std::move(run));
+      outs.push_back(outputs[at]);
     }
-    ac.log_probs_model = ac.log_probs;
-    if (has_adapter_) adapter_.Apply(&ac.log_probs, ac.num_frames, ac.vocab);
-    Pass x = EvaluateRows(p, ac, target, kDecideAt, true);
-    if (!x.half.error.empty()) return std::move(x.half);
-    Settle(target, x.half.words[0].prob, &x.half);
-    heard.push_back(std::move(x.half));
+    AcousticOutput part = AcousticModel::Combine(plan, outs);
+    std::copy(part.log_probs.begin(), part.log_probs.end(),
+              ac.log_probs.begin() + static_cast<size_t>(span.first) * ac.vocab);
+    for (const auto &kv : part.layers) {
+      std::copy(kv.second.begin(), kv.second.end(),
+                ac.layers.at(kv.first).begin() +
+                    static_cast<size_t>(span.first) * ac.layer_dim.at(kv.first));
+    }
   }
+  if (!st->whole) ac.changed = st->spans;
+  ac.log_probs_model = ac.log_probs;
+  if (has_adapter_) adapter_.Apply(&ac.log_probs, ac.num_frames, ac.vocab);
+  Pass x = EvaluateRows(p, ac, target, kDecideAt, true);
+  if (!x.half.error.empty()) {
+    st->result = std::move(x.half);
+    st->plan.runs.clear();
+    return;
+  }
+  Settle(target, x.half.words[0].prob, &x.half);
+  st->heard.push_back({std::move(x.half), st->words});
+  // the words that still need another listen
+  PronunciationResult first = st->half;
+  Settle(target, first.words[0].prob, &first);
+  const PronunciationResult &last = st->heard.back().result;
+  std::vector<int32_t> open;
+  for (int32_t k : st->words) {
+    if (std::abs(AgainLogit(last.words[k].prob) - AgainLogit(first.words[k].prob)) >= kAgainAgree) {
+      open.push_back(k);
+    }
+  }
+  st->words = std::move(open);
+  PlanAgain(p, target, st);
+}
+
+PronunciationResult PronunciationScorer::Impl::End(const Prepared &p, Started st,
+                                                   const Target &target) const {
+  if (!st.result.error.empty()) return std::move(st.result);
   Pass x;
   x.result = std::move(st.result);
   x.half = std::move(st.half);
-  if (!heard.empty()) {
+  if (!st.heard.empty()) {
     PronunciationResult first = x.half;
     Settle(target, first.words[0].prob, &first);
-    for (int32_t k : st.words) {
+    for (int32_t k : st.heard[0].words) {
       const WordScore &w = first.words[k];
+      std::vector<const PronunciationResult *> heard;
+      for (const Started::Heard &h : st.heard) {
+        if (std::count(h.words.begin(), h.words.end(), k)) heard.push_back(&h.result);
+      }
       // the change fades out towards the ends of the band
       const double share =
           Clip(std::min((w.prob - kAgainLow) / (kAgainFullLow - kAgainLow),
@@ -1133,8 +1164,8 @@ PronunciationResult PronunciationScorer::Impl::End(const Prepared &p, Started st
         double p0 = value(first);
         if (p0 < 0) return kNaN;
         double sum = AgainLogit(p0);
-        for (const PronunciationResult &h : heard) {
-          double v = value(h);
+        for (const PronunciationResult *h : heard) {
+          double v = value(*h);
           if (v < 0) return kNaN;
           sum += AgainLogit(v);
         }
@@ -1392,6 +1423,19 @@ static bool AudioIssue(const float *wav, int32_t n, int32_t n_syllables,
   return round4(static_cast<double>(n_sp) / nf) < 0.312 || speech_s < 0.3;
 }
 
+// Log-odds to take off a prompt of one word of which only the beginning or the
+// end was said: the first or the last third of its sounds has no trace in the
+// recording (pronunciada/mismatch.py half_said).
+static double HalfSaid(const std::vector<double> &llr_del) {
+  constexpr double kHalf = 2.5;
+  size_t n = llr_del.size();
+  if (n < 4) return 0.0;
+  size_t m = std::max<size_t>(2, (3 * n + 9) / 10);
+  double a = std::accumulate(llr_del.begin(), llr_del.begin() + m, 0.0) / m;
+  double b = std::accumulate(llr_del.end() - m, llr_del.end(), 0.0) / m;
+  return std::max(0.0, -kHalf - std::min(a, b));
+}
+
 // Edits per symbol of the text between the symbols heard and the text's, against
 // the best-fitting stretch of the recording (pronunciada/mismatch.py).
 static double Mismatch(const std::vector<FreeToken> &heard,
@@ -1464,7 +1508,12 @@ PronunciationScorer::Impl::Pass PronunciationScorer::Impl::Evaluate(
 
   // ---- evidence
   double t0 = NowMs();
-  Evidence ev = ScoreSlots(lp, T, V, slots, tokens_, false, insertion_);
+  const bool listened = acoustic && acoustic->again && !acoustic->changed.empty();
+  Evidence ev = listened ? Realign(acoustic->evidence->shown, acoustic->evidence->shown, lp, T, V,
+                                   slots, tokens_, acoustic->changed, insertion_)
+                         : ScoreSlots(lp, T, V, slots, tokens_, false, insertion_);
+  FirstEvidence *keep = acoustic && !second ? acoustic->evidence.get() : nullptr;
+  if (keep) keep->shown = ev;
   double t1 = NowMs();
   bool fits = ev.possible && ev.l_can > -1e5;
   if (!fits) {
@@ -2089,7 +2138,7 @@ PronunciationScorer::Impl::Pass PronunciationScorer::Impl::Evaluate(
   bool judged = judge_ && acoustic && !acoustic->log_probs_model.empty() && have_track && fits &&
                 !not_heard &&
                 judge_->Run(acoustic->log_probs_model.data(), T, V, target, slots, ctx, track,
-                            *acoustic, dur, &jd);
+                            *acoustic, dur, &jd, keep ? &keep->model : nullptr);
 
   if (not_heard) {
     r.warnings.push_back("none of the text's sounds was heard (noise or "
@@ -2122,6 +2171,11 @@ PronunciationScorer::Impl::Pass PronunciationScorer::Impl::Evaluate(
       r.warnings.push_back("the recording holds much more speech than this text");
       other_sentence += much;
       other_word += much;
+    }
+    if (target.words.size() == 1) {
+      double half = HalfSaid(tab.num.at("llr_del"));
+      other_sentence += half;
+      other_word += half;
     }
   }
   // the time after which the speech model hears no sound any more
@@ -2578,7 +2632,10 @@ void PronunciationScorer::Impl::Sentence(const Target &target, double lone_prob,
       ++parts;
     }
     r.prob = judge_->Sentence(r.prob, sum / parts);
-  } else if (nw > 1 && ShortPrompt(target)) {
+  }
+  bool unsaid = !had.judged;  // a word that was not said, for the second network
+  for (const auto &w : r.words) unsaid = unsaid || w.omitted || w.prob < kNotSaid;
+  if (nw > 1 && unsaid && ShortPrompt(target)) {
     // A short phrase: the probability may not exceed the geometric mean of the
     // word probabilities (scorer.py _short_phrase).
     double sum = 0.0;

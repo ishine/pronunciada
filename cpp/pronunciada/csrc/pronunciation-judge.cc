@@ -93,7 +93,7 @@ class Judge::Impl {
   bool Run(const float *lp, int32_t T, int32_t V, const Target &target,
            const std::vector<Slot> &slots, const FeatureContext &ctx,
            const PitchTrack &track, const AcousticOutput &ac, double dur,
-           Result *r) const {
+           Result *r, Evidence *keep) const {
     int64_t n = static_cast<int64_t>(target.sounds.size());
     int64_t nw = static_cast<int64_t>(target.words.size());
     if (n == 0 || T < 2) return false;
@@ -108,7 +108,11 @@ class Judge::Impl {
       dim += D.back();
     }
     // the alignment on the model's own output, before the language adapter
-    Evidence ev = ScoreSlots(lp, T, V, slots, *ctx.tokens);
+    Evidence ev = !ac.changed.empty()
+                      ? Realign(ac.evidence->model, ac.evidence->shown, lp, T, V, slots,
+                                *ctx.tokens, ac.changed)
+                      : ScoreSlots(lp, T, V, slots, *ctx.tokens);
+    if (keep) *keep = ev;
     Table tab = PhoneTable(lp, T, V, target, ev, ctx, dur);
 
     std::vector<float> enc(static_cast<size_t>(T) * dim);
@@ -262,8 +266,8 @@ const std::vector<std::string> &Judge::LayerOutputs() const { return impl_->laye
 bool Judge::Run(const float *lp, int32_t T, int32_t V, const Target &target,
                 const std::vector<Slot> &slots, const FeatureContext &ctx,
                 const PitchTrack &track, const AcousticOutput &acoustic,
-                double dur, Result *result) const {
-  return impl_->Run(lp, T, V, target, slots, ctx, track, acoustic, dur, result);
+                double dur, Result *result, Evidence *keep) const {
+  return impl_->Run(lp, T, V, target, slots, ctx, track, acoustic, dur, result, keep);
 }
 
 double Judge::SoundShift() const { return impl_->sound_; }

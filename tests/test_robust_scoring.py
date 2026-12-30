@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from test_samples import NAMES, SAMPLES, _sample, _scorer
 
+import pronunciada
 from pronunciada.audio import SAMPLE_RATE, load_audio, loud_level, speech_frames
 
 pytestmark = pytest.mark.skipif(not SAMPLES.is_dir(), reason="needs the sample clips")
@@ -157,3 +158,42 @@ def test_ordinary_recordings_keep_their_95th_percentile():
     assert loud_level(db) == np.percentile(db, 95)
     x = [loud_level(np.concatenate([np.full(k, -70.0), np.linspace(-30, -18, 25)])) for k in range(100, 2000, 20)]
     assert max(abs(a - b) for a, b in zip(x, x[1:])) < 5 and min(x) > -30       # no jump, and never the level of the silence
+
+
+# ---------------------------------------------------------------------------- half a word, and a phrase with a word left out
+
+def test_only_a_half_said_word_loses_points():
+    from pronunciada.mismatch import half_said
+
+    assert half_said([5, 4, -6, 3, 5, 4]) == 0                        # one sound left out in the middle
+    assert half_said([4, 5, 3, 4, -7, -8]) == pytest.approx(5)        # the end was not said
+    assert half_said([-7, -8, 3, 4, 4, 5]) == pytest.approx(5)        # nor the beginning
+    assert half_said([-9, -9, 4]) == 0                                # too short to tell
+
+
+@pytest.mark.model
+def test_the_first_half_of_a_word_fails(tts):
+    sc = pronunciada.Scorer("en", threads=1)
+    wav = tts("Unbelievable")
+    whole = sc.score(wav, "Unbelievable")
+    assert whole.prob >= 0.5
+    a, b = whole.words[0].phones[0].start, whole.words[0].phones[-1].end
+    half = sc.score(wav[: int((a + 0.45 * (b - a)) * R)], "Unbelievable")
+    assert half.prob < 0.5
+
+
+@pytest.mark.model
+@pytest.mark.parametrize("text", ["thank you elephant", "elephant thank you"])
+def test_a_short_phrase_with_a_word_left_out_does_not_pass(tts, text):
+    sc = pronunciada.Scorer("en", threads=1)
+    assert sc.score(tts("elephant"), text).prob < 0.5 <= sc.score(tts(text), text).prob
+
+
+@pytest.mark.parametrize("name", [n for n in NAMES if n.startswith("en-learner")])
+def test_where_the_recording_begins_hardly_matters(name):
+    """Issue 27. Without the second listen a word of the first recording moves by 0.46."""
+    lang, text, path = _sample(name)
+    wav = load_audio(path)
+    probs = np.array([[w.prob for w in _scorer(lang).score(np.pad(wav, (R // 2 + k, R // 2 + 640 - k)), text).words]
+                      for k in range(0, 640, 80)])
+    assert (probs.max(0) - probs.min(0)).max() < 0.25

@@ -43,11 +43,12 @@ class Judge {
   const std::vector<std::string> &LayerOutputs() const;
 
   // lp: [T][V] log-posteriors before the adapter; ctx: as for the scorer's
-  // own feature table. False when there is nothing to judge.
+  // own feature table. keep: takes the alignment, for a further listen. False
+  // when there is nothing to judge.
   bool Run(const float *lp, int32_t T, int32_t V, const Target &target,
            const std::vector<Slot> &slots, const FeatureContext &ctx,
            const PitchTrack &track, const AcousticOutput &acoustic, double dur,
-           Result *result) const;
+           Result *result, Evidence *keep = nullptr) const;
 
   // What is taken off the log-odds of a sound, of a tone, and of a word.
   double SoundShift() const;

@@ -6,6 +6,7 @@
 #define PRONUNCIADA_CSRC_PRONUNCIATION_ALIGNER_H_
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "pronunciada/csrc/pronunciation-lattice.h"
@@ -57,6 +58,22 @@ Evidence ScoreSlots(const float *lp, int32_t num_frames, int32_t vocab,
                     const std::vector<Slot> &slots,
                     const std::vector<std::string> &tokens, bool exact = false,
                     bool insertion = false);
+
+// `old`, the evidence of ScoreSlots, after only the rows [first, second) in
+// `where` of the output changed (pronunciada/align.py realign): the sounds in
+// these rows are aligned again, together with a few on each side, in the rows
+// they have in `at`.
+Evidence Realign(const Evidence &old, const Evidence &at, const float *lp,
+                 int32_t num_frames, int32_t vocab, const std::vector<Slot> &slots,
+                 const std::vector<std::string> &tokens,
+                 const std::vector<std::pair<int32_t, int32_t>> &where,
+                 bool insertion = false);
+
+// What a first pass over a recording found, for the further listens.
+struct FirstEvidence {
+  Evidence shown;  // on the output after the language adapter
+  Evidence model;  // on the model's own output, for the second network
+};
 
 }  // namespace pronunciada
 

@@ -6,13 +6,16 @@ Each release has full notes, with the measurements behind every change, on the
 ## Unreleased
 
 - The same recording with a little more or less silence in front gets nearly the same score
-  ([issue 27](https://github.com/moglearn/pronunciada/issues/27)). A word the first listen is unsure about is heard twice more from
-  slightly different starting points, and the three are averaged. The first word of the reported recording scored anywhere from 0.10 to
-  0.99 depending on where the clip began, and now stays between 0.68 and 0.98. A sentence with such a word takes longer;
-  `PRONUNCIADA_AGAIN=0` turns the second listen off.
+  ([issue 27](https://github.com/moglearn/pronunciada/issues/27)). A word the first listen is unsure about is
+  heard again from a slightly different starting point, and a third time if the two disagree, and the results are averaged. The first
+  word of the reported recording scored anywhere from 0.10 to 0.99 depending on where the clip began, and now stays between
+  0.68 and 0.98. A sentence with such a word takes longer; `PRONUNCIADA_AGAIN=0` turns this off.
 - A reader who stops early keeps the scores of the words they said, and the rest are marked as not said. Before, the words before the
   stop could fail with them. A word marked `omitted` never has a passing score.
 - One word asked for and a whole sentence said fails, with a warning, where it could pass before.
+- Only the first or the last half of a word said no longer passes as the word. Of 928 recordings cut in the middle of the word, 8 %
+  still pass (31 % before), and one of 516 whole words fails that passed. German phrases of two or three words no longer pass
+  with one of the words left out.
 - The loudness and noise checks are no longer misled by long silence, digital zeros or a single loud bang.
 - Capitals, quotation marks, unusual spaces, dates, and numbers typed in different ways are read the same way in all 35 languages.
   So are 18TH, "George W. Bush" in Czech, Slovak and Polish, CO2, and a Japanese sentence that starts with a dash or a bullet.

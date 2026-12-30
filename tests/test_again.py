@@ -34,10 +34,44 @@ def test_the_listens_are_averaged_in_log_odds():
     assert first.words[1].tone_prob is None
 
 
+def test_a_third_listen_only_where_the_first_two_disagree():
+    assert A.unsettled(_res(0.5, 0.5, 0.5), _res(0.6, 0.9, 0.1), [0, 1, 2]) == [1, 2]
+    assert A.CONTEXT >= 40          # with 24 rows of context twice as many learner words pass or fail by where the clip begins
+    first = _res(0.5, 0.5)
+    A.apply(first.words, A.steps(first, [(_res(0.6, 0.9), [0, 1]), (_res(0.01, 0.9), [1])]))
+    assert first.words[0].prob == pytest.approx(1 / (1 + 1.5 ** -0.5))          # the listen that was not for it is left out
+    assert first.words[1].prob == pytest.approx(1 / (1 + 9 ** (-2 / 3)))
+
+
 def test_nearby_words_are_heard_together():
     ev = types.SimpleNamespace(slots=[types.SimpleNamespace(start_frame=a, end_frame=a + 5) for a in (20, 60, 400)])
     ref = types.SimpleNamespace(words=[types.SimpleNamespace(phones=(k, k + 1)) for k in range(3)])
     assert A.spans(ev, ref, [0, 1, 2], 410) == [(10, 75), (390, 410)]
+
+
+@pytest.mark.model
+def test_aligning_only_the_changed_rows_gives_the_same_evidence(tts):
+    """The sounds around a word that was heard again are aligned alone: as good as aligning the whole recording."""
+    from pronunciada.align import realign, score_references
+    from pronunciada.core import phones_for, reference_from_target
+
+    sc = pronunciada.Scorer("en", threads=1)
+    wav = tts("The quick brown fox jumps over the lazy dog")
+    ref = reference_from_target(phones_for("The quick brown fox jumps over the lazy dog", "en"))
+    lp = np.array(sc.am.posteriors_from_features(sc.am._features(wav)))
+    old = score_references([lp], ref, insertion=(True,))
+    for i in range(len(ref.words)):
+        a, b = A.spans(old[0], ref, [i], len(lp))[0]
+        new, _ = A.listen(sc.am, wav, a, b, A.SHIFTS[0], (0, 0))
+        x = lp.copy()
+        x[a:b] = new
+        part, whole = realign(old, [x], ref, [(a, b)], insertion=(True,))[0], score_references([x], ref, insertion=(True,))[0]
+        assert part.free_tokens == whole.free_tokens
+        for p, q in zip(part.slots, whole.slots):
+            assert (p.start_frame, p.end_frame) == (q.start_frame, q.end_frame)
+            assert p.llr_sub == pytest.approx(q.llr_sub, abs=0.5) and p.llr_del == pytest.approx(q.llr_del, abs=0.5)
+    same = realign(old, [lp], ref, [], insertion=(True,))[0]
+    assert [q.llr_sub for q in same.slots] == [q.llr_sub for q in old[0].slots]
 
 
 @pytest.mark.model

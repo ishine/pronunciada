@@ -59,8 +59,9 @@ class PronunciationScorer::Impl {
   Started Start(const Prepared &prepared, const std::vector<ModelOutput> &outputs,
                 const Target &target, float strictness) const;
   PronunciationResult End(const Prepared &prepared, Started started,
-                          const std::vector<ModelOutput> &more, const Target &target,
-                          float strictness) const;
+                          const Target &target) const;
+  void ListenAgain(const Prepared &prepared, const std::vector<ModelOutput> &outputs,
+                   const Target &target, Started *started) const;
 
   // Ready posteriors, without the audio.
   PronunciationResult ScorePosteriors(const float *lp, int32_t num_frames,
@@ -88,7 +89,9 @@ class PronunciationScorer::Impl {
   // Words of a first pass that are said as another of their readings.
   void ReadAnotherWay(const Prepared &p, const Target &target, float strictness,
                       Started *st) const;
-  // Which rows to hear again, and the model runs for it.
+  // The words to hear again.
+  void ChooseWords(const Target &target, Started *st) const;
+  // The rows to hear again for them next, and the model runs for it.
   void PlanAgain(const Prepared &p, const Target &target, Started *st) const;
   // The clip's own times, and the warnings about the recording.
   void Close(const Prepared &p, PronunciationResult *r) const;

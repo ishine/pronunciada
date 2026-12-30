@@ -202,8 +202,14 @@ void PronunciadaWasmSetOutput(void *h, int32_t k, const char *name,
 // again with silence around it, and doubtful words are heard again.
 int32_t PronunciadaWasmListenAgain(void *h, float strictness) {
   External *e = static_cast<External *>(h);
-  if (!e || e->started) return 0;
+  if (!e) return 0;
   try {
+    if (e->started) {
+      if (e->first.plan.runs.empty()) return 0;
+      e->scorer->ListenAgain(e->prepared, e->outputs, e->target, &e->first);
+      e->outputs.assign(e->first.plan.runs.size(), pronunciada::ModelOutput());
+      return static_cast<int32_t>(e->outputs.size());
+    }
     if (e->scorer->MakeRoom(e->outputs, e->target, &e->prepared)) {
       e->outputs.assign(e->prepared.plan.runs.size(), pronunciada::ModelOutput());
       return static_cast<int32_t>(e->outputs.size());
@@ -222,7 +228,7 @@ char *PronunciadaWasmFinish(void *h, float strictness) {
   if (!e) return CopyOut("{\"error\": \"no scorer\"}");
   try {
     pronunciada::PronunciationResult r =
-        e->started ? e->scorer->End(e->prepared, std::move(e->first), e->outputs, e->target, strictness)
+        e->started ? e->scorer->End(e->prepared, std::move(e->first), e->target)
                    : e->scorer->Finish(e->prepared, e->outputs, e->target, strictness);
     e->started = false;
     e->first = pronunciada::PronunciationScorer::Started();

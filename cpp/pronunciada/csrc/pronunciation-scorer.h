@@ -219,8 +219,10 @@ class PronunciationScorer {
 
   /// The same with the second listen that Score() gives doubtful words
   /// (pronunciada/again.py). Start scores the recording and says in
-  /// `plan.runs` which further runs the model needs, most often none; End
-  /// takes their outputs, in the same order, and gives the final result.
+  /// `plan.runs` which further runs the model needs, most often none.
+  /// ListenAgain takes their outputs, in the same order, and plans the next
+  /// ones; call it until `plan.runs` is empty (at most twice). End gives the
+  /// final result.
   struct Started {
     // With an `error`, or: the first listen at the strictness of the call and
     // at 0.5, where the words to hear again are chosen. Not put together yet
@@ -234,15 +236,22 @@ class PronunciationScorer {
     std::vector<Read> read;
     AcousticOutput acoustic;
     ModelPlan plan;
-    std::vector<int32_t> words;                      // the doubtful words
-    std::vector<std::pair<int32_t, int32_t>> spans;  // rows heard again
-    int32_t shifts = 0, heads = 1;  // plan.runs: [shifts][spans][heads]
+    std::vector<int32_t> words;                      // the words heard next
+    std::vector<std::pair<int32_t, int32_t>> spans;  // their rows
+    int32_t heads = 1;                               // plan.runs: [spans][heads]
+    bool whole = false;                              // the whole recording is heard again
+    struct Heard {
+      PronunciationResult result;
+      std::vector<int32_t> words;
+    };
+    std::vector<Heard> heard;  // the further listens so far
   };
   Started Start(const Prepared &prepared, const std::vector<ModelOutput> &outputs,
                 const Target &target, float strictness = 0.5f) const;
+  void ListenAgain(const Prepared &prepared, const std::vector<ModelOutput> &outputs,
+                   const Target &target, Started *started) const;
   PronunciationResult End(const Prepared &prepared, Started started,
-                          const std::vector<ModelOutput> &more, const Target &target,
-                          float strictness = 0.5f) const;
+                          const Target &target) const;
 
   /// Scores ready frame log-posteriors (already adapted): [num_frames, 127]
   /// row-major. For tests and the parity check; no speech model is run.

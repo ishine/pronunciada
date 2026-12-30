@@ -8,9 +8,12 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace pronunciada {
+
+struct FirstEvidence;
 
 // How a tightly cut clip is padded with silence before the speech model
 // (pronunciada/audio.py edge_pad).
@@ -43,6 +46,10 @@ struct AcousticOutput {
   std::vector<float> log_probs_model;
   // a second listen to a recording in which something was heard already
   bool again = false;
+  // The first listen leaves its alignment here; a further one that changed only
+  // the rows in `changed` starts from it.
+  std::shared_ptr<FirstEvidence> evidence;
+  std::vector<std::pair<int32_t, int32_t>> changed;
   // extra graph outputs that were asked for: name -> [num_frames][dim]
   std::map<std::string, std::vector<float>> layers;
   std::map<std::string, int32_t> layer_dim;

@@ -841,4 +841,45 @@ Evidence ScoreSlots(const float *lp, int32_t T, int32_t V,
   return ev;
 }
 
+Evidence Realign(const Evidence &old, const Evidence &at, const float *lp,
+                 int32_t T, int32_t V, const std::vector<Slot> &slots,
+                 const std::vector<std::string> &tokens,
+                 const std::vector<std::pair<int32_t, int32_t>> &where,
+                 bool insertion) {
+  constexpr int32_t kNear = 3;  // sounds on each side that keep their old evidence
+  int32_t n = static_cast<int32_t>(slots.size());
+  Evidence ev = old;
+  ev.free_tokens = GreedyTokens(lp, T, V);
+  for (const auto &rows : where) {
+    int32_t first = -1, last = -1;
+    for (int32_t i = 0; i != n; ++i) {
+      if (at.slots[i].end_frame > rows.first && at.slots[i].start_frame < rows.second) {
+        if (first < 0) first = i;
+        last = i;
+      }
+    }
+    if (first < 0) continue;
+    int32_t lo = std::max(0, first - kNear), hi = std::min(n, last + 1 + kNear);
+    int32_t t0 = lo == 0 ? 0 : T, t1 = hi == n ? T : 0;
+    if (lo > 0) {
+      for (int32_t i = lo; i <= first; ++i) t0 = std::min(t0, at.slots[i].start_frame);
+    }
+    if (hi < n) {
+      for (int32_t i = last; i != hi; ++i) t1 = std::max(t1, at.slots[i].end_frame);
+    }
+    if (t1 <= t0) continue;
+    std::vector<Slot> part(slots.begin() + lo, slots.begin() + hi);
+    Evidence x = ScoreSlots(lp + static_cast<size_t>(t0) * V, t1 - t0, V, part, tokens,
+                            false, insertion);
+    if (!x.possible || x.l_can <= kLogFloor) continue;
+    for (int32_t i = first; i <= last; ++i) {
+      ev.slots[i] = x.slots[i - lo];
+      ev.slots[i].start_frame += t0;
+      ev.slots[i].end_frame += t0;
+      if (insertion && i + 1 < n && !ev.llr_ins.empty()) ev.llr_ins[i] = x.llr_ins[i - lo];
+    }
+  }
+  return ev;
+}
+
 }  // namespace pronunciada

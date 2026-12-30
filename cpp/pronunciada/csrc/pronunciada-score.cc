@@ -143,9 +143,14 @@ int RunJob(const pronunciada::PronunciationScorer &scorer, const Job &job,
           for (const auto &run : p.plan.runs) outs.push_back(g_external->Forward(run, p.outputs));
         }
         auto first = scorer.Start(p, outs, target, strictness);
-        outs.clear();
-        for (const auto &run : first.plan.runs) outs.push_back(g_external->Forward(run, p.outputs));
-        r = scorer.End(p, std::move(first), outs, target, strictness);
+        while (!first.plan.runs.empty()) {
+          outs.clear();
+          for (const auto &run : first.plan.runs) {
+            outs.push_back(g_external->Forward(run, p.outputs));
+          }
+          scorer.ListenAgain(p, outs, target, &first);
+        }
+        r = scorer.End(p, std::move(first), target);
       } else {
         r = scorer.Score(samples.data(), static_cast<int32_t>(samples.size()),
                          sample_rate, target, strictness);

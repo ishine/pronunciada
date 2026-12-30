@@ -259,12 +259,23 @@ PronunciationScorer::Started PronunciationScorer::Start(const Prepared &prepared
   return bad;
 }
 
-PronunciationResult PronunciationScorer::End(const Prepared &prepared, Started started,
-                                             const std::vector<ModelOutput> &more,
-                                             const Target &target, float strictness) const {
-  return Guarded<PronunciationResult>([&] {
-    return impl_->End(prepared, std::move(started), more, target, strictness);
+void PronunciationScorer::ListenAgain(const Prepared &prepared,
+                                      const std::vector<ModelOutput> &outputs,
+                                      const Target &target, Started *started) const {
+  PronunciationResult r = Guarded<PronunciationResult>([&] {
+    impl_->ListenAgain(prepared, outputs, target, started);
+    return PronunciationResult();
   });
+  if (!r.error.empty()) {
+    *started = Started();
+    started->result = r;
+  }
+}
+
+PronunciationResult PronunciationScorer::End(const Prepared &prepared, Started started,
+                                             const Target &target) const {
+  return Guarded<PronunciationResult>(
+      [&] { return impl_->End(prepared, std::move(started), target); });
 }
 
 PronunciationResult PronunciationScorer::ScorePosteriors(
