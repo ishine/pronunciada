@@ -1,0 +1,71 @@
+name: npm
+
+# Publishing a GitHub release builds the browser package and publishes it to npm through trusted publishing (no token is
+# stored anywhere). One-time setup on npmjs.com, package pronunciada, Settings, Trusted publisher: GitHub Actions,
+# organization "moglearn", repository "pronunciada", workflow "npm.yml", environment "npm".
+#
+# The language files have to be on Hugging Face before (cpp/npm/index.mjs, FILES): the check below stops the run otherwise.
+# A manual run builds and checks, and publishes only when asked to.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish this version to npm
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Emscripten
+        run: |
+          git clone --quiet --depth 1 --branch 4.0.23 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          cd "$RUNNER_TEMP/emsdk" && ./emsdk install 4.0.23 && ./emsdk activate 4.0.23
+      - name: Build the module
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          ./cpp/build-wasm-simd.sh
+      - run: npm pack
+        working-directory: cpp/npm
+      - name: The package scores like Python, and its language files are online
+        run: |
+          pip install -e . onnx
+          python cpp/npm/test/like_python.py --published
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm
+          path: cpp/npm/pronunciada-*.tgz
+
+  publish:
+    if: github.event_name == 'release' || inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: |
+          v=$(tar -xOzf pronunciada-*.tgz package/package.json | node -p "JSON.parse(require('fs').readFileSync(0)).version")
+          npm view "pronunciada@$v" version | grep -q . && echo "$v is there already" && exit 0  # so that a second try works
+          npm publish ./pronunciada-*.tgz --access public
