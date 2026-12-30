@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import html
 import json
+import math
 import re
 
 from common import ROOT
@@ -46,7 +47,7 @@ def stats() -> str:
     total, better, same = (sum(r[k] for r in rows) for k in (1, 2, 3))
     quiet = ROOT / "results/tables/learner_benchmark_cost/2026-12-30/pronunciada-q4__t6.json"       # the benchmark page's own timing
     q = json.loads(quiet.read_text(encoding="utf-8"))
-    size = round(sum(w["mb"] for w in q["weight_files"] if w["file"] in SPEECH))
+    size = math.ceil(sum(w["mb"] for w in q["weight_files"] if w["file"] in SPEECH))      # rounded up: the browser's single file is 30.8 MB, and the title says 31
     st = system_tally()
     wins, losses = sum(r[2] for r in st), sum(r[4] for r in st)
     cells = [
