@@ -209,8 +209,8 @@ def swaps(L):
           "system's natural cut-off (0.6 / 60), lower is better (each system at its own cut-off, so this column is "
           "not a matched comparison; the hit@5 % column is). Cells: Pronunciada / Azure; the verdict is the paired "
           "utterance bootstrap on the records both systems scored (two-sided p in brackets). Source: "
-          "`bench/eval_languages.py --steps swap` → `swap_ours_vs_azure.json`. Pronunciada's side was scored again on 24 December 2026 with "
-          "version 1.5.0 (all ten languages, Azure from its cached answers).", "",
+          "`bench/eval_languages.py --steps swap` → `swap_ours_vs_azure.json`. Pronunciada's side was scored again on 30 December 2026 with "
+          "the version after 2.0.0 (all ten languages, Azure from its cached answers).", "",
           "| lang | far AUC | near AUC | near hit@5 % | far right word | native FA (< 0.6) |", "|---|---|---|---|---|---|"]
     keys = (("swap_far:auc", "far AUC", True), ("swap_near:auc", "near AUC", True),
             ("swap_near:hit@5%FA", "near hit@5 %", True), ("swap_far:right_word", "far right word", True),
@@ -382,7 +382,7 @@ def speed(L):
                         f"{a['latency']['median_s']:.2f} s ({a['latency']['mean_audio_s']:.1f} s) |")
     if rows:
         L += ["", "Longer clips next to Azure (not a controlled comparison: different clip sets of similar length; ours = "
-              "FLEURS test, one process with 1 thread, nothing else running; Azure = REST round trip to westus incl. upload, "
+              "60 recordings of the FLEURS test per language, one process with 1 thread, nothing else running; Azure = REST round trip to westus incl. upload, "
               "fleurs-swap clips):", "", "| lang | Pronunciada median (median audio) | Azure median (mean audio) |",
               "|---|---|---|"] + rows
     L += ["", "What runs where: everything runs on the device (numpy + ONNX Runtime, no network after the first "

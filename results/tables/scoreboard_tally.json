@@ -183,7 +183,7 @@
   "area": "swap benchmark",
   "lang": "zh",
   "measure": "native false alarms",
-  "cat": "level"
+  "cat": "ahead (not significant)"
  },
  {
   "area": "swap benchmark",
@@ -237,7 +237,7 @@
   "area": "swap benchmark",
   "lang": "es",
   "measure": "far right word",
-  "cat": "ahead (significant)"
+  "cat": "ahead (not significant)"
  },
  {
   "area": "swap benchmark",
@@ -297,7 +297,7 @@
   "area": "swap benchmark",
   "lang": "de",
   "measure": "far right word",
-  "cat": "ahead (significant)"
+  "cat": "ahead (not significant)"
  },
  {
   "area": "swap benchmark",
@@ -363,7 +363,7 @@
   "area": "swap benchmark",
   "lang": "pt",
   "measure": "native false alarms",
-  "cat": "ahead (not significant)"
+  "cat": "ahead (significant)"
  },
  {
   "area": "swap benchmark",

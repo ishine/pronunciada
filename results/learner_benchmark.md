@@ -19,6 +19,23 @@ with `--only chivox` (Chivox) and `--only toneperfect` (TonePerfect). Generated 
 system, intervals and paired differences), `learner_benchmark_sample.json` / `_sample_tables.md`,
 `learner_benchmark_systems.json`, `learner_benchmark_cost/`.
 
+## Added on 30 December 2026: the version after 2.0.0
+
+Doubtful words are heard twice, and text that was not read is found ([second_listen.md](second_listen.md)). Every row of `pronunciada-q4` was
+scored again. The outputs of the other systems are the ones from before.
+
+**Across all tables:** of the 163 comparisons with the five other systems, 122 are significantly better, 41 level and none
+significantly worse (119, 44 and 0 in 2.0.0).
+
+| system | better / level / worse in 2.0.0 | now |
+|---|---:|---:|
+| OpenPronounce | 37 / 21 / 0 | 38 / 20 / 0 |
+| OpenPronounce distilled | 16 / 11 / 0 | 17 / 10 / 0 |
+| Azure | 22 / 7 / 0 | 23 / 6 / 0 |
+| TonePerfect | 18 / 1 / 0 | 18 / 1 / 0 |
+| Chivox | 17 / 1 / 0 | 17 / 1 / 0 |
+| Lingolix | 9 / 3 / 0 | 9 / 3 / 0 |
+
 ## Added on 28 December 2026: Pronunciada on Ciada
 
 Pronunciada now listens with Ciada and an add-on of 20 MB in place of the 52 MB model ([addon.md](addon.md)). Every row of
