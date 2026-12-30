@@ -27,6 +27,12 @@ def _t(frame) -> float:
     return round(float(frame) * FRAME + T0, 3)
 
 
+def _own(c, frame) -> float:
+    """The time of a frame in the recording itself: silence may have been added around it."""
+    lead, seconds = c.get("edge") or (0.0, float("inf"))
+    return round(min(max(_t(frame) - lead, 0.0), seconds), 3)
+
+
 def word_spans(c) -> list[tuple[int, int] | None]:
     ref, ev = c["ref"], c["ev"]
     out = []
@@ -88,7 +94,7 @@ def extra_segments(c, join_frames: int = 10) -> list[dict]:
         if 0 <= nxt < len(ref.words):          # a restarted word: the next word's first sounds
             exp = "".join(p.ipa for p in ref.phones[ref.words[nxt].phones[0]:ref.words[nxt].phones[1]])
             restart = n_base >= 1 and len(heard) >= 1 and exp.startswith(heard[:2])
-        out.append({"start": _t(g["start_frame"]), "end": _t(g["end_frame"]), "heard_ipa": heard,
+        out.append({"start": _own(c, g["start_frame"]), "end": _own(c, g["end_frame"]), "heard_ipa": heard,
                     "n_sounds": n_base, "after_word": prev, "before_word": nxt, "restart": bool(restart)})
     return out
 
@@ -126,7 +132,7 @@ def delivery_inputs(c, pitch: bool = True) -> dict:
     P = []
     for a, b, i, j in pauses:
         wi, wj = int(word_of[i]), int(word_of[j])
-        P.append({"start": _t(a), "end": _t(b), "duration": round((b - a) * FRAME, 3), "after_word": wi,
+        P.append({"start": _own(c, a), "end": _own(c, b), "duration": round((b - a) * FRAME, 3), "after_word": wi,
                   "before_word": wj, "in_word": wi == wj,
                   "punctuation": None if wi == wj else punctuation_between(ref, wj - 1)})
     spans = word_spans(c)
@@ -135,7 +141,7 @@ def delivery_inputs(c, pitch: bool = True) -> dict:
         pk = punctuation_between(ref, k)
         if pk and spans[k] is not None and spans[k + 1] is not None:
             marks.append({"after_word": k, "kind": pk, "gap": round((spans[k + 1][0] - spans[k][1]) * FRAME, 3),
-                          "time": _t(spans[k][1])})
+                          "time": _own(c, spans[k][1])})
     dur = float(c["dur"]) if c.get("dur") else len(ev.slots and c["lpa"]) * FRAME
     pc = pacing(s, e, dur)
     return {"pauses": P, "marks": marks, "articulation_rate": pc["articulation_rate"],

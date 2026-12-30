@@ -365,6 +365,8 @@ def contrast(result, word_index: int, phone_index: int, against: str | None = No
         return {"expected": ref.phones[p0 + phone_index].ipa, "against": against, "prob": None, "margin": None, "named": False}
     ref = c["ref"]
     i = ref.words[at].phones[0] + phone_index
+    if 2 * len(ref.phones) > len(c["lpa"]):     # far more text than the recording can hold: nothing fits, and every sound would be tried for minutes
+        return {"expected": ref.phones[i].ipa, "against": against, "prob": None, "margin": None, "named": False}
     T = table(result)
     exp = T.names[i][0]
     if against is not None:

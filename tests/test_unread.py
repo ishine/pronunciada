@@ -169,3 +169,40 @@ def test_the_times_of_the_words_that_were_read(clean):
         assert [(w.start, w.end) for w in t.words[at : at + n]] == [(w.start, w.end) for w in own.words]
         assert not any(w.found for w in t.words[:at] + t.words[at + n :])
     assert not s.timings(wav, f"{MORE} {MORE}").fits
+
+
+def test_a_number_keeps_its_readings_when_a_part_of_the_text_was_not_read():
+    """They are kept beside the fields of the reference, by the place of the word."""
+    from pronunciada.text import get_g2p
+
+    ref = get_g2p("en")("Tomorrow it rains. It was 1995 then.")
+    skipped = 3
+    ref.word_alternatives = {1: ["a"], 5: ["b"], 6: ["c"]}
+    now = U.part(ref, [i >= skipped for i in range(len(ref.words))])
+    assert now.word_alternatives == {2: ["b"], 3: ["c"]} and ref.word_alternatives == {1: ["a"], 5: ["b"], 6: ["c"]}
+
+
+def test_the_times_of_other_speech_are_those_of_the_recording():
+    """Silence may be added around the recording before it is heard."""
+    from pronunciada import delivery_coach as D
+
+    assert D._own({"edge": None}, 100) == D._t(100)
+    assert D._own({"edge": (1.5, 3.0)}, 100) == round(D._t(100) - 1.5, 3)
+    assert D._own({"edge": (5.0, 3.0)}, 100) == 0.0 and D._own({"edge": (0.0, 1.0)}, 100) == 1.0
+
+
+@pytest.mark.model
+def test_score_and_timings_agree_on_what_was_said(clean):
+    scorer, wav, text = clean
+    first = scorer.score(wav, text)
+    stop = int((first.words[len(first.words) // 2].end + 0.03) * 16000)
+    for clip in (wav, wav[:stop]):
+        scored, timed = scorer.score(clip, text), scorer.timings(clip, text)
+        assert [w.omitted for w in scored.words] == [not w.found for w in timed.words]
+
+
+@pytest.mark.model
+def test_a_text_far_too_long_has_no_contrasts(clean):
+    scorer, wav, text = clean
+    result = scorer.score(wav[:16000], " ".join([text] * 8))
+    assert result.contrast(3, 0)["prob"] is None

@@ -110,7 +110,7 @@ def dates(toks: list[Tok], text: str, months: tuple[str, ...]) -> list[Tok]:
         if k is None or not (0 < day < 32 and 0 < month < 13):
             continue
         end = next((j for j in range(k, len(toks)) if toks[j].span[1] >= m.end()), k)
-        toks[k:end + 1] = [Tok(str(day), m.span(1), "num", "", str(day)), Tok(months[month - 1], m.span(2), "word", "month"),
+        toks[k:end + 1] = [Tok(m[1], m.span(1), "num", "", str(day)), Tok(months[month - 1], m.span(2), "word", "month"),
                            Tok(m[3], m.span(3), "num", "", m[3])]
     return toks
 

@@ -5,6 +5,7 @@
 #include "pronunciada/csrc/pronunciation-scorer-impl.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>  // NOLINT
 #include <cmath>
 #include <cstdlib>
@@ -13,6 +14,7 @@
 #include <numeric>
 #include <map>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "pronunciada/csrc/pronunciation-aligner.h"
@@ -1002,10 +1004,12 @@ static double AgainLogit(double x) {
 }
 
 void PronunciationScorer::Impl::ChooseWords(const Target &target, Started *st) const {
-  const char *off = std::getenv("PRONUNCIADA_AGAIN");
+  const char *set = std::getenv("PRONUNCIADA_AGAIN");
+  std::string off = set ? set : "";
+  for (char &c : off) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
   PronunciationResult r = st->half;
   Settle(target, r.words[0].prob, &r);
-  if ((off && std::string(off) == "0") || !r.parts.judged || r.parts.not_heard) return;
+  if (off == "0" || off == "off" || off == "false" || off == "no" || !r.parts.judged || r.parts.not_heard) return;
   for (int32_t k = 0; k != static_cast<int32_t>(r.words.size()); ++k) {
     const WordScore &w = r.words[k];
     if (!(w.prob > kAgainLow && w.prob < kAgainHigh)) continue;

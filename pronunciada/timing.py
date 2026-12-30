@@ -157,10 +157,10 @@ def _said(scorer, wav: np.ndarray, ref, dur: float, warnings: list):
         from . import quality as Q
 
         aq = Q.check(wav, len(ref.syllables), scorer.lang)
-    from .audio import edge_room
+    from .audio import SAMPLE_RATE, edge_room, room_for_unsaid
 
     clip, own = wav, aq
-    wav, _ = edge_room(wav)
+    wav, lead = edge_room(wav)
     lpa, _, emb = scorer._posteriors(wav, {})
     n_words = len(ref.words)
     read, alike = [True] * n_words, True
@@ -175,6 +175,12 @@ def _said(scorer, wav: np.ndarray, ref, dur: float, warnings: list):
                 warnings.append("the recording does not seem to be of this text")
             if aq is not None:
                 own = Q.check(clip, len(ref.syllables), scorer.lang)
+        room = room_for_unsaid(len(heard(emb.lp if emb else lpa)), sum(len(p.ipa) for p in ref.phones)) if len(ref.words) > 1 else 0
+        if room:                # as Scorer.score does it: room for the words that were not said, or they are laid over the others
+            quiet = np.zeros(room, np.float32)
+            wav, lead = np.concatenate([quiet, clip, quiet]), room / SAMPLE_RATE
+            dur = len(wav) / SAMPLE_RATE
+            lpa, _, emb = scorer._posteriors(wav, {})
     ev = score_reference(lpa, ref)
     if not np.isfinite(ev.L_can) or ev.L_can <= -1e5:
         warnings.append("the text is too long for the audio (the expected sounds cannot all fit)")
@@ -198,6 +204,14 @@ def _said(scorer, wav: np.ndarray, ref, dur: float, warnings: list):
                 for w in ref.words]
     else:
         said = [True] * len(ref.words)
+    if len(ref.words) > 1:      # a word laid into the silence that was added, or after the last sound that was heard, was not said
+        over, end = S._over(lpa), lead + len(clip) / SAMPLE_RATE
+        for i, w in enumerate(ref.words):
+            at = [(x.start_frame, x.end_frame) for x in ev.slots[w.phones[0]:w.phones[1]] if x.end_frame > x.start_frame]
+            if at:
+                a, b = (float(scorer.am.frame_to_time(t)) for t in (min(p for p, _ in at), max(q for _, q in at)))
+                if len(wav) != len(clip) and (a >= end - 0.03 or b <= lead + 0.03) or a >= over:
+                    said[i] = False
     said = iter(said)
     return alike, [on and next(said) for on in read], aq, read
 

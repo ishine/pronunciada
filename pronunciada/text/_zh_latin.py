@@ -50,5 +50,5 @@ def readings(text: str) -> list[tuple[int, int, list[Syl]]]:
         elif x.kind == "letters" and "&" not in x.word:
             if len(x.word) == 1 and not _AFTER.match(text, x.end) and not _BEFORE.search(text[:x.start]):
                 continue
-            out.append((x.start, x.end, [s for c in x.word if c != "-" for s in _syllables(c, LETTERS[c.upper()])]))
+            out.append((x.start, x.end, [s for c in x.word if c.upper() in LETTERS for s in _syllables(c, LETTERS[c.upper()])]))
     return out

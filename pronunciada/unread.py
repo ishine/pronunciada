@@ -136,7 +136,12 @@ def part(ref: Reference, said: Sequence[bool]) -> Reference:
         for x in ref.phones[slice(*w.phones)]:
             phones.append(replace(x, word=len(words), syllable=x.syllable - s0))
         words.append(replace(w, syllables=(w.syllables[0] - s0, w.syllables[1] - s0), phones=(w.phones[0] - p0, w.phones[1] - p0)))
-    return replace(ref, words=words, syllables=syllables, phones=phones)
+    out = replace(ref, words=words, syllables=syllables, phones=phones)
+    more = getattr(ref, "word_alternatives", None)
+    if more is not None:        # other ways to say a number; not a field, so replace() leaves them behind
+        place = {i: k for k, i in enumerate(i for i, on in enumerate(said) if on)}
+        out.word_alternatives = {place[i]: v for i, v in more.items() if i in place}
+    return out
 
 
 def put_back(res: SentenceResult) -> SentenceResult:

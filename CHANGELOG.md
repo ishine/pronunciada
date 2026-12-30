@@ -21,6 +21,9 @@ Each release has full notes, with the measurements behind every change, on the
 - The loudness and noise checks are no longer misled by long silence, digital zeros or a single loud bang.
 - Capitals, quotation marks, unusual spaces, dates, and numbers typed in different ways are read the same way in all 35 languages.
   So are 18TH, "George W. Bush" in Czech, Slovak and Polish, CO2, and a Japanese sentence that starts with a dash or a bullet.
+- `score()` and `timings()` agree on which words of a partly read text were said.
+- Chinese text with dotted initials ("U.S.") no longer ends in an error. A contrast asked for in a recording far too short for its
+  text comes back empty at once, where it took minutes.
 - Numbers that people say in more than one way: Chinese 2000, 2007 and 200 with 两, French years as dix-neuf cent, German years
   without "hundert". Of numbers that native speakers read out, 94 % pass in Chinese (89 % before) and 92 % in French (89 %). Chinese
   round years such as 公元前5000年 are no longer read digit by digit. A number that the speech model did not hear is no longer

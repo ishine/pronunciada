@@ -123,3 +123,9 @@ def test_pinyin_path_loads_no_layer_two():
     # only the 25-entry in-house Taiwan tone table, for the character rules
     assert all(p.endswith("data/cjk/zh_tw_tones.txt") or p.endswith("data/zipa_tokens.txt") for p in data), data
     assert rep["n"] == 3
+
+
+def test_dotted_initials_in_chinese_text():
+    from pronunciada.text import _zh_latin
+
+    assert [len(s) for _, _, s in _zh_latin.readings("他去 U.S. 了")] == [len(s) for _, _, s in _zh_latin.readings("他去 US 了")]
