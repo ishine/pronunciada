@@ -15,6 +15,10 @@ on:
         description: Publish this version to npm
         type: boolean
         default: false
+      trial:
+        description: As a trial version (2.1.0-trial.7) under the tag "next", which nobody gets who does not ask for it
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,7 +42,11 @@ jobs:
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           ./cpp/build-wasm-simd.sh
-      - run: npm pack
+      - run: |
+          if [ "${{ inputs.trial }}" = "true" ]; then
+            npm version --no-git-tag-version "$(node -p "require('./package.json').version")-trial.$GITHUB_RUN_NUMBER"
+          fi
+          npm pack
         working-directory: cpp/npm
       - name: The package scores like Python, and its language files are online
         run: |
@@ -68,4 +76,5 @@ jobs:
       - run: |
           v=$(tar -xOzf pronunciada-*.tgz package/package.json | node -p "JSON.parse(require('fs').readFileSync(0)).version")
           npm view "pronunciada@$v" version | grep -q . && echo "$v is there already" && exit 0  # so that a second try works
-          npm publish ./pronunciada-*.tgz --access public
+          case "$v" in *-*) tag=next ;; *) tag=latest ;; esac
+          npm publish ./pronunciada-*.tgz --access public --tag "$tag"
