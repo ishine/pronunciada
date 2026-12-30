@@ -293,6 +293,8 @@ def cmd_serve(a) -> int:
 
 def main(argv=None) -> int:
     a = _parser().parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure") and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")  # Windows would write a file or pipe in its own code page, which has no IPA
     return {"score": cmd_score, "check": cmd_check, "langs": cmd_langs, "timings": cmd_timings, "serve": cmd_serve,
             "diagnose": cmd_diagnose}[a.cmd](a)
 

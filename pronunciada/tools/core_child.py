@@ -95,7 +95,7 @@ def main(argv=None) -> None:
     print(json.dumps({"results": out, "modules": mods,
                       "pronunciada_modules": sorted(m for m in sys.modules if m.startswith("pronunciada")),
                       "opened": sorted(set(_OPENED)), "peak_rss_bytes": int(rss),
-                      "seconds": {"load": t_load, "per_clip": lat}}, ensure_ascii=False))
+                      "seconds": {"load": t_load, "per_clip": lat}}))  # ASCII: a pipe on Windows takes no IPA
 
 
 if __name__ == "__main__":
