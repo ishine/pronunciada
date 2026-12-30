@@ -483,7 +483,9 @@ def eval_speed(n=100):
     sc = Scorer("en", threads=4)
     long = max(recs, key=lambda r: len(r["text"]))
     text = " ".join([long["text"]] * 3)
-    res = sc.score(long["audio"], text)
+    from pronunciada.audio import load_audio
+
+    res = sc.score(np.tile(load_audio(long["audio"]), 3), text)
     c = res._pronunciada
     ts = []
     for _ in range(30):

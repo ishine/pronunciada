@@ -35,20 +35,26 @@ def _pack(sc, res):
     """Per reference: for variant "on" (shipped, with explain-away) and "off" (first pass): phone
     log-odds, word sounds-based P and WordResult.prob (sounds x prosody channel) at S_LIST,
     sentence log-odds."""
-    from pronunciada.calibrate import blend_logit, sigmoid
+    from pronunciada.calibrate import P_CLIP, blend_logit, logit, sigmoid
+    from pronunciada.unread import spread, whole
 
     c = res._pronunciada  # noqa: SLF001
+    low = float(logit(P_CLIP))               # of the words and sounds that were not read
+
+    def every(values, per_sound=False):
+        return np.asarray(spread(c, np.asarray(values), low, per_sound))
+
     fac = {}
     for s_ in S_LIST:
         r = sc.rescore(res, s_)
         fac[s_] = np.array([w.prob / w.sounds_prob if w.sounds_prob else 1.0 for w in r.words], np.float64)
     out = {"szl": float(c["sent_zl"]), "szs": float(c["sent_zs"]), "V": {},
-           "phone_word": np.array([p.word for p in c["ref"].phones], np.int32),
+           "phone_word": np.array([p.word for p in whole(c).phones], np.int32),
            "explained": list(c.get("explained", []))}
     for var, cc in (("on", c), ("off", c.get("first_pass", c))):
-        wl, ws_ = np.asarray(cc["w_zl"]), np.minimum(np.asarray(cc["w_zs"]), np.asarray(cc["w_zl"]))
+        wl, ws_ = every(cc["w_zl"]), np.minimum(every(cc["w_zs"]), every(cc["w_zl"]))
         snd = {s_: sigmoid(blend_logit(wl, ws_, s_)) for s_ in S_LIST}
-        out["V"][var] = {"zl": np.asarray(cc["s_zl"], np.float32), "zs": np.asarray(cc["s_zs"], np.float32),
+        out["V"][var] = {"zl": every(cc["s_zl"], True).astype(np.float32), "zs": every(cc["s_zs"], True).astype(np.float32),
                          "ws": {s_: snd[s_].astype(np.float32) for s_ in S_LIST},
                          "wp": {s_: (snd[s_] * fac[s_]).astype(np.float32) for s_ in S_LIST}}
     return out
@@ -59,6 +65,7 @@ def _utt(rec):
     from bench.corrupt import NotApplicable, corrupt
     from bench.pipeline.common import stable_seed
     from bench.pipeline.evalctl import inventory
+    from pronunciada.unread import whole
 
     sc = api_run._SC
     try:
@@ -69,7 +76,7 @@ def _utt(rec):
         return rec["id"], {"error": str(e)}
     out = {"clean": _pack(sc, res), "latency_ms": lat, "timing": res.timing_ms, "dur": rec["dur"],
            "warnings": res.warnings, "cor": {}}
-    ref = res._pronunciada["ref"]  # noqa: SLF001
+    ref = whole(res._pronunciada)  # noqa: SLF001
     inv = inventory(sc.lang)
     kinds = KINDS + ((PROS_KIND[sc.lang],) if sc.lang in PROS_KIND else ())
     for kind in kinds:

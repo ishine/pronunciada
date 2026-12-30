@@ -967,7 +967,10 @@ class Scorer:
         """Outputs of another sound calibrator (LevelModel or packaged name) on the cached
         features of `result` (benchmarks: feature sets A / B / C side by side)."""
         m = model if isinstance(model, C.LevelModel) else C.load_level(model, self._calib_dir)
-        return m.predict(result._pronunciada["tab"])  # noqa: SLF001
+        from .unread import spread
+
+        c = result._pronunciada  # noqa: SLF001
+        return {k: spread(c, v, 0.0 if k == "reg" else C.P_CLIP, True) for k, v in m.predict(c["tab"]).items()}
 
     # ------------------------------------------------------------------ explain-away pass
     def _ea_in_band(self, c: dict) -> bool:

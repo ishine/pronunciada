@@ -35,11 +35,12 @@ def _init(lang, precision, threads):
 
 def summarize(sc, res, extra: dict) -> dict:
     """Compact, picklable view of a SentenceResult + the side-by-side sound models."""
-    from pronunciada.calibrate import logit
+    from pronunciada.calibrate import P_CLIP, logit
+    from pronunciada.unread import spread, whole
 
     d = sc.details(res)
     c = res._pronunciada  # noqa: SLF001
-    ref = c["ref"]
+    ref, low = whole(c), float(logit(P_CLIP))          # `low`: of the words and sounds that were not read
     out = {"text": res.text, "prob": res.prob, "fluency": res.fluency, "completeness": res.completeness,
            "warnings": res.warnings, "timing_ms": res.timing_ms, "sentence": d["sentence"],
            "sentence_z": (d["sentence_z_len"], d["sentence_z_str"]),
@@ -69,10 +70,11 @@ def summarize(sc, res, extra: dict) -> dict:
     else:
         sound = {}
         for name, m in [(sc.sound_name[-1], sc.sound), ("U", sc.universal)] + list(extra.items()):
-            o = m.predict(f["tab"])
+            o = {k: spread(c, v, 0.0 if k == "reg" else P_CLIP, True) for k, v in m.predict(f["tab"]).items()}
             sound[name] = {"reg": o["reg"], "z_len": logit(o["len"]) + (sc.universal_bias if m is sc.universal else 0.0),
                            "z_str": np.minimum(logit(o["str"]), logit(o["len"])) + (sc.universal_bias if m is sc.universal else 0.0)}
-        out["first"] = {"word_z": (np.asarray(f["w_zl"]), np.asarray(f["w_zs"])), "word_reg": np.asarray(f["w_reg"]),
+        out["first"] = {"word_z": (np.asarray(spread(c, f["w_zl"], low)), np.asarray(spread(c, f["w_zs"], low))),
+                        "word_reg": np.asarray(spread(c, f["w_reg"], 0.0)),
                         "sound": sound}
     return out
 
