@@ -19,7 +19,7 @@ with `--only chivox` (Chivox) and `--only toneperfect` (TonePerfect). Generated 
 system, intervals and paired differences), `learner_benchmark_sample.json` / `_sample_tables.md`,
 `learner_benchmark_systems.json`, `learner_benchmark_cost/`.
 
-## Added on 30 December 2026: the version after 2.0.0
+## Added on 30 December 2026: version 2.1.0
 
 Doubtful words are heard twice, and text that was not read is found ([second_listen.md](second_listen.md)). Every row of `pronunciada-q4` was
 scored again. The outputs of the other systems are the ones from before.

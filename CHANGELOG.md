@@ -3,7 +3,7 @@
 Each release has full notes, with the measurements behind every change, on the
 [releases page](https://github.com/moglearn/pronunciada/releases). This file is the short version.
 
-## Unreleased
+## 2.1.0 (2026-12-30)
 
 - The same recording with a little more or less silence in front gets nearly the same score
   ([issue 27](https://github.com/moglearn/pronunciada/issues/27)). A word the first listen is unsure about is

@@ -68,10 +68,10 @@ def notes(name: str, d: dict) -> tuple[str, str]:
     sounds = ", ".join(f'{p["ipa"]} {num(p["prob"])}' for p in low["phones"])
     if name == "en-learner-1":
         assert marked == [{"word": "FLOAT", "said": "<DEL>", "expected": "L"}] and low["text"] == "float"
-        weakest = min(low["phones"], key=lambda p: p["prob"])
-        assert weakest["ipa"] == "l" and weakest["prob"] < 0.5 and low["prob"] < 0.5
+        failed = [p["ipa"] for p in low["phones"] if p["prob"] < 0.5]
+        assert failed == ["l", "oʊ"] and low["prob"] < 0.5
         return ("The /l/ in “float” was left out.",
-                f"“float” is the lowest word at {num(low['prob'])}. Its sounds scored {sounds}. The missing /l/ is the lowest sound of the sentence, and the vowel after it falls below 0.5 as well.")
+                f"“float” is the lowest word at {num(low['prob'])}. Its sounds scored {sounds}. The missing /l/ and the vowel after it are both below 0.5.")
     if name == "en-learner-2":
         assert marked == [{"word": "REGISTER", "said": "IH", "expected": "EH"}] and low["text"] == "register"
         weakest = min(low["phones"], key=lambda p: p["prob"])
@@ -349,7 +349,7 @@ def docs_page() -> str:
 result = pronunciada.score("clip.wav", "It was a beautiful day for a float", lang="en")
 
 result.prob                <span class="c"># 0.71, the sentence</span>
-result.words[7].prob       <span class="c"># 0.21, the word "float"</span>
+result.words[7].prob       <span class="c"># 0.30, the word "float"</span>
 result.words[7].phones     <span class="c"># f 0.87, l 0.19, oʊ 0.22, t 0.89</span></pre>
 <p>You give it a recording and the text the speaker was reading. It returns the probability, from 0 to 1, that a human rater would accept each sound, each word and the sentence. The numbers above come from the first recording on the <a href="../samples/">samples page</a>.</p>
 

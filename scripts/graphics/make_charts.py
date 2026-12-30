@@ -2,7 +2,7 @@
 
     python scripts/graphics/make_charts.py
 
-Outputs docs/assets/chart-overall-ciada.png, chart-headtohead-ciada.png, chart-detection-ciada.png, chart-speed-ciada.png, chart-cost.png and chart-azure-ciada.png (920 px wide,
+Outputs docs/assets/chart-overall-2-1.png, chart-headtohead-2-1.png, chart-detection-2-1.png, chart-speed-2-1.png, chart-cost.png and chart-azure-2-1.png (920 px wide,
 2x, so the lettering stays readable at README width). Every number is read from the scoreboard tables, which `python -m bench.scoreboard`
 generates from results/tables/*.json, so the charts cannot drift from the published results.
 """
@@ -270,7 +270,7 @@ def cost_rows() -> list[tuple[str, float, float, float]]:
     import json
     cost = ROOT / "results/tables/learner_benchmark_cost"
     out = []
-    for name, f in (("Pronunciada", "2026-12-28/pronunciada-q4__t6.json"), ("OpenPronounce distilled", "2026-12-05/openpronounce-student__t6.json"),
+    for name, f in (("Pronunciada", "2026-12-30/pronunciada-q4__t6.json"), ("OpenPronounce distilled", "2026-12-05/openpronounce-student__t6.json"),
                     ("OpenPronounce", "2026-12-05/openpronounce-default__t6.json")):
         j = json.loads((cost / f).read_text(encoding="utf-8"))
         out.append((name, j["weights_mb"], j["peak_rss_mb"], j["p50_s"] * 1000))
@@ -312,27 +312,27 @@ if __name__ == "__main__":
     render(page("10 languages: changed-word detection", dumbbell(l),
                 "Native FLEURS test recordings, 150 per language, scored against a reference with one word replaced by a "
                 f"word one phoneme away. Area under the ROC curve for the replaced word, higher is better. Not a test on learner speech. {star}"),
-           out / "chart-detection-ciada.png", W, height(len(l), 38, 40 + 112))
+           out / "chart-detection-2-1.png", W, height(len(l), 38, 40 + 112))
     s = systems()
     render(page("Overall score on real learner speech", bars(s, ticks=(0, .25, .75, 1.0), chance=0.5, label_w=336),
                 "How often a system puts two recordings in the right order, by human rating or native before learner, averaged over the languages "
                 "both systems cover and computed on the same recordings. Judges: experts in English and Mandarin; in the other "
                 f"languages, native speakers must score above learners reading the same text. {star}",
                 legend=((OURS, "Pronunciada"), (THEIRS, "The other system"))),
-           out / "chart-overall-ciada.png", W, height(len(s), 64, 34 + 112))
+           out / "chart-overall-2-1.png", W, height(len(s), 64, 34 + 112))
     st = system_tally()
     tot = [sum(r[k] for r in st) for k in (1, 2, 3, 4)]
     render(page("Head-to-head with every system tested", stacked(st, label_w=236),
                 f"All {tot[0]} comparisons on the benchmark page, each one measure on one test of real learner speech: {tot[1]} "
                 f"significantly ahead, {tot[2]} not significantly different, {tot[3]} significantly behind (paired tests, p &lt; 0.05).",
                 legend=((OURS, "Pronunciada significantly ahead"), (THEIRS, "No significant difference"), (BEHIND, "Other system significantly ahead"))),
-           out / "chart-headtohead-ciada.png", W, 36 + 26 + 34 + 26 + len(st) * 38 + 8 + 96)
+           out / "chart-headtohead-2-1.png", W, 36 + 26 + 34 + 26 + len(st) * 38 + 8 + 96)
     ours, azure, clip = speed()
     render(page(f"Time to score a {clip:.0f}-second recording", speed_bars(ours, azure),
                 f"Lower is better. Medians over English FLEURS test recordings of about {clip:.0f} seconds. Pronunciada ran on the laptop with "
                 "one CPU thread. The Azure time is the whole request from the same laptop, upload included. The two systems were timed on "
                 "different recordings of similar length.", legend=()),
-           out / "chart-speed-ciada.png", W, 36 + 26 + 26 + 2 * 54 + 34 + 106)
+           out / "chart-speed-2-1.png", W, 36 + 26 + 26 + 2 * 54 + 34 + 106)
     c = cost_rows()
     render(page("What each open system needs to run", cost_bars(c),
                 "Lower is better. The first 200 speechocean762 test sentences, 3.4 seconds on average, on an Apple M3 Pro with six CPU threads. "
@@ -345,5 +345,5 @@ if __name__ == "__main__":
                 f"ahead, {total[2]} not significantly different, {total[3]} significantly behind (paired tests, p &lt; 0.05). "
                 "Learner speech with expert marks exists for English and Mandarin only; the other languages use native speech with altered prompts and Common Voice.",
                 legend=((OURS, "Pronunciada significantly ahead"), (THEIRS, "No significant difference"), (BEHIND, "Azure significantly ahead"))),
-           out / "chart-azure-ciada.png", W, 36 + 26 + 34 + 26 + len(t) * 38 + 8 + 112)
-    print("wrote chart-overall-ciada.png, chart-headtohead-ciada.png, chart-detection-ciada.png, chart-speed-ciada.png, chart-cost.png, chart-azure-ciada.png")
+           out / "chart-azure-2-1.png", W, 36 + 26 + 34 + 26 + len(t) * 38 + 8 + 112)
+    print("wrote chart-overall-2-1.png, chart-headtohead-2-1.png, chart-detection-2-1.png, chart-speed-2-1.png, chart-cost.png, chart-azure-2-1.png")

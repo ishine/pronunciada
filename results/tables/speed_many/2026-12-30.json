@@ -1,0 +1,16 @@
+{
+ "version": "2.1.0",
+ "machine": "Apple M3 Pro",
+ "date": "2026-12-30",
+ "runs": [
+  {
+   "workers": 12,
+   "recordings": 2500,
+   "audio_s": 9688.6,
+   "seconds": 43.31,
+   "times_real_time": 223.7,
+   "sum_of_scores": 2032.321974,
+   "largest_process_mb": 571
+  }
+ ]
+}

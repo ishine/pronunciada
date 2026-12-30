@@ -37,8 +37,10 @@ wi, word = min(said, key=lambda iw: iw[1].prob)
 pi, sound = min(enumerate(word.phones), key=lambda ip: ip[1].prob)
 
 word.text, word.prob        # "float", 0.30
-sound.ipa, sound.prob       # "l", 0.19
+sound.ipa, sound.prob       # "oʊ", 0.27
 ```
+
+The dropped /l/ has 0.43. The vowel after it sounds different without it and comes out lowest.
 
 Pick one sound per attempt, because a learner can work on one thing at a time.
 

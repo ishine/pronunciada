@@ -199,7 +199,7 @@ def main():
         # Dithering tiny GPU rounding changes would otherwise inflate the GIF.
         browser = play.chromium.launch(executable_path=chrome(), chromium_sandbox=True, args=["--disable-gpu"])
         for compact in (False, True):
-            name = "readme-terminal-ciada-compact" if compact else "readme-terminal-ciada"
+            name = "readme-terminal-2-1-compact" if compact else "readme-terminal-2-1"
             page = setup(browser, source, output, compact)
             capture(page, work / name, name)
             page.close()

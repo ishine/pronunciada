@@ -28,7 +28,7 @@ def times_real_time(q: dict) -> int:
 
 def many_at_once() -> int:
     """The same with many recordings at once: the best of the runs of bench.many_at_once."""
-    runs = json.loads((ROOT / "results/tables/speed_many/2026-12-28.json").read_text(encoding="utf-8"))["runs"]
+    runs = json.loads((ROOT / "results/tables/speed_many/2026-12-30.json").read_text(encoding="utf-8"))["runs"]
     return round(max(r["times_real_time"] for r in runs))
 
 
@@ -44,7 +44,7 @@ def stats() -> str:
     """The figures under the headline, read from the scoreboard and the timing run."""
     rows = tally()
     total, better, same = (sum(r[k] for r in rows) for k in (1, 2, 3))
-    quiet = ROOT / "results/tables/learner_benchmark_cost/2026-12-28/pronunciada-q4__t6.json"       # the benchmark page's own timing
+    quiet = ROOT / "results/tables/learner_benchmark_cost/2026-12-30/pronunciada-q4__t6.json"       # the benchmark page's own timing
     q = json.loads(quiet.read_text(encoding="utf-8"))
     size = round(sum(w["mb"] for w in q["weight_files"] if w["file"] in SPEECH))
     st = system_tally()
@@ -228,7 +228,7 @@ COST = ROOT / "results/tables/learner_benchmark_cost"
 def figure_runs() -> str:
     """Where it runs, in the key-figures strip's own form."""
     cells = [(f"{many_at_once()}<small>×</small>", "faster than real time in batches on a laptop CPU"),
-             (f"{IPHONE_TIMES_REAL_TIME}<small>×</small>", "faster than real time in an app on an iPhone"),
+             (f"{IPHONE_TIMES_REAL_TIME}<small>×</small>", "faster than real time on an iPhone, measured with an earlier version"),
              ("0<small>bytes</small>", "of audio leave the device")]
     return ('<div class="card stats" style="grid-template-columns:1fr 1.15fr 1fr">'
             + "".join(f"<div><b>{n}</b><span>{label}</span></div>" for n, label in cells) + "</div>")
@@ -314,16 +314,16 @@ def hero_wave() -> str:
 
 def runs() -> str:
     """Where it runs: three figures as page text on the gradient. The speed in batches is in the key figures, memory in the chart below."""
-    quiet = json.loads((COST / "2026-12-28/pronunciada-q4__t6.json").read_text(encoding="utf-8"))
+    quiet = json.loads((COST / "2026-12-30/pronunciada-q4__t6.json").read_text(encoding="utf-8"))
     cells = [(f"{times_real_time(quiet)}<small> ×</small>", "faster than real time on a laptop, one sentence at a time"),
-             (f"{IPHONE_TIMES_REAL_TIME}<small> ×</small>", "faster than real time in an app on an iPhone"),
+             (f"{IPHONE_TIMES_REAL_TIME}<small> ×</small>", "faster than real time on an iPhone, measured with an earlier version"),
              ("0<small> bytes</small>", "of audio leave the device")]
     return '<div class="runs">' + "".join(f"<div><b>{n}</b><span>{label}</span></div>" for n, label in cells) + "</div>"
 
 
 def chart_cost() -> str:
     """What each open system needs to run: size on disk, memory, time per sentence (bench.ondevice, 6 threads)."""
-    files = [("Pronunciada", "2026-12-28/pronunciada-q4__t6.json"), ("OpenPronounce distilled", "2026-12-05/openpronounce-student__t6.json"),
+    files = [("Pronunciada", "2026-12-30/pronunciada-q4__t6.json"), ("OpenPronounce distilled", "2026-12-05/openpronounce-student__t6.json"),
              ("OpenPronounce", "2026-12-05/openpronounce-default__t6.json")]
     rows = []
     for name, f in files:
@@ -346,7 +346,7 @@ def figure_stats() -> str:
     rows = tally()
     st = system_tally()
     ahead, behind = sum(r[2] for r in st), sum(r[4] for r in st)
-    quiet = json.loads((ROOT / "results/tables/learner_benchmark_cost/2026-12-28/pronunciada-q4__t6.json").read_text(encoding="utf-8"))
+    quiet = json.loads((ROOT / "results/tables/learner_benchmark_cost/2026-12-30/pronunciada-q4__t6.json").read_text(encoding="utf-8"))
     size = round(sum(w["mb"] for w in quiet["weight_files"] if w["file"] in SPEECH))
     cells = [(f"{ahead}–{behind}", "significant wins and losses against five other systems"), (f"{language_count()}", "languages"),
              (f"{size}<small>MB</small>", "model"), (f"{many_at_once()}<small>×</small>", "faster than real time in batches on a laptop CPU")]
@@ -364,7 +364,7 @@ def readme_images() -> None:
     head = f"<!doctype html><html><head><meta charset='utf-8'><style>{font_css()}{css}{dark}</style></head><body>"
     gradient = (ROOT / "site/assets/gradient.jpg").as_uri()
     card = f"<!doctype html><html><head><meta charset='utf-8'><style>{font_css()}{CARD_CSS.replace('GRADIENT', gradient)}</style></head><body>"
-    render(card + figure_stats() + "</body></html>", ROOT / "docs/assets/key-figures-ciada.jpg", 920, 196)
+    render(card + figure_stats() + "</body></html>", ROOT / "docs/assets/key-figures-2-1.jpg", 920, 196)
     render(card + figure_runs() + "</body></html>", ROOT / "docs/assets/runs-rt.jpg", 920, 196)
     pipe = card.replace("</style>", PIPE_CSS + "</style>") + figure_pipeline() + "</body></html>"
     render(pipe, ROOT / "docs/assets/pipeline-line-4.jpg", 920, 400)
@@ -389,4 +389,4 @@ if __name__ == "__main__":
     space.write_text(re.sub(r"(<!-- gen:stats -->).*?(<!-- /gen:stats -->)", lambda m: f"{m.group(1)}\n{stats()}\n{m.group(2)}", text, flags=re.S),
                      encoding="utf-8")
     readme_images()
-    print(f"filled {len(BLOCKS)} blocks in site/index.html and the figures in huggingface/space_static/index.html; wrote docs/assets/key-figures-ciada.jpg, runs-rt.jpg, pipeline-line-4.jpg and languages-35.jpg")
+    print(f"filled {len(BLOCKS)} blocks in site/index.html and the figures in huggingface/space_static/index.html; wrote docs/assets/key-figures-2-1.jpg, runs-rt.jpg, pipeline-line-4.jpg and languages-35.jpg")

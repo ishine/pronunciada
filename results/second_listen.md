@@ -1,6 +1,6 @@
 # Doubtful words are heard twice
 
-These are the results of the version on `main` after 2.0.0. It is not released yet. The changes are listed in the
+These are the results of version 2.1.0. The changes are listed in the
 [changelog](../CHANGELOG.md). The one that matters most here is the answer to
 [issue 27](https://github.com/moglearn/pronunciada/issues/27): the score of a word could change a lot when the same recording had a
 few milliseconds more or less silence in front.
@@ -64,6 +64,6 @@ The first 200 speechocean762 test sentences (3.4 seconds on average, English lea
 Native speakers, 60 recordings of the FLEURS test per language (9 to 14 seconds each), one thread: 42 times real time in
 2.0.0 and 33 times now. A longer recording has more words, so more often one of them is doubtful.
 
-Six recordings at a time in three processes (`bench/many_at_once.py`, 1,200 sentences): 214 times real time in 2.0.0, 161 now.
+With twelve recordings at a time in six processes, `score_many()` scored the 2,500 speechocean762 test sentences at 224 times real time (`tables/speed_many/2026-12-30.json`), and 2.0.0 right before or after it at 297. On 28 December 2.0.0 had reached 327. With six recordings in three processes it was 161 times, and 214 in 2.0.0.
 
 Memory is about the same: 463 MB at the peak on the English sentences, 444 MB before. `PRONUNCIADA_AGAIN=0` turns the second listen off.
