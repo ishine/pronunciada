@@ -21,13 +21,13 @@ def test_the_change_fades_out_where_the_band_ends():
     assert A.share(0.02) == A.share(0.8) == A.share(0.9) == 0.0
     assert A.share(0.04) == pytest.approx(1) and A.share(0.5) == 1 and A.share(0.7) == pytest.approx(1)
     first = _res(0.7999)
-    A.apply(first.words, A.steps(first, [_res(0.1), _res(0.1)], [0]))
+    A.apply(first.words, A.steps(first, [(_res(0.1), [0]), (_res(0.1), [0])]))
     assert first.words[0].prob == pytest.approx(0.7999, abs=1e-3)
 
 
 def test_the_listens_are_averaged_in_log_odds():
     first = _res(0.5, 0.5)
-    A.apply(first.words, A.steps(first, [_res(0.9, 0.9), _res(0.9, 0.9)], [1]))
+    A.apply(first.words, A.steps(first, [(_res(0.9, 0.9), [1]), (_res(0.9, 0.9), [1])]))
     assert first.words[0].prob == 0.5
     assert first.words[1].prob == pytest.approx(1 / (1 + 9 ** (-2 / 3)))
     assert first.words[1].phones[0].prob == pytest.approx(first.words[1].prob)

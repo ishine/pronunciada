@@ -3,8 +3,8 @@
 The speech model gives one row for every 20 ms and works on pairs of rows, so where a recording begins decides which
 slice of a sound each pair covers. For most words that changes nothing. For a doubtful one it can move the score a lot:
 2 ms more silence in front of a clip once took a word from 0.14 to 0.93. So a word whose first probability lies in the
-doubtful band is heard twice more with the pairs a third earlier and later, only the part of the recording around it, and
-the probabilities are averaged in log-odds, less and less towards the ends of the band. Words outside the band, and
+doubtful band is heard again with the pairs a third later and, unless that agrees with the first listen, once more with
+the pairs a third earlier, only the part of the recording around it. The probabilities are averaged in log-odds, less and less towards the ends of the band. Words outside the band, and
 recordings without such a word, are untouched and cost nothing. PRONUNCIADA_AGAIN=0 turns it off.
 """
 from __future__ import annotations
@@ -20,7 +20,8 @@ BAND = (0.02, 0.8)              # word probabilities that are listened to again
 FULL = (0.04, 0.7)              # between these the further listens count in full; towards the edges of BAND they fade out
 KEEP = 10                       # rows kept on each side of a word
 BLOCK = 8                       # the speech model works on blocks of 2, 4 and 8 rows, so a cut has to fall on one of them
-CONTEXT = 40                    # further rows the speech model hears on each side and that are dropped
+AGREE = 1.0                     # log-odds between the first two listens below which a word needs no third one
+CONTEXT = 24                    # further rows the speech model hears on each side and that are dropped
 
 
 def on() -> bool:
@@ -29,6 +30,11 @@ def on() -> bool:
 
 def doubtful(res) -> list[int]:
     return [i for i, w in enumerate(res.words) if BAND[0] < w.prob < BAND[1]]
+
+
+def unsettled(res, again, idx) -> list[int]:
+    """The words of `idx` that need a third listen."""
+    return [i for i in idx if abs(_z(again.words[i].prob) - _z(res.words[i].prob)) >= AGREE]
 
 
 def spans(ev, ref, idx, rows: int) -> list[tuple[int, int]]:
@@ -90,11 +96,12 @@ def share(p: float) -> float:
     return min(max(min((p - BAND[0]) / (FULL[0] - BAND[0]), (BAND[1] - p) / (BAND[1] - FULL[1])), 0.0), 1.0)
 
 
-def steps(first, more, idx) -> dict:
-    """For the words `idx`: the change in log-odds of the word, its sounds and its syllables."""
+def steps(first, more) -> dict:
+    """The change in log-odds of each word heard again, of its sounds and of its syllables. more: for every further
+    listen its result and the words it was for."""
     out = {}
-    for i in idx:
-        w, o = first.words[i], [r.words[i] for r in more]
+    for i in more[0][1]:
+        w, o = first.words[i], [r.words[i] for r, words in more if i in words]
         part = share(w.prob)
 
         def _step(p, q):

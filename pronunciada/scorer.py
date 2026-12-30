@@ -446,18 +446,23 @@ class Scorer:
         pads = edge_pad(wav, trigger_s=EDGE_TRIGGER_BY_LANG.get(self.lang, EDGE_TRIGGER_S))
         gap = max(pads[0], int(round(CARRIER_GAP_S * 16000 / A.ROW)))
         heads = [np.concatenate([c, np.zeros((gap - max(1, pads[0])) * A.ROW, np.float32)]) for c in self._carriers(wav)]
-        where = [(0, len(lpa))] if heads else A.spans(cache["ev"], ref, idx, len(lpa))
         more = []
         for shift in A.SHIFTS:
+            if more:
+                idx = A.unsettled(res, more[0][0], idx)
+                if not idx:
+                    break
+            where = [(0, len(lpa))] if heads else A.spans(cache["ev"], ref, idx, len(lpa))
             lp, acts = np.array(emb.lp), {k: np.array(v) for k, v in emb.items()}
             for a, b in where:
                 l, e = A.listen(self.am, wav, a, b, shift, pads, heads)
                 lp[a:a + len(l)] = l
                 for k, v in e.items():
                     acts[k][a:a + len(v)] = v
-            again = (self.adapter(lp) if self.adapter is not None else lp, fb, Activations(acts, lp), pitch)
-            more.append(self.score(wav, ref, s, _second=True, _edge=False, _rows=again, _audio=cache.get("audio")))
-        cache["again"] = A.steps(res, more, idx)
+            again = (self.adapter(lp) if self.adapter is not None else lp, fb, Activations(acts, lp), pitch, cache["evs"],
+                     None if heads else where)
+            more.append((self.score(wav, ref, s, _second=True, _edge=False, _rows=again, _audio=cache.get("audio")), idx))
+        cache["again"] = A.steps(res, more)
         return self._assemble(cache, s)
 
     def _carriers(self, wav: np.ndarray) -> list:
@@ -514,7 +519,7 @@ class Scorer:
         _edge (internal): False for the live scorer's updates, whose cut audio is never given room at its edges.
         _rows (internal): (log posteriors, features, activations, pitch) of `audio` for a second listen (again.py).
         _audio (internal): the audio check of the clip itself, when `audio` has silence added at its edges."""
-        from .align import score_reference, score_references
+        from .align import score_reference, realign, score_references
         from .audio import SAMPLE_RATE, load_audio
 
         t_all = time.perf_counter()
@@ -564,7 +569,7 @@ class Scorer:
         from .ahead import Ahead
         from .prosody.f0 import track as _f0_track
 
-        ahead = self._ahead and not _second
+        ahead = self._ahead
         if _rows is None:
             pitch = Ahead(lambda: _f0_track(np.asarray(wav, dtype=np.float32)), start=ahead)
             lpa, fb, emb = self._posteriors(wav, timing)
@@ -579,7 +584,7 @@ class Scorer:
                     pitch = Ahead(lambda: _f0_track(np.asarray(wav, dtype=np.float32)), start=ahead)
                     lpa, fb, emb = self._posteriors(wav, timing)
         else:
-            lpa, fb, emb, pitch = _rows
+            lpa, fb, emb, pitch, before, where = _rows
         t = time.perf_counter()
         # round 19: the extra-sound (insertion) evidence between sounds (pronunciada.align, ~1 ms;
         # one implementation): Korean always (its word step), Japanese when its word step is on
@@ -591,7 +596,10 @@ class Scorer:
             or (self.lang != "de" and _IDr.needs_insertion(self.lang))
         # the judge reads the alignment of the model's own output, the other steps that of the adapted one
         judging = bool(getattr(self, "judge", False) and emb)
-        ev, *plain = score_references([lpa, emb.lp] if judging else [lpa], ref, insertion=(ins, False))
+        outputs = [lpa, emb.lp] if judging else [lpa]
+        evs = score_references(outputs, ref, insertion=(ins, False)) if _rows is None or where is None \
+            else realign(before, outputs, ref, where, insertion=(ins, False))
+        ev, *plain = evs
         timing["align"] = (time.perf_counter() - t) * 1e3
         if not np.isfinite(ev.L_can) or ev.L_can <= -1e5:
             warnings.append("the text is too long for the audio (the expected sounds cannot all fit)")
@@ -728,7 +736,7 @@ class Scorer:
                 pv = phone_vec if phone_vec is not None else _pv(emb, ev, len(ref.phones))
                 cache["identity_s"] = _ID.evidence(self.lang, ref, pv)
                 cache["identity_cls"] = _ID.classes(ref, _ID._cal(self.lang), _ID._head(self.lang))[0]
-        cache.update(ref=ref, ev=ev, tab=tab)
+        cache.update(ref=ref, ev=ev, evs=evs, tab=tab)
         cache.update(lpa=lpa, audio=aq)          # read by pronunciada.coach; no score uses them
         nh = _rows is None and _not_heard(lpa, tab, len(ref.phones))     # a second listen: heard before
         if nh and self._carriers(wav):

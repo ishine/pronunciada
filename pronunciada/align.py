@@ -16,7 +16,7 @@ Two implementations of the same quantities:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -550,6 +550,36 @@ def score_references(lps, ref, *, exact: bool = False, frame_shift: float = 0.02
     paths = viterbis(lat, tabs) if together and ready else [None] * len(lps)
     return [score_slots(lp, slots, exact=exact, frame_shift=frame_shift, fixed=fixed, insertion=ins,
                         shared=(lat, tabs[k], ready, k, paths[k])) for k, (lp, ins) in enumerate(zip(lps, insertion))]
+
+
+NEAR = 3                        # sounds on each side that are aligned with a changed part and keep their old evidence
+
+
+def realign(old: list[Evidence], lps, ref, where, insertion=(False,)) -> list[Evidence]:
+    """`old`, the evidence of score_references, after only the rows [a, b) in `where` of the outputs changed. The
+    sounds in these rows are aligned again, together with NEAR sounds on each side, in the rows they had."""
+    n, T = len(old[0].slots), len(lps[0])
+    out = [replace(ev, slots=list(ev.slots), free_tokens=_greedy(np.asarray(lp))) for ev, lp in zip(old, lps)]
+    for ev, was in zip(out, old):
+        ev.llr_ins = None if getattr(was, "llr_ins", None) is None else np.array(was.llr_ins)
+    at = old[0].slots
+    for a, b in where:
+        hit = [i for i, q in enumerate(at) if q.end_frame > a and q.start_frame < b]
+        if not hit:
+            continue
+        lo, hi = max(0, hit[0] - NEAR), min(n, hit[-1] + 1 + NEAR)
+        t0 = 0 if lo == 0 else min(q.start_frame for q in at[lo:hit[0] + 1])
+        t1 = T if hi == n else max(q.end_frame for q in at[hit[-1]:hi])
+        part = replace(ref, phones=ref.phones[lo:hi])
+        for ev, new, ins in zip(out, score_references([lp[t0:t1] for lp in lps], part, insertion=insertion), insertion):
+            if not np.isfinite(new.L_can) or new.L_can <= LOG_FLOOR:
+                continue
+            for i in range(hit[0], hit[-1] + 1):
+                q = new.slots[i - lo]
+                ev.slots[i] = replace(q, start_frame=q.start_frame + t0, end_frame=q.end_frame + t0)
+                if ins and i + 1 < n and ev.llr_ins is not None:
+                    ev.llr_ins[i] = new.llr_ins[i - lo]
+    return out
 
 
 def score_slots(lp: np.ndarray, slots: list[Slot], *, exact: bool = False, frame_shift: float = 0.02, fixed=(),
