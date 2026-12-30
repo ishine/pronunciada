@@ -825,6 +825,8 @@ class Scorer:
             cache["much"] = _MM.much_more(lpa, len(ref.phones))
             if cache["much"] > 0:
                 warnings.append(_MM.MUCH_WARNING)
+            if len(ref.words) == 1:
+                cache["much"] += _MM.half_said(tab["llr_del"])
         if self.tier != "core" and not nh:
             cache["mismatch"] = _MM.mismatch(lpa, [p.ipa for p in ref.phones])
             if _MM.penalties(*cache["mismatch"], True)[0] >= _MM.SLOPE * _MM.WARN:
@@ -1412,7 +1414,7 @@ class Scorer:
             sp = _J.sentence(sp, [x.prob for w in words for x in w.phones],
                              [sy.tone_prob for w in words for sy in w.syllables or []],
                              _J.stricter("tone", self.lang, self.tier))
-        elif _short(ref):
+        if len(words) > 1 and _short(ref) and (jd is None or any(w.omitted or w.prob < NOT_SAID for w in words)):
             # a short phrase: the sentence heads were trained on sentences and give a different phrase a
             # passing probability (German 29 %, Portuguese 15 % of real 2-4 word prompts scored against
             # another phrase). The probability may not exceed the geometric mean of the word probabilities,
@@ -1526,6 +1528,7 @@ def _short_phrase(sp: float, word_probs) -> float:
 OMITTED_MAX = 0.49           # the highest probability of a word marked `omitted`
 LONE_SCORE_FLOOR = 3.0          # the 0-10 score a failed lone word is capped towards (the raters' "wrong word" level)
 DECIDE_AT = 0.5                  # the strictness at which the passes after the first one choose their words
+NOT_SAID = 0.05                  # below this a word of a short phrase was not said, and the phrase cannot pass on the others
 SHORT_PROMPT_WORDS = 4          # a prompt of at most this many words, or
 SHORT_PROMPT_SYLLABLES = 8      # this many syllables, is a short phrase
 

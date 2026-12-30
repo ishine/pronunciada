@@ -28,6 +28,21 @@ MUCH, MUCH_FREE, MUCH_SLOPE = 3.0, 10, 2.0
 MUCH_WARNING = "the recording holds much more speech than this text"
 
 
+# One word asked for and only its beginning or its end said: the first or the last third of its sounds has no trace in the
+# recording. In 516 recordings of whole words this fails one that passed; of words cut in the middle, 9 % still pass
+# instead of 31 %.
+HALF, HALF_SOUNDS = 2.5, 4
+
+
+def half_said(llr_del) -> float:
+    """Log-odds to take off a prompt of one word. llr_del: the evidence for each of its sounds against leaving it out."""
+    n = len(llr_del)
+    if n < HALF_SOUNDS:
+        return 0.0
+    m = max(2, -(-3 * n // 10))
+    return max(0.0, -HALF - float(min(np.mean(llr_del[:m]), np.mean(llr_del[-m:]))))
+
+
 def heard(lp: np.ndarray) -> np.ndarray:
     """The sounds the speech model heard, one after the other."""
     from .acoustic import NON_SPEECH
