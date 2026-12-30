@@ -101,11 +101,6 @@ double LoudLevel(const std::vector<double> &db) {
   return p95 + Clip((gap - 6.0) / 4.0, 0.0, 1.0) * (gap - 2.0);
 }
 
-int32_t FramesBeforeSpeech(const float *samples, int32_t n, const EdgePadOptions &o) {
-  int32_t lead = 0, trail = 0, frames = 0;
-  return SpeechFrames(samples, n, o, &lead, &trail, &frames) ? lead : -1;
-}
-
 void EdgePad(const float *samples, int32_t n, const EdgePadOptions &o,
              int32_t *before, int32_t *after) {
   *before = *after = 0;
@@ -342,8 +337,9 @@ std::vector<std::vector<float>> AcousticModel::LeadIns(const float *samples, int
     if (ra > 0 && SpeechFrames(car.data(), car.size(), pad, &cl, &ct, &cn)) {
       double rb = Rms(car.data() + cl * kEdgeFrame, (cn - ct - cl) * kEdgeFrame);
       if (rb > 0) {
+        const float scale = static_cast<float>(ra / rb);
         for (float &v : car) {
-          v = std::min(std::max(static_cast<float>(v * (ra / rb)), -1.0f), 1.0f);
+          v = std::min(std::max(v * scale, -1.0f), 1.0f);
         }
       }
     }

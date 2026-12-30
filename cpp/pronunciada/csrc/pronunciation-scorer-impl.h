@@ -51,6 +51,8 @@ class PronunciationScorer::Impl {
 
   Prepared Prepare(const float *samples, int32_t n, int32_t sample_rate,
                    const Target &target) const;
+  bool MakeRoom(const std::vector<ModelOutput> &outputs, const Target &target,
+                Prepared *prepared) const;
   PronunciationResult Finish(const Prepared &prepared,
                              const std::vector<ModelOutput> &outputs,
                              const Target &target, float strictness) const;

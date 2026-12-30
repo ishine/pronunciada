@@ -25,7 +25,7 @@ export interface PhoneScore {
   score?: number;
   [key: string]: unknown;
 }
-export interface SyllableScore { prob: number | null; start: number; end: number; [key: string]: unknown }
+export interface SyllableScore { prob?: number | null; start: number; end: number; [key: string]: unknown }
 export interface WordScore {
   text: string;
   /** 0 to 1. */

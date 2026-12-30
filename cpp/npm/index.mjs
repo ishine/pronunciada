@@ -71,12 +71,13 @@ async function forget(urls) {
 }
 
 // Language files of earlier versions are not used any more.
-async function prune() {
+async function prune(files) {
   try {
+    const inUse = files.filter((f) => !(f instanceof Uint8Array || f instanceof ArrayBuffer)).map((f) => new URL(f, globalThis.location?.href).href);
     const cache = await caches.open(CACHE);
     for (const r of await cache.keys()) {
       const v = new URL(r.url).searchParams.get('v');
-      if (r.url.startsWith(FILES.replace(/models-2\/$/, 'models')) && v !== DATA && r.url !== FILES + MODEL) await cache.delete(r);
+      if (r.url.startsWith(FILES.replace(/models-2\/$/, 'models')) && v !== DATA && r.url !== FILES + MODEL && !inUse.includes(r.url)) await cache.delete(r);
     }
   } catch (e) {
     // no Cache Storage
@@ -115,7 +116,7 @@ export async function createScorer(options = {}) {
   }
   const files = [options.model || FILES + MODEL, options.bundle || `${FILES}pronunciada-${lang}.bin?v=${DATA}`];
   const [Module, model, bundle] = await Promise.all([modulePromise, bytes(files[0], onProgress), bytes(files[1], onProgress)]);
-  prune();
+  prune(files);
 
   const alloc = (n) => {
     const p = Module._malloc(n);

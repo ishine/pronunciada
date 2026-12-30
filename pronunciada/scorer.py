@@ -556,9 +556,10 @@ class Scorer:
             timing["audio_check"] = (time.perf_counter() - t) * 1e3
         # A clip cut right at its first or last sound is scored with a little silence there, so that the
         # sounds at the edge have room for every later stage; _assemble gives times on the clip's own clock.
-        from .audio import edge_room
+        from .audio import edge_room, room_for_unsaid
 
-        wav, edge = edge_room(wav, len(ref.phones)) if _edge else (wav, 0.0)
+        clip = wav
+        wav, edge = edge_room(wav) if _edge else (wav, 0.0)
         clip_s, dur = dur, len(wav) / SAMPLE_RATE
         from .ahead import Ahead
         from .prosody.f0 import track as _f0_track
@@ -567,6 +568,16 @@ class Scorer:
         if _rows is None:
             pitch = Ahead(lambda: _f0_track(np.asarray(wav, dtype=np.float32)), start=ahead)
             lpa, fb, emb = self._posteriors(wav, timing)
+            if _edge and len(ref.words) > 1:
+                from .mismatch import heard
+
+                room = room_for_unsaid(len(heard(emb.lp if emb else lpa)), sum(len(p.ipa) for p in ref.phones))
+                if room:
+                    quiet = np.zeros(room, np.float32)
+                    wav, edge = np.concatenate([quiet, clip, quiet]), room / SAMPLE_RATE
+                    dur = len(wav) / SAMPLE_RATE
+                    pitch = Ahead(lambda: _f0_track(np.asarray(wav, dtype=np.float32)), start=ahead)
+                    lpa, fb, emb = self._posteriors(wav, timing)
         else:
             lpa, fb, emb, pitch = _rows
         t = time.perf_counter()
@@ -1261,7 +1272,9 @@ class Scorer:
                 prob, om = prob * present, present < 0.5
             else:
                 present, om = None, bool(omitted[wi])
-            if spans and len(ref.words) > 1 and st >= c.get("over", math.inf):          # nothing was heard any more by then
+            own = c.get("edge")
+            outside = own and (st >= own[0] + own[1] - 0.03 or en <= own[0] + 0.03)     # in the silence added around the recording
+            if spans and len(ref.words) > 1 and (outside or st >= c.get("over", math.inf)):     # nothing was heard any more by then
                 present, om = 0.0 if self.omit_cal else None, True
             if c.get("ko_identity_s") is not None:      # round 19: Korean identity factor (pronunciada.ko_identity)
                 from . import ko_identity as _KI

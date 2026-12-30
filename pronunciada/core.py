@@ -162,8 +162,10 @@ def _build(lang: str, text: str, warnings, words) -> Reference:
                     tense=None if tense is None else bool(tense), length=ph.get("length")))
             ref.syllables.append(RefSyllable(
                 word=wi, phones=(a, len(ref.phones)), text=str(sy.get("text") or ""),
-                tone=_opt_int(sy.get("tone")), tone_lexical=_opt_int(sy.get("tone_lexical")),
-                tone_alts=[int(t) for t in sy.get("tone_alts") or ()], stress=_opt_int(sy.get("stress"))))
+                tone=_among(sy, "tone", 1, 5), tone_lexical=_among(sy, "tone_lexical", 1, 5),
+                tone_alts=[int(t) for t in sy.get("tone_alts") or ()], stress=_among(sy, "stress", 0, 2)))
+            if any(not 1 <= t <= 5 for t in ref.syllables[-1].tone_alts):
+                raise ValueError("a syllable's 'tone_alts' must be 1 to 5")
         ref.words.append(RefWord(text=str(wtext), syllables=(s0, len(ref.syllables)),
                                  phones=(p0, len(ref.phones)), char_span=(int(span[0]), int(span[1]))))
     return ref
@@ -185,8 +187,13 @@ def _alt(x) -> tuple[str, float]:
     return str(x[0]), min(0.0, w)
 
 
-def _opt_int(x):
-    return None if x is None else int(x)
+def _among(syllable: dict, name: str, lowest: int, highest: int) -> int | None:
+    v = syllable.get(name)
+    if v is None:
+        return None
+    if not lowest <= v <= highest:
+        raise ValueError(f"a syllable's {name!r} must be {lowest} to {highest} or null, not {v}")
+    return int(v)
 
 
 def reference_from_target(target, lang: str | None = None) -> Reference:

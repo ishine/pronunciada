@@ -26,8 +26,12 @@ constexpr double kMinAudioS = 0.25;
 constexpr float kSilencePeak = 1e-4f;
 constexpr double kBig = std::numeric_limits<double>::max();
 
-// pronunciada/audio.py STOPPED_S, STOPPED_ROOM_S
-constexpr double kStoppedS = 0.07, kStoppedRoomS = 0.04;
+// pronunciada/audio.py PARTLY, PARTLY_ROOM_S, PARTLY_LIMITS_S
+constexpr double kPartly = 0.9, kPartlyRoomS = 0.08;
+constexpr double kPartlyLeastS = 1.0, kPartlyMostS = 10.0;
+// A word that begins this close to the end of the recording, or ends this
+// close to its start, lies in the silence added around it.
+constexpr double kOutsideS = 0.03;
 // A word that begins this long after the last sound the model hears was not
 // said (pronunciada/scorer.py OVER_S).
 constexpr double kOverS = 0.11;
@@ -815,28 +819,51 @@ PronunciationScorer::Prepared PronunciationScorer::Impl::Prepare(
     int32_t before = 0, after = 0;
     EdgePad(p.samples.data(), n, tight, &before, &after);
     int32_t room = static_cast<int32_t>(std::nearbyint(edge_room_s_ / 0.02)) * 320;
-    int32_t behind = after ? room : 0;
-    // Somebody who stops halfway: a recording too short for the text, counted
-    // from where the speech begins, gets more silence behind it, or the sounds
-    // that were not said would be laid over the ones that were.
-    double sounds = static_cast<double>(target.sounds.size());
-    int32_t quiet = FramesBeforeSpeech(p.samples.data(), n, tight);
-    if (quiet >= 0 && n - quiet * 320 < kStoppedS * sounds * AcousticModel::kSampleRate) {
-      double s = std::max(1.0, kStoppedRoomS * sounds);
-      behind = std::max(behind, 320 * static_cast<int32_t>(std::nearbyint(
-                                          s * AcousticModel::kSampleRate / 320)));
-    }
     if (before) {
       p.lead = room;
       p.samples.insert(p.samples.begin(), room, 0.0f);
     }
-    p.samples.insert(p.samples.end(), behind, 0.0f);
+    if (after) p.samples.insert(p.samples.end(), room, 0.0f);
     n = static_cast<int32_t>(p.samples.size());
   }
   p.plan = AcousticModel::Plan(p.samples.data(), n, pad_,
                                carriers_.recordings.empty() ? nullptr : &carriers_);
   p.outputs = layers_;
   return p;
+}
+
+// Every sound of the text takes at least a moment in the alignment, so the
+// sounds that are not in the recording would be laid over the ones that are.
+bool PronunciationScorer::Impl::MakeRoom(const std::vector<ModelOutput> &outputs,
+                                         const Target &target, Prepared *p) const {
+  if (!p->error.empty() || p->has_room || target.words.size() < 2 ||
+      outputs.size() != p->plan.runs.size()) {
+    return false;
+  }
+  p->has_room = true;
+  const AcousticOutput ac = AcousticModel::Combine(p->plan, outputs);
+  int32_t heard = 0, previous = -1;
+  for (int32_t t = 0; t < ac.num_frames; ++t) {
+    const float *row = ac.log_probs.data() + static_cast<size_t>(t) * ac.vocab;
+    int32_t id = static_cast<int32_t>(std::max_element(row, row + ac.vocab) - row);
+    heard += id != previous && id >= 4;  // ids 0-3 are not speech
+    previous = id;
+  }
+  size_t wanted = 0;
+  for (const TargetSound &s : target.sounds) wanted += SplitUtf8(s.ipa).size();
+  if (heard == 0 || heard >= kPartly * wanted) return false;
+  double s = std::min(std::max(kPartlyRoomS * (static_cast<double>(wanted) - heard),
+                               kPartlyLeastS),
+                      kPartlyMostS);
+  int32_t room = 320 * static_cast<int32_t>(std::nearbyint(s * AcousticModel::kSampleRate / 320));
+  std::vector<float> samples(static_cast<size_t>(p->num_samples) + 2 * static_cast<size_t>(room),
+                             0.0f);
+  std::copy_n(p->samples.begin() + p->lead, p->num_samples, samples.begin() + room);
+  p->samples = std::move(samples);
+  p->lead = room;
+  p->plan = AcousticModel::Plan(p->samples.data(), static_cast<int32_t>(p->samples.size()), pad_,
+                                carriers_.recordings.empty() ? nullptr : &carriers_);
+  return true;
 }
 
 PronunciationResult PronunciationScorer::Impl::Score(const float *samples,
@@ -857,6 +884,10 @@ PronunciationResult PronunciationScorer::Impl::Score(const float *samples,
   double t0 = NowMs();
   std::vector<ModelOutput> outs;
   for (const ModelRun &run : p.plan.runs) outs.push_back(model_->Forward(run, p.outputs));
+  if (MakeRoom(outs, target, &p)) {
+    outs.clear();
+    for (const ModelRun &run : p.plan.runs) outs.push_back(model_->Forward(run, p.outputs));
+  }
   double ms_model = NowMs() - t0;
   Started st = Start(p, outs, target, strictness);
   t0 = NowMs();
@@ -1524,6 +1555,9 @@ PronunciationScorer::Impl::Pass PronunciationScorer::Impl::Evaluate(
   bool have_track = false;
   const float *clip = samples ? samples + lead : nullptr;  // without added silence
   if (clip_n < 0) clip_n = num_samples;
+  // the recording itself on the clock of the rows, without added silence
+  const double clip_start = static_cast<double>(lead) / AcousticModel::kSampleRate;
+  const double clip_end = clip_start + static_cast<double>(clip_n) / AcousticModel::kSampleRate;
   if ((prosody_ || delivery_) && samples) {
     track = TrackPitch(samples, num_samples, pitch_taps_, pitch_skip_);
     have_track = true;
@@ -1935,10 +1969,11 @@ PronunciationScorer::Impl::Pass PronunciationScorer::Impl::Evaluate(
       wzs_shown[k] = wl_coef_[0] * zsc + rest;
     }
   }
+  const bool floored = nw == 1 && wzl[0] <= Logit(kProbClip) + 1e-9;
   // A prompt of one word: its word log-odds come from the model fitted on
   // words recorded alone (pronunciada/word_lone.py). Not when the word is at
   // the floor already.
-  if (nw == 1 && fits && !lone_features_.empty()) {
+  if (nw == 1 && fits && !floored && !lone_features_.empty()) {
     auto col = [&](const std::string &name) {
       auto it = W.num.find(name);
       return it == W.num.end() ? std::nan("") : it->second[0];
@@ -1992,7 +2027,7 @@ PronunciationScorer::Impl::Pass PronunciationScorer::Impl::Evaluate(
   // ranks them less well (pronunciada/sound_lone.py). Only the probability
   // shown changes; the lenient and strict values stay the shipped model's.
   std::vector<double> szl_shown = s_zl, szs_shown = s_zs;
-  if (nw == 1 && n >= 2 && fits && !slone_features_.empty() && !sreg.empty()) {
+  if (nw == 1 && n >= 2 && fits && !floored && !slone_features_.empty() && !sreg.empty()) {
     double mean_zl = 0.0, reg_sum = 0.0;
     for (double v : s_zl) mean_zl += v / n;
     int32_t reg_n = 0;
@@ -2260,7 +2295,12 @@ PronunciationScorer::Impl::Pass PronunciationScorer::Impl::Evaluate(
     w.present_prob = PresentProb(llr_del, tw.first_sound, tw.end_sound);
     prob = prob * w.present_prob;
     w.omitted = w.present_prob < 0.5;
-    if (placed && nw > 1 && w.start >= over) {  // nothing was heard any more by then
+    // in the silence added around the recording
+    const bool outside =
+        clip_n != num_samples && (w.start >= clip_end - kOutsideS ||
+                                  w.end <= clip_start + kOutsideS);
+    // or nothing was heard any more by then
+    if (placed && nw > 1 && (outside || w.start >= over)) {
       w.present_prob = 0.0;
       w.omitted = true;
     }

@@ -44,7 +44,7 @@ bool ReadWave(const std::string &path, std::vector<float> *samples,
   size_t data_len = 0;
   size_t i = 12;
   while (i + 8 <= n) {
-    uint32_t len = Load<uint32_t>(p + i + 4);
+    size_t len = Load<uint32_t>(p + i + 4);
     const uint8_t *body = p + i + 8;
     size_t avail = n - (i + 8);
     if (memcmp(p + i, "fmt ", 4) == 0 && len >= 16 && avail >= 16) {
@@ -62,6 +62,7 @@ bool ReadWave(const std::string &path, std::vector<float> *samples,
       data_len = len > avail ? avail : len;
       break;
     }
+    if (len >= avail) break;  // also keeps the sum below from wrapping where size_t has 32 bits
     i += 8 + len + (len & 1);
   }
   if (!data || channels == 0) return fail(path + ": no fmt or data chunk");

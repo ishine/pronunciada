@@ -267,6 +267,12 @@ std::string Str(const Json *j) {
   return (j && j->kind == Json::kString) ? j->str : std::string();
 }
 
+// A stress (0 to 2) or a tone (1 to 5), or nothing (`none`).
+bool InRange(int32_t v, int32_t none, int32_t lo, int32_t hi) { return v == none || (v >= lo && v <= hi); }
+
+// A number was written that means "nothing" inside this program.
+bool Is(const Json *j, double v) { return j && j->kind == Json::kNumber && j->num == v; }
+
 // A whole number: null / absent -> fallback. False for a number that is not
 // finite or does not fit an int32.
 bool OptInt(const Json *j, int32_t fallback, int32_t *out) {
@@ -301,6 +307,13 @@ bool ParseSyllables(const Json &syls, int32_t wi, std::vector<TargetSyllable> *s
           !OptInt(sy.Find("tone_lexical"), 0, &syl.tone_lexical)) {
         return fail("a syllable's 'stress', 'tone' or 'tone_lexical' is not a whole number");
       }
+      if (!InRange(syl.stress, -1, 0, 2) || Is(sy.Find("stress"), -1)) {
+        return fail("a syllable's 'stress' must be 0, 1, 2 or null");
+      }
+      if (!InRange(syl.tone, 0, 1, 5) || !InRange(syl.tone_lexical, 0, 1, 5) ||
+          Is(sy.Find("tone"), 0) || Is(sy.Find("tone_lexical"), 0)) {
+        return fail("a syllable's 'tone' and 'tone_lexical' must be 1 to 5 or null");
+      }
       if (const Json *ta = sy.Find("tone_alts")) {
         if (ta->arr.size() > static_cast<size_t>(kMaxSoundAlternatives)) {
           return fail("a syllable has more than " + std::to_string(kMaxSoundAlternatives) + " 'tone_alts'");
@@ -310,6 +323,7 @@ bool ParseSyllables(const Json &syls, int32_t wi, std::vector<TargetSyllable> *s
           if (!OptInt(&x, 0, &tone)) {
             return fail("a syllable's 'tone_alts' entry is not a whole number");
           }
+          if (tone < 1 || tone > 5) return fail("a syllable's 'tone_alts' must be 1 to 5");
           syl.tone_alts.push_back(tone);
         }
       }

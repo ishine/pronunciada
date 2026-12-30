@@ -187,11 +187,13 @@ function createThreadedPronunciationScorer(Module, ort, session, bundleBytes) {
       };
       await run(runs);
       let msModel = performance.now() - t0;
-      // doubtful words are heard again, only the part of the recording around them
-      const more = Module._PronunciadaWasmListenAgain(handle, strict);
-      const t1 = performance.now();
-      await run(more);
-      msModel += performance.now() - t1;
+      // doubtful words are heard again, only the part of the recording around them,
+      // and a recording that holds only a part of the text, with silence around it
+      for (let more; (more = Module._PronunciadaWasmListenAgain(handle, strict)) > 0;) {
+        const t1 = performance.now();
+        await run(more);
+        msModel += performance.now() - t1;
+      }
       const r = JSON.parse(takeString(Module._PronunciadaWasmFinish(handle, strict)));
       if (r.timing_ms) r.timing_ms.model = msModel;
       return r;

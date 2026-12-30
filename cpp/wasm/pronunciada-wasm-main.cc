@@ -195,13 +195,19 @@ void PronunciadaWasmSetOutput(void *h, int32_t k, const char *name,
   }
 }
 
-// After the outputs of all runs are set: how many further runs the model needs
-// for words that are heard twice, most often none. Set their outputs in the
-// same way (run numbers start at 0 again) and call Finish.
+// After the outputs of all runs are set: how many further runs the model needs,
+// most often none. Set their outputs in the same way (run numbers start at 0
+// again) and call this again until it returns 0, then call Finish. There are two
+// reasons for them: the recording holds only a part of the text and is heard
+// again with silence around it, and doubtful words are heard again.
 int32_t PronunciadaWasmListenAgain(void *h, float strictness) {
   External *e = static_cast<External *>(h);
   if (!e || e->started) return 0;
   try {
+    if (e->scorer->MakeRoom(e->outputs, e->target, &e->prepared)) {
+      e->outputs.assign(e->prepared.plan.runs.size(), pronunciada::ModelOutput());
+      return static_cast<int32_t>(e->outputs.size());
+    }
     e->first = e->scorer->Start(e->prepared, e->outputs, e->target, strictness);
     e->started = true;
     e->outputs.assign(e->first.plan.runs.size(), pronunciada::ModelOutput());

@@ -243,16 +243,25 @@ def edge_pad(wav: np.ndarray, target_s: float = EDGE_TARGET_S,
 
 
 EDGE_ROOM_S = 0.2            # silence a tightly cut clip keeps at that edge for every stage after the speech model
-# Somebody who stops halfway: every sound of the text takes at least a moment in the alignment, so in a recording that ends
-# with the last word said, the sounds that were not said were laid over the ones that were. A recording with less than
-# STOPPED_S for each sound of the text, from where the speech begins, gets STOPPED_ROOM_S for each sound (at least a second) of silence behind it.
-STOPPED_S, STOPPED_ROOM_S = 0.07, 0.04
+# Somebody who stops halfway, or a recording that starts late: every sound of the text takes at least a moment in the alignment,
+# so the sounds that are not in the recording were laid over the ones that are. Of a complete reading the speech model hears about
+# as many symbols as the text has, whoever reads and however slowly (in 82 recordings of eight languages 0.79 at the least and 0.96 in the middle;
+# with the last four words missing 0.8 in the middle). Where it hears less than PARTLY of them, the recording is heard again
+# with room for the others on both sides: PARTLY_ROOM_S for each, between the two limits.
+PARTLY, PARTLY_ROOM_S, PARTLY_LIMITS_S = 0.9, 0.08, (1.0, 10.0)
 
 
-def edge_room(wav: np.ndarray, sounds: int = 0) -> tuple[np.ndarray, float]:
+def room_for_unsaid(heard: int, wanted: int) -> int:
+    """Samples of silence to add on either side when the speech model heard `heard` symbols of a text of `wanted`."""
+    if not 0 < heard < PARTLY * wanted:
+        return 0
+    s = min(max(PARTLY_ROOM_S * (wanted - heard), PARTLY_LIMITS_S[0]), PARTLY_LIMITS_S[1])
+    return int(round(s * SAMPLE_RATE / EDGE_FRAME)) * EDGE_FRAME
+
+
+def edge_room(wav: np.ndarray) -> tuple[np.ndarray, float]:
     """`wav` with EDGE_ROOM_S of silence on each side where the speech starts or ends within
-    EDGE_TRIGGER_S of the edge, and the seconds added in front; more at the end when it is too short for a text of
-    `sounds` sounds. Other clips come back as they are.
+    EDGE_TRIGGER_S of the edge, and the seconds added in front. Other clips come back as they are.
     PRONUNCIADA_EDGE_ROOM (seconds, 0 = off) is for A/B runs."""
     from ._overrides import env_number
 
@@ -260,9 +269,6 @@ def edge_room(wav: np.ndarray, sounds: int = 0) -> tuple[np.ndarray, float]:
     n = int(round((EDGE_ROOM_S if room is None else max(0.0, room)) * SAMPLE_RATE / EDGE_FRAME))
     k, m = edge_pad(wav)
     k, m = n * bool(k), n * bool(m)
-    sp = speech_frames(wav)
-    if n and sp is not None and len(wav) - sp[0] * EDGE_FRAME < STOPPED_S * sounds * SAMPLE_RATE:
-        m = max(m, int(round(max(1.0, STOPPED_ROOM_S * sounds) * SAMPLE_RATE / EDGE_FRAME)))
     if not (k or m):
         return wav, 0.0
     return (np.concatenate([np.zeros(k * EDGE_FRAME, np.float32), wav, np.zeros(m * EDGE_FRAME, np.float32)]),

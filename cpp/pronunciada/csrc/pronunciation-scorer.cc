@@ -223,6 +223,18 @@ PronunciationScorer::Prepared PronunciationScorer::Prepare(
       [&] { return impl_->Prepare(samples, n, sample_rate, target); });
 }
 
+bool PronunciationScorer::MakeRoom(const std::vector<ModelOutput> &outputs,
+                                   const Target &target, Prepared *prepared) const {
+  if (!prepared) return false;
+  bool made = false;
+  PronunciationResult r = Guarded<PronunciationResult>([&] {
+    made = impl_->MakeRoom(outputs, target, prepared);
+    return PronunciationResult();
+  });
+  if (!r.error.empty()) prepared->error = r.error;
+  return made;
+}
+
 PronunciationResult PronunciationScorer::Finish(const Prepared &prepared,
                                                 const std::vector<ModelOutput> &outputs,
                                                 const Target &target,

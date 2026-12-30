@@ -382,7 +382,7 @@ def main() -> None:
     import pronunciada
     from pronunciada import uncertain_word as UW
     from pronunciada import word_lang as WL
-    from pronunciada.audio import edge_room, load_audio
+    from pronunciada.audio import EDGE_ROOM_S, edge_room, load_audio
     from pronunciada.core import phones_for, reference_from_target, score_phones
     from pronunciada.scorer import Scorer
 
@@ -488,8 +488,9 @@ def main() -> None:
                     F0.np = np
             items.append({"id": c["id"] + ("" if s == 0.5 else f" (strictness {s:g})"), "stem": str(stem), "out": o,
                           "strictness": s, "samples": int(len(wav)), "target": target, "wav": wav,
-                          "room": edge_room(load_audio(wav), sum(len(sy["phones"]) for w in target["words"]
-                                                                       for sy in w["syllables"]))})
+                          "room": edge_room(load_audio(wav)),
+                          # silence for words that were not said: only the end-to-end check can tell where it lies
+                          "partial": (res._pronunciada["edge"] or (0.0,))[0] > EDGE_ROOM_S})
     for k in env:
         del os.environ[k]
     full_scorer = Scorer(lang, frontend=False, **one)
@@ -542,7 +543,7 @@ def main() -> None:
     per_clip = {}
     for m in modes:
         tol = a.tol_arith if m == "arith" else a.tol
-        ds = [diff(r, c) for r, c in zip(refs, res_cpp[m][0])]
+        ds = [diff(r, r if m == "arith" and it["partial"] else c) for r, c, it in zip(refs, res_cpp[m][0], items)]
         summ[m] = summarise(ds, tol)
         per_clip[m] = [max((max(v) for v in d["fields"].values() if v), default=0.0) for d in ds]
     gap = summarise([diff(p, r) for p, r in zip(product, refs)], a.tol)
@@ -573,7 +574,9 @@ def main() -> None:
     if r20_words:
         L += [f"Words re-scored against their other readings (round 20) by the Python side: {r20_words}.", ""]
     names = {"arith": ("Arithmetic check", "The C++ tool reads Python's frame probabilities, so only the ported "
-                       "scoring code is compared."),
+                       "scoring code is compared."
+                       + (f" Without the {sum(it['partial'] for it in items)} recordings that hold only a part of "
+                          "their text." if any(it["partial"] for it in items) else "")),
              "e2e": ("End-to-end check", "The C++ tool starts from the WAV file: its own features, its own run of the "
                      "speech model" + (" (the IPA tier has no adapter)." if ipa else ", its own adapter."))}
     for m in modes:
