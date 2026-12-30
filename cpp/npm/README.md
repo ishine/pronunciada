@@ -47,7 +47,7 @@ on your own server; only the text is sent to it.
 | `pronunciada.onnx` | 31 MB | once, for all languages |
 | `pronunciada-<lang>.bin` | 4 to 14 MB | once per language |
 
-The model and the language files come from the project's Hugging Face Space and are kept in
+The model and the language files come from the project's pages on Hugging Face and are kept in
 the browser's Cache Storage. To host them yourself, pass `model` and `bundle` as URLs or as bytes:
 
 ```js

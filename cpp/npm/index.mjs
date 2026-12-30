@@ -12,10 +12,11 @@ export const LANGUAGES = [
 ];
 // Empty since 1.6.0: every language passed its test. Kept so that existing imports go on working.
 export const EXPERIMENTAL = [];
-export const FILES = 'https://huggingface.co/spaces/kimitonatsu/pronunciada/resolve/main/models-2/';   // models/ holds the files of 1.6.0 and earlier
+export const FILES = 'https://huggingface.co/kimitonatsu/pronunciada/resolve/main/browser/models-2/';
+const EARLIER = 'https://huggingface.co/spaces/kimitonatsu/pronunciada/resolve/main/';   // where the language files up to 2.0.0 are
 
 const CACHE = 'pronunciada-1';
-const MODEL = 'pronunciada.onnx?v=1';
+const MODEL = EARLIER + 'models-2/pronunciada.onnx?v=1';   // the same since 2.0.0: a browser that has it does not load it again
 const DATA = '2.1.0';        // in the language file's address, so that a kept file of an earlier version is not used
 
 // A file as bytes: from Cache Storage when the browser has it, else downloaded and kept.
@@ -77,8 +78,8 @@ async function prune(files) {
     const cache = await caches.open(CACHE);
     for (const r of await cache.keys()) {
       const v = new URL(r.url).searchParams.get('v');
-      const old = r.url.startsWith(FILES) ? v && v !== DATA : r.url.startsWith(FILES.replace(/models-2\/$/, 'models/'));
-      if (old && r.url !== FILES + MODEL && !inUse.includes(r.url)) await cache.delete(r);
+      const old = r.url.startsWith(FILES) ? v && v !== DATA : r.url.startsWith(EARLIER + 'models-2/') ? v : r.url.startsWith(EARLIER + 'models/');
+      if (old && r.url !== MODEL && !inUse.includes(r.url)) await cache.delete(r);
     }
   } catch (e) {
     // no Cache Storage
@@ -96,7 +97,7 @@ let said = '';                 // the last line the module wrote: the reason whe
 
 // options:
 //   lang        one of LANGUAGES (required unless `bundle` is given as bytes)
-//   model       URL or bytes of the speech model (default: FILES + 'pronunciada.onnx', 31 MB)
+//   model       URL or bytes of the speech model (default: the project's own, which is also at FILES + 'pronunciada.onnx', 31 MB)
 //   bundle      URL or bytes of the language file (default: FILES + 'pronunciada-<lang>.bin', 4 to 14 MB)
 //   onProgress  called with {url, loaded, total} while a file downloads
 //   locateFile  where pronunciada-module.wasm is, if your bundler moves it: (name) => url
@@ -115,7 +116,7 @@ export async function createScorer(options = {}) {
     });
     modulePromise.catch(() => { modulePromise = null; });
   }
-  const files = [options.model || FILES + MODEL, options.bundle || `${FILES}pronunciada-${lang}.bin?v=${DATA}`];
+  const files = [options.model || MODEL, options.bundle || `${FILES}pronunciada-${lang}.bin?v=${DATA}`];
   const [Module, model, bundle] = await Promise.all([modulePromise, bytes(files[0], onProgress), bytes(files[1], onProgress)]);
   prune(files);
 

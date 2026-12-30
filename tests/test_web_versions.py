@@ -24,11 +24,11 @@ def test_only_files_of_earlier_versions_are_dropped(tmp_path):
     a page with two languages downloaded both on every visit."""
     code = (ROOT / "cpp/npm/index.mjs").read_text(encoding="utf-8")
     code = re.sub(r"^import createPronunciadaModule .*$", "const createPronunciadaModule = null;", code, flags=re.M)
-    (tmp_path / "index.mjs").write_text(code + "\nexport { prune, MODEL, DATA };\n", encoding="utf-8")
+    (tmp_path / "index.mjs").write_text(code + "\nexport { prune, MODEL, DATA, EARLIER };\n", encoding="utf-8")
     (tmp_path / "run.mjs").write_text("""
-        import { prune, FILES, MODEL, DATA } from './index.mjs';
-        const stay = [FILES + MODEL, FILES + 'pronunciada.onnx', FILES + 'pronunciada-en.bin', `${FILES}pronunciada-de.bin?v=${DATA}`, 'https://example.com/a.bin?v=1'];
-        const go = [`${FILES}pronunciada-en.bin?v=1.9.9`, FILES.replace('models-2', 'models') + 'pronunciada-en.bin?v=1.6.0', FILES.replace('models-2', 'models') + 'model.onnx'];
+        import { prune, FILES, MODEL, DATA, EARLIER } from './index.mjs';
+        const stay = [MODEL, EARLIER + 'models-2/pronunciada-en.bin', FILES + 'pronunciada.onnx', FILES + 'pronunciada-en.bin', `${FILES}pronunciada-de.bin?v=${DATA}`, 'https://example.com/a.bin?v=1'];
+        const go = [`${FILES}pronunciada-en.bin?v=1.9.9`, EARLIER + 'models-2/pronunciada-en.bin?v=2.0.0', EARLIER + 'models/pronunciada-en.bin?v=1.6.0', EARLIER + 'models/model.onnx'];
         const used = `${FILES}pronunciada-fr.bin?v=0`;
         let kept = [...stay, ...go, used];
         globalThis.caches = { open: async () => ({ keys: async () => kept.map((url) => ({ url })), delete: async (r) => { kept = kept.filter((u) => u !== r.url); } }) };
