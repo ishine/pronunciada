@@ -574,14 +574,11 @@ class Scorer:
             pitch = Ahead(lambda: _f0_track(np.asarray(wav, dtype=np.float32)), start=ahead)
             lpa, fb, emb = self._posteriors(wav, timing)
             if _edge and len(ref.words) > 1:
-                from . import unread as _U
                 from .mismatch import heard
-                from .text.ipa import to_ids
+                from . import unread as _U
 
                 sounds = heard(emb.lp if emb else lpa)
-                said = _U.said_words(sounds, [[i for p in ref.phones[slice(*w.phones)] for i in to_ids(p.ipa)] for w in ref.words])
-                if said:                         # the words that were not read come back at the end
-                    ref = _U.part(ref, said)
+                ref, said, _ = _U.read_part(ref, sounds)    # the words that were not read come back at the end
                 room = room_for_unsaid(len(sounds), sum(len(p.ipa) for p in ref.phones)) if len(ref.words) > 1 else 0
                 if room:
                     quiet = np.zeros(room, np.float32)
@@ -752,7 +749,13 @@ class Scorer:
             lpa0 = self._posteriors(wav, {}, use_carriers=False)[0]
             ev0 = score_reference(lpa0, ref, insertion=self.lang == "ko" or (self.lang == "ja" and _r19("step")))
             nh = _not_heard(lpa0, F.phone_table(lpa0, ref, ev0, self.native, dur), len(ref.phones))
-        if nh and _clear_speech(wav, aq, len(ref.syllables), self.lang):
+        if nh and said and aq is not None:       # the audio check above expected the whole text
+            from . import quality as Q
+
+            own = Q.check(clip, len(ref.syllables), self.lang)
+        else:
+            own = aq
+        if nh and _clear_speech(wav, own, len(ref.syllables), self.lang):
             # The waveform holds clean voiced speech: somebody spoke, so "no speech" is the wrong answer
             # even if the speech model made little of it (it hears some lone syllables poorly: a
             # one-vowel Mandarin syllable such as 五 or 二). The recording is scored as usual.
@@ -958,7 +961,7 @@ class Scorer:
                 "word_z_len": spread(c, c["w_zl"], low), "word_z_str": spread(c, c["w_zs"], low),
                 "sentence": sentence,
                 "sentence_z_len": float(c["sent_zl"]), "sentence_z_str": float(c["sent_zs"]),
-                "omitted": spread(c, c["W"]["omitted_f"].astype(bool), True)}
+                "omitted": np.array([w.omitted for w in result.words], dtype=bool)}
 
     def sound_outputs(self, result: SentenceResult, model) -> dict:
         """Outputs of another sound calibrator (LevelModel or packaged name) on the cached

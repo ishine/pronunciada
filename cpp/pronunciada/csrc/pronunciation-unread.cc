@@ -6,20 +6,37 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
+#include <iterator>
 #include <utility>
 
 namespace pronunciada {
 
 namespace {
 
-constexpr double kPartly = 0.9;
 constexpr int32_t kLeastWords = 3, kLeastSounds = 12;
-constexpr double kSame = 1.0, kOther = -1.0, kGap = -0.7;
-constexpr double kLeap = -5.0, kFar = -0.02, kEdge = 1.0;
+// prices, in hundredths
+constexpr int32_t kSame = 100, kOther = -100, kGap = -70;
+constexpr int32_t kLeap = -500, kFar = -2, kFirst = 100, kLast = 300;
+constexpr double kFilled = 0.5;
+constexpr int32_t kRun = 3;
 constexpr double kNotSaid = 1e-4;
 
-bool Close(double a, double b) { return std::abs(a - b) < 1e-6; }
+// A step of the best way: a heard symbol that is the text's, another heard
+// one, or a symbol of the text only.
+enum class Step : uint8_t { kTextOnly, kOtherHeard, kSameHeard };
+
+// The heard symbols from here to the next kRun in a row that are those of the
+// text.
+template <typename Iterator>
+int32_t Others(Iterator from, Iterator to) {
+  int32_t count = 0, run = 0;
+  for (; from != to; ++from) {
+    count += *from != Step::kTextOnly;
+    run = *from == Step::kSameHeard ? run + 1 : 0;
+    if (run == kRun) return count - kRun;
+  }
+  return count;
+}
 
 }  // namespace
 
@@ -34,30 +51,30 @@ std::vector<bool> SaidWords(const std::vector<int32_t> &heard,
   const int32_t n = static_cast<int32_t>(text.size());
   const int32_t m = static_cast<int32_t>(heard.size());
   const int32_t num_words = static_cast<int32_t>(words.size());
-  if (num_words <= kLeastWords || m == 0 || m >= kPartly * n) return {};
-  std::vector<double> rows((static_cast<size_t>(m) + 1) * (n + 1));
-  auto at = [&](int32_t i, int32_t j) -> double & {
+  if (num_words <= kLeastWords || m == 0) return {};
+  std::vector<int32_t> rows((static_cast<size_t>(m) + 1) * (n + 1));
+  auto at = [&](int32_t i, int32_t j) -> int32_t & {
     return rows[static_cast<size_t>(i) * (n + 1) + j];
   };
   // a leap from the beginning of word a to that of word b (b = num_words: the end)
   auto leap = [&](int32_t i, int32_t a, int32_t b) {
-    return at(i, ends[a]) + (a == 0 ? kEdge : 0) + (b == num_words ? kEdge : 0) + kLeap +
+    return at(i, ends[a]) + (a == 0 ? kFirst : 0) + (b == num_words ? kLast : 0) + kLeap +
            kFar * (ends[b] - ends[a]);
   };
   // goes on in the text without the recording
   auto along = [&](int32_t i) {
     for (int32_t j = 1; j <= n; ++j) at(i, j) = std::max(at(i, j), at(i, j - 1) + kGap);
     // the best word to leap from, by the values before any leap
-    double top = at(i, 0) + kEdge;
+    int32_t top = at(i, 0) + kFirst;
     for (int32_t b = 1; b <= num_words; ++b) {
-      double &x = at(i, ends[b]);
-      const double here = x - kFar * ends[b];
-      x = std::max(x, top + kFar * ends[b] + kLeap + (b == num_words ? kEdge : 0));
+      int32_t &x = at(i, ends[b]);
+      const int32_t here = x - kFar * ends[b];
+      x = std::max(x, top + kFar * ends[b] + kLeap + (b == num_words ? kLast : 0));
       top = std::max(top, here);
     }
     for (int32_t j = 1; j <= n; ++j) at(i, j) = std::max(at(i, j), at(i, j - 1) + kGap);
   };
-  std::fill(rows.begin(), rows.begin() + n + 1, -std::numeric_limits<double>::infinity());
+  std::fill(rows.begin(), rows.begin() + n + 1, -1000000000);
   at(0, 0) = 0;
   along(0);
   for (int32_t i = 1; i <= m; ++i) {
@@ -68,31 +85,47 @@ std::vector<bool> SaidWords(const std::vector<int32_t> &heard,
     }
     along(i);
   }
-  // the way back: which words the best way leaped over
-  std::vector<bool> said(num_words, true);
-  bool any = false;
+  // the way back: the leaps of the best way, and its steps between them
+  struct Leap {
+    int32_t from, to;
+    size_t step;
+  };
+  std::vector<Leap> leaps;
+  std::vector<Step> steps;
   int32_t i = m, j = n;
   while (i > 0 || j > 0) {
-    const double v = at(i, j);
-    if (i && j && Close(v, at(i - 1, j - 1) + (text[j - 1] == heard[i - 1] ? kSame : kOther))) {
+    const int32_t v = at(i, j);
+    const bool same = i && j && text[j - 1] == heard[i - 1];
+    if (i && j && v == at(i - 1, j - 1) + (same ? kSame : kOther)) {
+      steps.push_back(same ? Step::kSameHeard : Step::kOtherHeard);
       --i;
       --j;
-    } else if (i && Close(v, at(i - 1, j) + kGap)) {
+    } else if (i && v == at(i - 1, j) + kGap) {
+      steps.push_back(Step::kOtherHeard);
       --i;
-    } else if (j && Close(v, at(i, j - 1) + kGap)) {
+    } else if (j && v == at(i, j - 1) + kGap) {
+      steps.push_back(Step::kTextOnly);
       --j;
     } else {
       int32_t b = static_cast<int32_t>(std::lower_bound(ends.begin(), ends.end(), j) - ends.begin());
       int32_t a = b - 1;
-      while (a > 0 && !Close(leap(i, a, b), v)) --a;
+      while (a > 0 && leap(i, a, b) != v) --a;
       j = ends[a];
-      if (b - a >= kLeastWords && ends[b] - ends[a] >= kLeastSounds) {
-        std::fill(said.begin() + a, said.begin() + b, false);
-        any = true;
-      }
+      leaps.push_back({a, b, steps.size()});
     }
   }
-  if (!any || std::count(said.begin(), said.end(), true) == 0) return {};
+  std::vector<bool> said(num_words, true);
+  for (const Leap &x : leaps) {
+    const int32_t sounds = ends[x.to] - ends[x.from];
+    if (x.to - x.from < kLeastWords || sounds < kLeastSounds) continue;
+    const auto here = steps.begin() + x.step;
+    if (Others(here, steps.end()) + Others(std::make_reverse_iterator(here), steps.rend()) <
+        kFilled * sounds) {
+      std::fill(said.begin() + x.from, said.begin() + x.to, false);
+    }
+  }
+  const auto read = std::count(said.begin(), said.end(), true);
+  if (read == 0 || read == num_words) return {};
   return said;
 }
 
@@ -147,6 +180,9 @@ void PutBack(const Target &target, const std::vector<bool> &said, PronunciationR
     if (said[k]) {
       w = r->words[next++];
       now = w.end;
+      for (int32_t i = 0; i != w.num_sounds; ++i) {
+        now = std::max<double>(now, r->sounds[w.first_sound + i].end);
+      }
       const int32_t p0 = w.first_sound - tw.first_sound;
       for (int32_t i = 0; i != w.num_syllables; ++i) {
         SyllableScore y = r->syllables[w.first_syllable + i];

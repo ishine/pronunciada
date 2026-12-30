@@ -144,9 +144,10 @@ def _reference(scorer, text):
 
 
 def _said(scorer, wav: np.ndarray, ref, dur: float, warnings: list):
-    """The scorer's own checks, on the scorer's own inputs: (fits, [word was said], audio check).
-    Same rules as Scorer.score: the text is too long for the audio, none of the text's sounds was
-    heard, and per word the omission model behind WordResult.omitted."""
+    """The scorer's own checks, on the scorer's own inputs: (fits, [word was said], audio check, [word
+    belongs to a stretch that was read]). Same rules as Scorer.score: long stretches of the text that
+    were not read are taken out first (pronunciada.unread), the text is too long for the audio, none of
+    the text's sounds was heard, and per word the omission model behind WordResult.omitted."""
     from . import features as F
     from . import scorer as S
     from .align import score_reference
@@ -158,33 +159,47 @@ def _said(scorer, wav: np.ndarray, ref, dur: float, warnings: list):
         aq = Q.check(wav, len(ref.syllables), scorer.lang)
     from .audio import edge_room
 
+    clip, own = wav, aq
     wav, _ = edge_room(wav)
-    lpa = scorer._posteriors(wav, {})[0]
-    ev = score_reference(lpa, ref)
+    lpa, _, emb = scorer._posteriors(wav, {})
     n_words = len(ref.words)
+    read, alike = [True] * n_words, True
+    if n_words > 1:
+        from .mismatch import heard
+        from .unread import read_part
+
+        ref, some, alike = read_part(ref, heard(emb.lp if emb else lpa))
+        if some:
+            read = some
+            if not alike:
+                warnings.append("the recording does not seem to be of this text")
+            if aq is not None:
+                own = Q.check(clip, len(ref.syllables), scorer.lang)
+    ev = score_reference(lpa, ref)
     if not np.isfinite(ev.L_can) or ev.L_can <= -1e5:
         warnings.append("the text is too long for the audio (the expected sounds cannot all fit)")
-        return False, [False] * n_words, aq
+        return False, [False] * n_words, aq, read
     tab = F.phone_table(lpa, ref, ev, scorer.native, dur)
     nh = S._not_heard(lpa, tab, len(ref.phones))
     if nh and scorer._carriers(wav):
         lpa0 = scorer._posteriors(wav, {}, use_carriers=False)[0]
         ev0 = score_reference(lpa0, ref)
         nh = S._not_heard(lpa0, F.phone_table(lpa0, ref, ev0, scorer.native, dur), len(ref.phones))
-    if nh and S._clear_speech(wav, aq, len(ref.syllables), scorer.lang):
+    if nh and S._clear_speech(wav, own, len(ref.syllables), scorer.lang):
         nh = False
     if nh:
         warnings.append("none of the text's sounds was heard (noise or silence)")
         if aq is not None:
             aq["issues"] = list(aq["issues"]) + ["not_heard"]
             aq["retry_recommended"] = True
-        return False, [False] * n_words, aq
+        return False, [False] * n_words, aq, read
     if scorer.omit_cal:
         said = [S._present_prob(scorer.omit_cal, tab["llr_del"][w.phones[0]:w.phones[1]]) >= 0.5
                 for w in ref.words]
     else:
-        said = [True] * n_words
-    return True, said, aq
+        said = [True] * len(ref.words)
+    said = iter(said)
+    return alike, [on and next(said) for on in read], aq, read
 
 
 def timings(scorer, audio, text, *, padding: float | None = None, short_word: float | None = None,
@@ -206,10 +221,10 @@ def timings(scorer, audio, text, *, padding: float | None = None, short_word: fl
     if silent:
         warnings.append("audio is silent")
     n_words = len(ref.words)
-    fits, said, aq = None, [True] * n_words, None
+    fits, said, aq, read = None, [True] * n_words, None, [True] * n_words
     if check:
         t = time.perf_counter()
-        fits, said, aq = _said(scorer, wav, ref, dur, warnings)
+        fits, said, aq, read = _said(scorer, wav, ref, dur, warnings)
         timing["check"] = (time.perf_counter() - t) * 1e3
     spans: list = [None] * len(ref.phones)
     if not silent and len(wav) and any(said):
@@ -238,7 +253,8 @@ def timings(scorer, audio, text, *, padding: float | None = None, short_word: fl
                               clip_words=None if cl is None else (cl[2], cl[3]), sounds=sounds))
     share = float(np.mean([w.found for w in out])) if out else 0.0
     if check:
-        if fits and share < MIN_FOUND:
+        heard = [w.found for w, on in zip(out, read) if on]      # of a long text, somebody may have read one sentence
+        if fits and sum(heard) < MIN_FOUND * len(heard):
             fits = False
             warnings.append(f"{sum(not w.found for w in out)} of {len(out)} words were not heard: "
                             "the recording does not seem to be of this text")

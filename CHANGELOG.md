@@ -12,7 +12,8 @@ Each release has full notes, with the measurements behind every change, on the
   0.68 and 0.98. A sentence with such a word takes longer; `PRONUNCIADA_AGAIN=0` turns this off.
 - Somebody who reads only part of the text keeps the scores of the words they said, and the rest are marked as not said. It does not
   matter whether they stopped early, started late, or skipped a passage. Before, the words that were said could fail along with the
-  others: with one sentence read out of eight, all of them did. A word marked `omitted` never has a passing score.
+  others: with one sentence read out of eight, all of them did. A word marked `omitted` never has a passing score. `timings()`
+  finds the words that were read in the same way, and gives the others no time.
 - One word asked for and a whole sentence said fails, with a warning, where it could pass before.
 - Only the first or the last half of a word said no longer passes as the word. Of 928 recordings cut in the middle of the word, 8 %
   still pass (31 % before), and one of 516 whole words fails that passed. German phrases of two or three words no longer pass

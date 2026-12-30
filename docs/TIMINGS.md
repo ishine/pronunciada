@@ -23,7 +23,7 @@ From the command line: `pronunciada timings AUDIO "TEXT" --lang en` (add `--json
 
 | Field | Meaning |
 |---|---|
-| `fits` | `False` when the text cannot be this recording (too long for the audio, or none of its sounds heard). No times are given then. `None` with `check=False`. |
+| `fits` | `False` when the text cannot be this recording (too long for the audio, none of its sounds heard, or fewer than half of the words that were read; a text of which only a part was read still fits). No times are given then. `None` with `check=False`. |
 | `words[i].found` | `False` when the word was judged not said. It has no times. |
 | `words[i].start`, `.end` | The word, in seconds. |
 | `words[i].clip_start`, `.clip_end` | The range to play: the word with 30 ms on each side, stopped at a pause. |

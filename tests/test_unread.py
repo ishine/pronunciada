@@ -63,6 +63,37 @@ def test_of_two_places_that_fit_alike_the_reader_stopped_early():
     assert U.said_words(_heard(a), a + b) == [True] * 10 + [False] * 10
 
 
+def test_what_was_said_twice_does_not_hide_what_was_not():
+    for _ in range(10):
+        a, b, c = _text(12), _text(12), _text(12)
+        for heard, said in ((a + a + b, "aab"), (b + a + b, "ab"), (a + c, "ac")):
+            assert U.said_words(_heard(heard, 0.1), a + b + c) == [x in said for x in "abc" for _ in range(12)]
+
+
+def test_one_sentence_of_a_long_text():
+    parts = [_text(12) for _ in range(14)]
+    for k in (0, 6, 13):
+        heard = _heard([w for i, p in enumerate(parts) for w in p if i != k], 0.1)
+        assert U.said_words(heard, sum(parts, [])) == [i != k for i in range(14) for _ in range(12)]
+
+
+def test_words_covered_by_other_sounds_were_not_left_out():
+    """Noise or a second voice: the model hears something else for as long as the words last."""
+    for _ in range(20):
+        a, b, c = _text(8), _text(6), _text(8)
+        other = [int(x) for x in RNG.integers(60, 90, sum(map(len, b)))]
+        assert U.said_words(_heard(a) + other + _heard(c), a + b + c) is None
+
+
+def test_the_first_copy_of_a_repeated_text_was_read():
+    wrong = 0
+    for _ in range(40):
+        a = _text(16)
+        said = U.said_words(_heard(a, 0.15), a + a)
+        wrong += said != [True] * 16 + [False] * 16
+    assert wrong <= 4
+
+
 @pytest.fixture(scope="module")
 def clean():
     """A scorer, a recording of one sentence, and the sentence."""
@@ -106,7 +137,7 @@ def test_everything_that_asks_for_a_word_by_its_place_still_does(clean):
     with pytest.raises(IndexError):
         r.contrast(len(r.words), 0)
     d = s.details(r)
-    assert len(d["omitted"]) == len(r.words) and d["omitted"][:12].all()
+    assert d["omitted"].tolist() == [w.omitted for w in r.words] and d["omitted"][:12].all()
     assert len(d["phone_score"]) == sum(len(w.phones) for w in r.words)
     words = to_azure(r)["NBest"][0]["Words"]
     assert [w["PronunciationAssessment"]["ErrorType"] for w in words[:12]] == ["Omission"] * 12
@@ -115,3 +146,16 @@ def test_everything_that_asks_for_a_word_by_its_place_still_does(clean):
         assert a.prob == b.prob and [w.prob for w in a.words] == [w.prob for w in b.words]
     assert set(r.words[0].phones[0].features) == set(r.words[13].phones[0].features)
     json.dumps(r.to_dict())
+
+
+@pytest.mark.model
+def test_the_times_of_the_words_that_were_read(clean):
+    s, wav, text = clean
+    own = s.timings(wav, text)
+    n = len(own.words)
+    for whole, at in ((f"{text} {MORE}", 0), (f"{MORE} {text}", 12), (f"{MORE} {MORE} {MORE} {text}", 36)):
+        t = s.timings(wav, whole)
+        assert t.fits
+        assert [(w.start, w.end) for w in t.words[at : at + n]] == [(w.start, w.end) for w in own.words]
+        assert not any(w.found for w in t.words[:at] + t.words[at + n :])
+    assert not s.timings(wav, f"{MORE} {MORE}").fits

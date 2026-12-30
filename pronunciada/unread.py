@@ -15,68 +15,109 @@ import numpy as np
 
 from .types import PhoneResult, Reference, SentenceResult, SyllableResult, WordResult
 
-# Of a complete reading the speech model hears about as many symbols as the text has, whoever reads and however slowly (in 82
-# recordings of eight languages 0.79 at the least and 0.96 in the middle; with the last four words missing 0.8 in the middle).
-# Only where it hears less than PARTLY of them is a stretch looked for.
-PARTLY = 0.9
 LEAST_WORDS, LEAST_SOUNDS = 3, 12
 NOTHING = dict(llr_sub=0.0, llr_del=0.0, z_llr_sub=0.0, n_frames=0, peak_post=0.0)     # the evidence of a sound nobody looked for
-SAME, OTHER, GAP = 1.0, -1.0, -0.7      # a heard symbol that is the one of the text, that is another one, and a symbol on one side only
-LEAP, FAR = -5.0, -0.02                 # a stretch of the text left out, and each of its symbols
-EDGE = 1.0                              # less for one at the beginning or the end: of two places that fit alike, somebody stopped early
+# The prices, in hundredths:
+SAME, OTHER, GAP = 100, -100, -70       # a heard symbol that is the one of the text, that is another one, and a symbol on one side only
+LEAP, FAR = -500, -2                    # a stretch of the text left out, and each of its symbols
+# Less for one at the beginning, and less still at the end: where the text says something twice, somebody who read it once
+# stopped early. (With both alike, one misheard word decided between the two.)
+FIRST, LAST = 100, 300
+# A stretch was left out where the recording goes on without it. If it holds other sounds in its place, more than FILLED of what
+# the text has there, up to the next RUN sounds in a row that are those of the text, then somebody spoke, and noise or a second
+# voice covers the words: they are left to the alignment.
+FILLED, RUN = 0.5, 3
+# Of the symbols heard in a reading of a part of the text, 84 % are in the text at that place in the middle, and at the least about
+# half without noise. Of another text, four times as long as the recording, 36 %, and 47 % at the most.
+ALIKE = 0.45
 
 
 def said_words(heard: Sequence[int], words: Sequence[Sequence[int]]) -> list[bool] | None:
     """Whether each word was read; None when no long stretch was left out. heard: the symbols the speech model heard;
     words: those of every word of the text."""
-    text = np.array([s for w in words for s in w], dtype=np.int64)
+    return _search(heard, words)[0]
+
+
+def _search(heard, words) -> tuple[list[bool] | None, float]:
+    """said_words, and the share of the heard symbols that are those of the text."""
+    text, heard = np.array([s for w in words for s in w], dtype=np.int64), np.array(heard, dtype=np.int64)
     n = len(text)
-    if len(words) <= LEAST_WORDS or not 0 < len(heard) < PARTLY * n:
-        return None
-    price = np.full(len(words) + 1, LEAP)                   # of a leap to each of the ends below
+    if len(words) <= LEAST_WORDS or not len(heard):
+        return None, 1.0
     ends = np.cumsum([0] + [len(w) for w in words])          # the symbols at which a word begins, and the end of the text
-    price[-1] += EDGE
-    at = np.arange(n + 1)
-    rows = np.empty((len(heard) + 1, n + 1))
+    gone = GAP * np.arange(n + 1, dtype=np.int32)            # the price of the text gone on without the recording
+    # a leap from the beginning of a word and one to the beginning of a word (the last: the end), each symbol of the text counted
+    off, to = (-FAR * ends).astype(np.int32), (FAR * ends + LEAP).astype(np.int32)
+    off[0] += FIRST
+    to[-1] += LAST
+    fits = {int(h): np.where(text == h, SAME, OTHER).astype(np.int32) for h in np.unique(heard)}
+    rows = np.empty((len(heard) + 1, n + 1), dtype=np.int32)
 
-    def along(x: np.ndarray) -> np.ndarray:
-        """x with the text gone on without the recording: symbol by symbol, or with a leap between words."""
-        x = np.maximum.accumulate(x - GAP * at) + GAP * at
-        before = np.append(x[ends[:1]] + EDGE, x[ends[1:]]) - FAR * ends
-        x[ends] = np.maximum(x[ends], np.maximum.accumulate(before) + FAR * ends + price)
-        return np.maximum.accumulate(x - GAP * at) + GAP * at
+    def along(x: np.ndarray) -> None:
+        """The text gone on without the recording: symbol by symbol, or with a leap between words."""
+        x -= gone
+        np.maximum.accumulate(x, out=x)
+        here = x[ends] + gone[ends]
+        far = np.maximum.accumulate(here + off) + to
+        if (far > here).any():
+            x[ends] = np.maximum(here, far) - gone[ends]
+            np.maximum.accumulate(x, out=x)
+        x += gone
 
-    x = np.full(n + 1, -np.inf)
-    x[0] = 0.0
-    rows[0] = along(x)
+    rows[0] = -(10**9)
+    rows[0, 0] = 0
+    along(rows[0])
     for i, h in enumerate(heard, 1):
-        x = rows[i - 1] + GAP
-        x[1:] = np.maximum(x[1:], rows[i - 1][:-1] + np.where(text == h, SAME, OTHER))
-        rows[i] = along(x)
-    # the way back: which words the best way leaped over
-    def same(a, b):
-        return np.abs(a - b) < 1e-6
-
-    said = [True] * len(words)
+        x, last = rows[i], rows[i - 1]
+        np.add(last, GAP, out=x)
+        np.maximum(x[1:], last[:-1] + fits[int(h)], out=x[1:])
+        along(x)
+    # the way back: the leaps of the best way, and its steps between them
     word_at = {int(e): k for k, e in enumerate(ends)}
+    leaps, steps = [], []                   # steps: a heard symbol that is the text's (2), another heard one (1), one of the text only (0)
     i, j = len(heard), n
     while i > 0 or j > 0:
         v = rows[i, j]
-        if i and j and same(v, rows[i - 1, j - 1] + (SAME if text[j - 1] == heard[i - 1] else OTHER)):
+        if i and j and v == rows[i - 1, j - 1] + (SAME if text[j - 1] == heard[i - 1] else OTHER):
+            steps.append(2 if text[j - 1] == heard[i - 1] else 1)
             i, j = i - 1, j - 1
-        elif i and same(v, rows[i - 1, j] + GAP):
+        elif i and v == rows[i - 1, j] + GAP:
+            steps.append(1)
             i -= 1
-        elif j and same(v, rows[i, j - 1] + GAP):
+        elif j and v == rows[i, j - 1] + GAP:
+            steps.append(0)
             j -= 1
         else:
             b = word_at[j]
-            before = rows[i, ends[:b]] + price[b] + FAR * (j - ends[:b])
-            before[0] += EDGE
-            a = k = int(np.flatnonzero(same(before, v))[-1])
-            j = int(ends[k])
-            if b - a >= LEAST_WORDS and ends[b] - ends[a] >= LEAST_SOUNDS:
-                said[a:b] = [False] * (b - a)
-    return None if all(said) or not any(said) else said
+            a = int(np.flatnonzero(rows[i, ends[:b]] + off[:b] + to[b] == v)[-1])
+            j = int(ends[a])
+            leaps.append((a, b, len(steps)))
+    said = [True] * len(words)
+    for a, b, k in leaps:
+        sounds = ends[b] - ends[a]
+        if b - a >= LEAST_WORDS and sounds >= LEAST_SOUNDS and _others(steps[k:]) + _others(steps[:k][::-1]) < FILLED * sounds:
+            said[a:b] = [False] * (b - a)
+    return None if all(said) or not any(said) else said, steps.count(2) / len(heard)
+
+
+def _others(steps: Sequence[int]) -> int:
+    """The heard symbols from here to the next RUN in a row that are those of the text."""
+    count = run = 0
+    for s in steps:
+        count += s > 0
+        run = run + 1 if s == 2 else 0
+        if run == RUN:
+            return count - RUN
+    return count
+
+
+def read_part(ref: Reference, heard: Sequence[int]) -> tuple[Reference, list[bool] | None, bool]:
+    """The reference with only the words that were read; whether each was, None when no stretch was left out; and whether the
+    recording is one of this text, as far as that shows here: of any other text, too, some words fit what was heard."""
+    from .text.ipa import to_ids
+
+    said, alike = _search(heard, [[i for p in ref.phones[slice(*w.phones)] for i in to_ids(p.ipa)] for w in ref.words])
+    return (part(ref, said), said, alike >= ALIKE) if said else (ref, None, True)
 
 
 def part(ref: Reference, said: Sequence[bool]) -> Reference:
@@ -106,7 +147,7 @@ def put_back(res: SentenceResult) -> SentenceResult:
     for w, on in zip(ref.words, said):
         if on:
             words.append(next(have))
-            now = words[-1].end
+            now = max([words[-1].end] + [x.end for x in words[-1].phones])
             continue
         words.append(WordResult(
             w.text, low, now, now,
