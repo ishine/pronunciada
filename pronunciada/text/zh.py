@@ -84,6 +84,8 @@ def _in_context(tok: str, after: str, before: str, prev: str) -> str | None:
     if len(tok) == 4 and after.startswith("年") and n % 100 == 0 and (
             not _DATED.search(before) and (n > 2100 or _LENGTH.match(after)) or n > 2100 and _LENGTH.match(after)):
         return re.sub("^二(?=千)", "两", _int_reading(n))
+    if len(tok) == 4 and after.startswith("年") and n % 1000 == 0 and n != 2000:           # 公元前5000年, 公元1000年
+        return re.sub("^二(?=千)", "两", _int_reading(n))
     if len(tok) == 3 and after.startswith("年") and _DATED.search(before):                 # 公元前323年
         return digits
     return None

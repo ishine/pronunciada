@@ -861,7 +861,11 @@ bool PronunciationScorer::Impl::MakeRoom(const std::vector<ModelOutput> &outputs
       symbols[s.word].push_back(it == token_id_.end() ? -1 : it->second);
     }
   }
-  p->said = SaidWords(sounds, symbols);
+  std::vector<bool> numbers;
+  for (const TargetWord &w : target.words) {
+    numbers.push_back(w.text.find_first_of("0123456789") != std::string::npos);
+  }
+  p->said = SaidWords(sounds, symbols, numbers);
   if (!p->said.empty()) p->part = PartOf(target, p->said);
   size_t wanted = 0;
   int32_t num_words = 0;

@@ -21,6 +21,10 @@ Each release has full notes, with the measurements behind every change, on the
 - The loudness and noise checks are no longer misled by long silence, digital zeros or a single loud bang.
 - Capitals, quotation marks, unusual spaces, dates, and numbers typed in different ways are read the same way in all 35 languages.
   So are 18TH, "George W. Bush" in Czech, Slovak and Polish, CO2, and a Japanese sentence that starts with a dash or a bullet.
+- Numbers that people say in more than one way: Chinese 2000, 2007 and 200 with 两, French years as dix-neuf cent, German years
+  without "hundert". Of numbers that native speakers read out, 94 % pass in Chinese (89 % before) and 92 % in French (89 %). Chinese
+  round years such as 公元前5000年 are no longer read digit by digit. A number that the speech model did not hear is no longer
+  taken for a part of the text that was skipped.
 - An empty cell of a table (`nan`) is refused as a text. It was read as the word "nan".
 - `score_many()` ends its helper processes when the program that started them is killed, and an item without a language fails alone.
 - `pronunciada check` takes audio from a pipe, and the server can listen on an IPv6 address.

@@ -16,9 +16,12 @@ namespace pronunciada {
 // A reading that leaves out whole stretches of the text (pronunciada/unread.py).
 
 // Whether each word was read; empty when no long stretch was left out. heard:
-// the symbols the speech model heard; words: those of every word of the text.
+// the symbols the speech model heard; words: those of every word of the text;
+// numbers: whether each is written with digits (they do not count as words
+// that left no trace: the model often hears nothing in a fast number).
 std::vector<bool> SaidWords(const std::vector<int32_t> &heard,
-                            const std::vector<std::vector<int32_t>> &words);
+                            const std::vector<std::vector<int32_t>> &words,
+                            const std::vector<bool> &numbers = {});
 
 // The target with only the words that were said.
 Target PartOf(const Target &target, const std::vector<bool> &said);

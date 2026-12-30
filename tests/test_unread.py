@@ -57,6 +57,16 @@ def test_short_gaps_are_left_to_the_alignment():
     assert U.said_words([5, 6, 7], words[:3]) is None                          # a phrase
 
 
+def test_numbers_do_not_count_as_words_that_left_no_trace():
+    """The speech model often hears nothing in a number that a native speaker reads out fast."""
+    words = [[5 + (3 * k + i) % 50 for i in range(6)] for k in range(30)]
+    four = sum(words[:10] + words[14:], [])
+    assert U.said_words(four, words) == [not 10 <= k < 14 for k in range(30)]
+    assert U.said_words(four, words, [k in (10, 12) for k in range(30)]) is None
+    six = sum(words[:10] + words[16:], [])
+    assert U.said_words(six, words, [k == 12 for k in range(30)]) == [not 10 <= k < 16 for k in range(30)]
+
+
 def test_of_two_places_that_fit_alike_the_reader_stopped_early():
     ending = [[7, 8], [9, 10]]
     a, b = _text(8) + ending, _text(8) + ending

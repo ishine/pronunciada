@@ -19,9 +19,9 @@ def _clean(monkeypatch):
 
 
 def test_defaults_per_language():
-    assert r20.DEFAULTS == {"en": (), "de": (), "es": ("numalt", "es_glide"), "fr": (), "ko": ()}
-    assert r20.any_on("es")
-    for lang in ("en", "de", "fr", "ko", "it", "pt", "ru", "ja", "zh"):
+    assert r20.DEFAULTS == {"en": (), "de": (), "es": ("numalt", "es_glide"), "fr": ("numalt",), "zh": ("numalt",), "ko": ()}
+    assert r20.any_on("es") and r20.any_on("fr") and r20.any_on("zh")
+    for lang in ("en", "de", "ko", "it", "pt", "ru", "ja"):
         assert not r20.any_on(lang)
         assert not any(r20.enabled(f, lang) for f in r20.ENV)
     assert r20.enabled("es_glide", "es") and r20.enabled("numalt", "es")
@@ -39,10 +39,27 @@ def test_switches_turn_each_fix_on_and_off(monkeypatch):
 
 
 def test_one_language_off_leaves_the_others(monkeypatch):
-    monkeypatch.setitem(r20.DEFAULTS, "fr", ("numalt",))
     assert r20.any_on("fr") and r20.any_on("es")
     monkeypatch.setitem(r20.DEFAULTS, "es", ())
     assert not r20.any_on("es") and r20.any_on("fr")
+
+
+def test_chinese_numbers_have_two_standard_readings():
+    assert r20.number_alternatives("zh", "2007") == ["二千零七", "两千零七", "二零零七"]
+    assert r20.number_alternatives("zh", "200") == ["二百", "两百"]
+    assert not r20.number_alternatives("zh", "0230") and not r20.number_alternatives("zh", "35")
+    said = lambda text: "".join(p.ipa for p in get_g2p("zh")(text).phones)
+    assert said("公元前5000年") == said("公元前五千年") and said("1000年") == said("一千年")      # nobody says 五零零零
+    assert said("在2007年") == said("在二零零七年")
+
+
+def test_german_years_may_leave_out_hundert():
+    w = get_g2p("de")("Im Jahr 1989 war das").words[2]
+    phones = get_g2p("de")("Im Jahr 1989 war das").phones[slice(*w.phones)]
+    free = "".join(p.ipa for p in phones if "" in [a[0] for a in p.alts])
+    assert free.startswith("hʊnd") and len(free) < 9
+    w = get_g2p("de")("Es waren 2989 Leute")
+    assert not [p for p in w.phones[slice(*w.words[2].phones)] if p.ipa in "hʊ" and "" in [a[0] for a in p.alts]]
 
 
 def test_replace_word_keeps_a_valid_reference():

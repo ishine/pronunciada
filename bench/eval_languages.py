@@ -260,7 +260,8 @@ def swap_eval(workers):
 def _swap_one(rec):
     from bench.calib import api_run
     from bench.eval_swap import sentence_result_output
-    from pronunciada.calibrate import blend_logit, sigmoid
+    from pronunciada.calibrate import P_CLIP, blend_logit, sigmoid
+    from pronunciada.unread import spread, whole
 
     sc = api_run._SC
     try:
@@ -269,12 +270,12 @@ def _swap_one(rec):
         o = {"status": f"error: {e}", "words": []}
         return rec["id"], {"on": o, "off": o}
     c = res._pronunciada  # noqa: SLF001
-    spans = [tuple(w.char_span) for w in c["ref"].words]
+    spans = [tuple(w.char_span) for w in whole(c).words]
     on = sentence_result_output(res, spans)
     f = c.get("first_pass")
     if f is None:
         return rec["id"], {"on": on, "off": on}
-    snd = sigmoid(blend_logit(f["w_zl"], np.minimum(f["w_zs"], f["w_zl"]), res.strictness))
+    snd = spread(c, sigmoid(blend_logit(f["w_zl"], np.minimum(f["w_zs"], f["w_zl"]), res.strictness)), P_CLIP)
     words = [(a, b, float(snd[k] * (w.prob / w.sounds_prob if w.sounds_prob else 1.0)))
              for k, (w, (a, b)) in enumerate(zip(res.words, spans))]
     return rec["id"], {"on": on, "off": {**on, "words": words}}

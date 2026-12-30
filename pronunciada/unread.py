@@ -27,18 +27,20 @@ FIRST, LAST = 100, 300
 # the text has there, up to the next RUN sounds in a row that are those of the text, then somebody spoke, and noise or a second
 # voice covers the words: they are left to the alignment.
 FILLED, RUN = 0.5, 3
+# Numbers do not count as words that left no trace: the speech model hears nothing in 5 to 8 % of the numbers that native
+# speakers read out fast, where that is so for 0.5 % of other words.
 # Of the symbols heard in a reading of a part of the text, 84 % are in the text at that place in the middle, and at the least about
 # half without noise. Of another text, four times as long as the recording, 36 %, and 47 % at the most.
 ALIKE = 0.45
 
 
-def said_words(heard: Sequence[int], words: Sequence[Sequence[int]]) -> list[bool] | None:
+def said_words(heard: Sequence[int], words: Sequence[Sequence[int]], numbers: Sequence[bool] = ()) -> list[bool] | None:
     """Whether each word was read; None when no long stretch was left out. heard: the symbols the speech model heard;
-    words: those of every word of the text."""
-    return _search(heard, words)[0]
+    words: those of every word of the text; numbers: whether each is written with digits."""
+    return _search(heard, words, numbers)[0]
 
 
-def _search(heard, words) -> tuple[list[bool] | None, float]:
+def _search(heard, words, numbers=()) -> tuple[list[bool] | None, float]:
     """said_words, and the share of the heard symbols that are those of the text."""
     text, heard = np.array([s for w in words for s in w], dtype=np.int64), np.array(heard, dtype=np.int64)
     n = len(text)
@@ -95,7 +97,8 @@ def _search(heard, words) -> tuple[list[bool] | None, float]:
     said = [True] * len(words)
     for a, b, k in leaps:
         sounds = ends[b] - ends[a]
-        if b - a >= LEAST_WORDS and sounds >= LEAST_SOUNDS and _others(steps[k:]) + _others(steps[:k][::-1]) < FILLED * sounds:
+        sure = [len(words[k]) for k in range(a, b) if not (len(numbers) and numbers[k])]
+        if len(sure) >= LEAST_WORDS and sum(sure) >= LEAST_SOUNDS and _others(steps[k:]) + _others(steps[:k][::-1]) < FILLED * sounds:
             said[a:b] = [False] * (b - a)
     return None if all(said) or not any(said) else said, steps.count(2) / len(heard)
 
@@ -116,7 +119,8 @@ def read_part(ref: Reference, heard: Sequence[int]) -> tuple[Reference, list[boo
     recording is one of this text, as far as that shows here: of any other text, too, some words fit what was heard."""
     from .text.ipa import to_ids
 
-    said, alike = _search(heard, [[i for p in ref.phones[slice(*w.phones)] for i in to_ids(p.ipa)] for w in ref.words])
+    symbols = [[i for p in ref.phones[slice(*w.phones)] for i in to_ids(p.ipa)] for w in ref.words]
+    said, alike = _search(heard, symbols, [any(c in "0123456789" for c in w.text) for w in ref.words])
     return (part(ref, said), said, alike >= ALIKE) if said else (ref, None, True)
 
 

@@ -2,7 +2,8 @@
 
 Fixes (DEFAULTS: language -> fixes on by default; other languages have none):
   numalt     C: a number token is also scored against its other standard readings (best kept).
-             Word-level pass, here. Environment: PRONUNCIADA_R20_NUMALT.
+             Word-level pass, here. Environment: PRONUNCIADA_R20_NUMALT. French (dix-neuf cent soixante) and Chinese (2000 as
+             liangqian or er ling ling ling) since 2.1: more native numbers pass, and wrong ones are told apart better.
   de_lexalt  E (de): every lexicon reading of a word is a candidate reading (best kept). Word-level pass, here.
              Environment: PRONUNCIADA_R20_DE_LEXALT.
   es_glide   es front-end: the glides of rising diphthongs may be heard as vowels (pronunciada.text.es).
@@ -38,7 +39,8 @@ DEFAULTS: dict[str, tuple[str, ...]] = {
     "en": (),
     "de": (),
     "es": ("numalt", "es_glide"),
-    "fr": (),
+    "fr": ("numalt",),
+    "zh": ("numalt",),
     "ko": (),
 }
 ENV = {"numalt": "PRONUNCIADA_R20_NUMALT", "de_lexalt": "PRONUNCIADA_R20_DE_LEXALT",
@@ -151,6 +153,8 @@ def number_alternatives(lang: str, text: str) -> list[str]:
             out.append(card)
             if card.endswith("uno"):
                 out.append(card[:-1])                    # "veintiún", "un" before a noun
+        elif lang == "zh":
+            out += _zh_number_alternatives(v, digits)
         else:
             return []
     except Exception:  # noqa: BLE001
@@ -162,6 +166,19 @@ def number_alternatives(lang: str, text: str) -> list[str]:
             seen.add(x)
             res.append(x)
     return res
+
+
+def _zh_number_alternatives(v: int, digits: str) -> list[str]:
+    """Chinese: 2000 as 两千 or 二零零零, 2007 as 两千零七 or 二零零七, 200 as 二百 or 两百."""
+    from .text.zh import _DIG, _int_reading
+
+    if len(digits) != len(str(v)) or not 200 <= v < 10000:
+        return []
+    whole = _int_reading(v)
+    out = [whole, re.sub("^二(?=[百千])", "两", whole)]
+    if len(digits) == 4:
+        out.append("".join(_DIG[int(c)] for c in digits))
+    return out
 
 
 _KO_NATIVE = {1: "한", 2: "두", 3: "세", 4: "네", 5: "다섯", 6: "여섯", 7: "일곱", 8: "여덟", 9: "아홉", 10: "열",

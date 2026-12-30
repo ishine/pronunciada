@@ -133,6 +133,16 @@ class German(EuG2P):
                                "november", "dezember", "jahrhundert", "jh", "jh.", "jahrhunderts", "weltkrieg", "geburtstag", "platz"})
     optional_words = {"ein": "hundert tausend"}
 
+    def _optional(self, w: C.W, items: list[str]) -> None:
+        super()._optional(w, items)
+        m = re.fullmatch(r"(\w+zehn|elf|zwölf)hundert(\w+)", items[0])      # neunzehnhundertneunundachtzig, or neunzehn neunundachtzig
+        if m and len(items) == 1:
+            parts = [self._cache(x)[0] for x in (m[1], "hundert", m[2])]
+            head, hundred, tail = (len(p[0]) if p else 0 for p in parts)
+            if head + hundred + tail == len(w.phones):
+                for p in w.phones[head:head + hundred]:
+                    p.add_alt("", C.P_COMMON)
+
     def in_context(self, toks, text):
         out = super().in_context(toks, text)
         for i in range(len(toks) - 1):

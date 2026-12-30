@@ -41,7 +41,8 @@ int32_t Others(Iterator from, Iterator to) {
 }  // namespace
 
 std::vector<bool> SaidWords(const std::vector<int32_t> &heard,
-                            const std::vector<std::vector<int32_t>> &words) {
+                            const std::vector<std::vector<int32_t>> &words,
+                            const std::vector<bool> &numbers) {
   std::vector<int32_t> text;
   std::vector<int32_t> ends = {0};  // the symbols at which a word begins, and the end of the text
   for (const std::vector<int32_t> &w : words) {
@@ -117,7 +118,13 @@ std::vector<bool> SaidWords(const std::vector<int32_t> &heard,
   std::vector<bool> said(num_words, true);
   for (const Leap &x : leaps) {
     const int32_t sounds = ends[x.to] - ends[x.from];
-    if (x.to - x.from < kLeastWords || sounds < kLeastSounds) continue;
+    int32_t sure_words = 0, sure_sounds = 0;
+    for (int32_t k = x.from; k != x.to; ++k) {
+      if (!numbers.empty() && numbers[k]) continue;
+      ++sure_words;
+      sure_sounds += ends[k + 1] - ends[k];
+    }
+    if (sure_words < kLeastWords || sure_sounds < kLeastSounds) continue;
     const auto here = steps.begin() + x.step;
     if (Others(here, steps.end()) + Others(std::make_reverse_iterator(here), steps.rend()) <
         kFilled * sounds) {
