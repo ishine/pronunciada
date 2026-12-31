@@ -29,223 +29,182 @@ def load(name: str) -> dict:
     return json.loads((SAMPLES / f"{name}.json").read_text(encoding="utf-8"))
 
 
-def num(v: float) -> str:
-    return f"{v:.2f}"
+def pct(v: float) -> str:
+    return f"{100 * v:.0f}%"
 
 
-def wave(name: str, t0: float, t1: float, n: int = 150, height: int = 96) -> str:
-    """The recording between t0 and t1 as bars: once pale, once solid behind a clip rectangle that the page's script moves."""
-    import numpy as np
-    import soundfile as sf
-
-    audio, sr = sf.read(str(SAMPLES / f"{name}.mp3"), dtype="float32", always_2d=True)
-    mono = audio.mean(axis=1)
-    edges = np.linspace(t0, t1, n + 1)
-    level = np.array([np.abs(mono[int(a * sr):max(int(b * sr), int(a * sr) + 1)]).max() if int(a * sr) < len(mono) else 0.0
-                      for a, b in zip(edges, edges[1:])])
-    level = (level / max(level.max(), 1e-6)) ** 0.7
-    width = n * 6
-    bars = "".join(f'<rect x="{i * 6}" y="{(height - max(3.0, v * height)) / 2:.1f}" width="3" height="{max(3.0, v * height):.1f}" rx="1.5"/>'
-                   for i, v in enumerate(level))
-    cid = f"clip-{name}"
-    return (f'<svg class="s-wave" viewBox="0 0 {width} {height}" preserveAspectRatio="none" aria-hidden="true">'
-            f'<g class="base">{bars}</g><clipPath id="{cid}"><rect class="s-clip" x="0" y="0" width="0" height="{height}" data-w="{width}"/></clipPath>'
-            f'<g class="done" clip-path="url(#{cid})">{bars}</g></svg>')
+PLAY = ('<button class="t-play" type="button" aria-label="Play: {label}"><svg viewBox="0 0 24 24" aria-hidden="true">'
+        '<path class="go" d="M8 5v14l11-7z"/><path class="stop" d="M7 7h10v10H7z"/></svg></button>')
+# The word or character the experts marked in each learner recording, as it is written in the sentence
+MARKED = {"en-learner-1": "float", "en-learner-2": "register", "zh-learner-1": "口"}
 
 
-def units(result: dict) -> list[tuple[str, float, float, float]]:
-    """What is shown under the waveform: (text, probability, start, end). Mandarin shows its characters."""
-    if result["lang"] == "zh":
-        return [(s["text"], s["prob"], s["start"], s["end"]) for w in result["words"] for s in w["syllables"]]
-    return [(w["text"], w["prob"], w["start"], w["end"]) for w in result["words"]]
+def sentence(name: str) -> str:
+    """The sentence as written. A word below 0.5 is .low, what the experts marked is <u>, and every word carries its times."""
+    d = load(name)
+    text, at, out = d["meta"]["text"], 0, []
+    for w in d["result"]["words"]:
+        i = text.index(w["text"], at)
+        inner = esc(w["text"])
+        if name in MARKED:
+            inner = inner.replace(MARKED[name], f"<u>{MARKED[name]}</u>")
+        out.append(esc(text[at:i]))
+        out.append(f'<span class="w{" low" if w["prob"] < 0.5 else ""}" data-s="{w["start"]:.2f}">{inner}</span>')
+        at = i + len(w["text"])
+    return "".join(out) + esc(text[at:])
 
 
-def notes(name: str, d: dict) -> tuple[str, str]:
-    """(what the experts marked, what Pronunciada returned) for a learner recording, checked against the data."""
-    r, marked = d["result"], d["meta"]["experts"]["marked"]
-    words = r["words"]
+def notes(name: str) -> tuple[str, str]:
+    """(what the experts marked, what Pronunciada said) for a learner recording, checked against the data."""
+    d = load(name)
+    words, marked = d["result"]["words"], d["meta"]["experts"]["marked"]
     low = min(words, key=lambda w: w["prob"])
-    sounds = ", ".join(f'{p["ipa"]} {num(p["prob"])}' for p in low["phones"])
     if name == "en-learner-1":
-        assert marked == [{"word": "FLOAT", "said": "<DEL>", "expected": "L"}] and low["text"] == "float"
-        failed = [p["ipa"] for p in low["phones"] if p["prob"] < 0.5]
-        assert failed == ["l", "oʊ"] and low["prob"] < 0.5
-        return ("The /l/ in “float” was left out.",
-                f"“float” is the lowest word at {num(low['prob'])}. Its sounds scored {sounds}. The missing /l/ and the vowel after it are both below 0.5.")
+        assert marked == [{"word": "FLOAT", "said": "<DEL>", "expected": "L"}] and low["text"] == "float" and low["prob"] < 0.5
+        return "The /l/ in “float” was left out.", f"Caught it. “float” scored {pct(low['prob'])}."
     if name == "en-learner-2":
-        assert marked == [{"word": "REGISTER", "said": "IH", "expected": "EH"}] and low["text"] == "register"
-        weakest = min(low["phones"], key=lambda p: p["prob"])
-        stress = low["syllables"][0]["stress_prob"]
-        assert weakest["ipa"] == "ɛ" and weakest["prob"] >= 0.5 and stress < 0.5 and low["prob"] >= 0.5
-        return ("The first vowel of “register” should be /ɛ/ and was said as /ɪ/.",
-                f"“register” is the lowest word, but at {num(low['prob'])} it passes, so this mistake was missed. The marked vowel /ɛ/ is its lowest sound at {num(weakest['prob'])}. "
-                f"The stress on its first syllable scored {num(stress)}.")
+        assert marked == [{"word": "REGISTER", "said": "IH", "expected": "EH"}] and low["text"] == "register" and low["prob"] >= 0.5
+        return ("The first vowel of “register” was said as /ɪ/, not /ɛ/.",
+                f"Missed it. “register” scored lowest, but passed with {pct(low['prob'])}.")
     if name == "zh-learner-1":
-        assert marked == [{"word": "口", "said": "wrong tone", "expected": "tone"}]
-        chars = sorted((s for w in words for s in w["syllables"]), key=lambda s: s["prob"])
-        a, rest = chars[0], chars[1:]
-        word = next(w for w in words if a["text"] in w["text"])
-        assert a["text"] == "口" and a["prob"] >= 0.5 > word["prob"] and word is low
-        return ("The tone of 口 was wrong.",
-                f"口 is the lowest character at {num(a['prob'])}. Its tone scored {num(a['tone_prob'])} and every other tone scored {num(min(s['tone_prob'] for s in rest))} or more. "
-                f"The word {word['text']} scored {num(word['prob'])}, so it does not pass.")
+        assert marked == [{"word": "口", "said": "wrong tone", "expected": "tone"}] and low["text"] == "四口" and low["prob"] < 0.5
+        tones = {s["text"]: s["tone_prob"] for w in words for s in w["syllables"]}
+        assert min(tones, key=tones.get) == "口"
+        return "The tone of 口 was wrong.", f"Caught it. The tone of 口 scored {pct(tones['口'])}."
     raise KeyError(name)
 
 
-def card(name: str, big: bool, at: int) -> str:
+def take(name: str, big: bool) -> str:
+    """One recording: a play button, the sentence, and beside or below it what there is to know."""
     d = load(name)
-    r, meta = d["result"], d["meta"]
-    us = units(r)
-    t0, t1 = max(0.0, us[0][2] - 0.10), us[-1][3] + 0.10
-    corpus = meta["source"].split(" ")[0]
-    who = meta["speaker"][0].upper() + meta["speaker"][1:]
-    words = "".join(f'<span class="sw{" low" if p < 0.5 else ""}" data-s="{s:.2f}" data-e="{e:.2f}"><b>{esc(t)}</b><i>{num(p)}</i></span>'
-                    for t, p, s, e in us)
-    extra = ""
-    if big:
-        said, got = notes(name, d)
-        extra = (f'<div class="s-notes"><div><h3>What the experts marked</h3><p>{said}</p></div>'
-                 f'<div><h3>What Pronunciada returned</h3><p>{got}</p></div></div>')
-    play = ('<button class="pill light s-play" type="button"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">'
-            '<path d="M2.5 1.2v9.6L10.6 6z"/></svg><span>Play</span></button>')
-    style = f' style="background-position:{(at * 37) % 100}% {(at * 53) % 100}%"' if big else ""
-    return (f'<article class="sample{" big" if big else ""}" lang="{r["lang"]}" data-src="{name}.mp3" data-t0="{t0:.3f}" data-t1="{t1:.3f}"{style}>'
-            f'<header><span class="s-lang" lang="en">{LANG[r["lang"]]}</span><span class="s-who" lang="en">{esc(who)}</span>'
-            f'<span class="s-prob" lang="en"><b>{num(r["prob"])}</b> sentence</span></header>'
-            f'{wave(name, t0, t1, 150 if big else 96)}<p class="s-words">{words}</p>{extra}'
-            f'<footer lang="en">{play}<p>From the test split of <a href="{CORPUS[corpus]}">{corpus}</a>, CC BY 4.0.</p></footer></article>')
+    r, who = d["result"], d["meta"]["speaker"]
+    lang = LANG[r["lang"]]
+    last = r["words"][-1]["end"] + 0.15
+    first = max(0.0, r["words"][0]["start"] - 0.15)
+    play = PLAY.format(label=esc(d["meta"]["text"]))
+    top = f'<article class="take{" big" if big else ""}" id="{name}" data-src="{name}.mp3" data-t0="{first:.2f}" data-t1="{last:.2f}">{play}'
+    said = f'<p class="t-said" lang="{r["lang"]}">{sentence(name)}</p>'
+    if not big:
+        return f'{top}{said}<p class="t-who">{lang}<span>{"Learner" if "learner" in who else "Native speaker"}</span></p></article>'
+    expert, ours = notes(name)
+    return (f'{top}<div><p class="t-who">{esc(who[0].upper() + who[1:])}</p>{said}'
+            f'<dl><dt>Experts</dt><dd>{expert}</dd><dt>Pronunciada</dt><dd>{ours}</dd></dl></div></article>')
 
 
 SAMPLES_CSS = """
 main.samples h1{max-width:none}
-main.samples .lead{max-width:680px;margin-bottom:72px}
-main.samples h2{margin:120px 0 14px}
-main.samples .lead + h2{margin-top:0}
-main.samples h2 + p{max-width:680px;margin-bottom:40px}
-.sample{border-radius:28px;margin:0 0 24px;min-width:0}
-.sample header{display:flex;align-items:baseline;gap:8px 18px;flex-wrap:wrap}
-.s-lang{font-family:var(--display);font-weight:400;font-size:22px;line-height:28px;letter-spacing:-.02em}
-.s-who{font-size:14px;line-height:20px}
-.s-prob{margin-left:auto;font-size:14px;line-height:20px}
-.s-prob b{font-family:var(--display);font-weight:300;font-size:30px;line-height:30px;letter-spacing:-.03em;margin-right:5px;font-variant-numeric:tabular-nums}
-.s-wave{display:block;width:100%;height:96px;margin:30px 0 22px}
-.s-words{display:flex;flex-wrap:wrap;gap:8px 6px;margin:0}
-.sw{display:inline-flex;flex-direction:column;align-items:center;gap:5px;padding:8px 9px 9px;border-radius:10px;transition:background .12s}
-.sw b{font-family:var(--display),"Noto Sans CJK SC","PingFang SC","Hiragino Sans","Apple SD Gothic Neo",sans-serif;font-weight:400;font-size:21px;line-height:26px;letter-spacing:-.01em}
-.sw i{font-family:var(--mono);font-style:normal;font-size:12.5px;line-height:1;font-variant-numeric:tabular-nums}
-.sample footer{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap;margin:30px 0 0;font-size:13.5px;line-height:20px}
-.sample footer p{margin:0}
-.s-play svg{fill:#000}
-.s-play.playing svg{display:none}
-.s-notes{display:grid;grid-template-columns:1fr 1fr;gap:20px 48px;margin:34px 0 0;padding:28px 0 0}
-.s-notes h3{font-family:var(--sans);font-weight:500;font-size:13px;line-height:19px;letter-spacing:0;margin:0 0 8px}
-.s-notes p{margin:0;font-size:16px;line-height:26px}
-/* learners: on the gradient */
-.sample.big{padding:44px 52px 38px;color:#fff;background:linear-gradient(rgba(4,6,10,.4),rgba(4,6,10,.4)),#06080c url(../assets/gradient.jpg) center/cover}
-.sample.big .s-who,.sample.big .s-prob,.sample.big footer p{color:rgba(255,255,255,.72)}
-.sample.big .s-prob b{color:#fff}
-.sample.big .s-wave .base{fill:rgba(255,255,255,.32)}
-.sample.big .s-wave .done{fill:#fff}
-.sample.big .sw i{color:rgba(255,255,255,.66)}
-.sample.big .sw.low{background:rgba(4,6,10,.6)}
-.sample.big .sw.low i{color:#7db8ff}
-.sample.big .sw.on{background:rgba(255,255,255,.16)}
-.sample.big .s-notes{border-top:1px solid rgba(255,255,255,.2)}
-.sample.big .s-notes h3{color:rgba(255,255,255,.66)}
-.sample.big footer a{color:#fff;text-decoration-color:rgba(255,255,255,.4)}
-/* native speakers: plain cards, two to a row */
-.s-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
-.s-grid .sample{margin:0;padding:34px 36px 30px;background:var(--card);box-shadow:0 0 0 1px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.04);display:flex;flex-direction:column}
-.s-grid .sample footer{margin-top:auto;padding-top:26px}
-.s-grid .s-who,.s-grid .s-prob,.s-grid footer p{color:var(--soft)}
-.s-grid .s-prob b{color:#000}
-.s-grid .s-wave{height:64px;margin:24px 0 16px}
-.s-grid .s-wave .base{fill:var(--pale)}
-.s-grid .s-wave .done{fill:#000}
-.s-grid .sw{padding:6px 7px 7px}
-.s-grid .sw b{font-size:18px;line-height:24px}
-.s-grid .sw i{color:var(--faint)}
-.s-grid .sw.low{background:#eef3ff}
-.s-grid .sw.low i{color:#1d4ed8}
-.s-grid .sw.on{background:#f0edea}
-.own-voice{margin-top:120px}
-@media (max-width:980px){
-  .s-grid{grid-template-columns:1fr}
-}
+main.samples .lead{max-width:640px;margin-bottom:0}
+.lead u,.t-said u{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.16em}
+.lead b,.t-said .low{font-weight:inherit;color:#1d4ed8}
+main.samples h2{margin:128px 0 14px}
+main.samples h2 + p{max-width:640px;margin:0 0 40px}
+.take{display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:40px;align-items:center;border-top:1px solid var(--rule)}
+.take p{margin:0}
+.t-play{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#efeeec;color:#101114;cursor:pointer;display:grid;place-items:center}
+.t-play:hover{background:#e2e1de}
+.t-play:focus-visible{outline:2px solid #4775fd;outline-offset:3px}
+.t-play svg{width:19px;height:19px;fill:currentColor}
+.t-play .stop,.playing .t-play .go{display:none}
+.playing .t-play .stop{display:inline}
+.playing .t-play{background:#101114;color:#fff}
+.t-said{font-family:var(--display),"Noto Sans CJK SC","PingFang SC","Hiragino Sans","Apple SD Gothic Neo",sans-serif;font-weight:300;letter-spacing:-.02em}
+.playing .t-said{color:#a5a5aa}
+.playing .t-said .w:not(.said){color:inherit}
+.playing .t-said .said:not(.low){color:#101114}
+.t-who{font-size:15px;line-height:22px;color:var(--soft)}
+/* learners */
+.takes{margin-top:88px}
+.take.big{align-items:start;padding:60px 0 64px}
+.take.big .t-play{width:56px;height:56px;margin-top:32px}
+.take.big .t-play svg{width:23px;height:23px}
+.take.big .t-said{margin:8px 0 26px;font-size:clamp(34px,5vw,56px);line-height:1.18;letter-spacing:-.035em}
+.take dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 24px;margin:0;font-size:17px;line-height:27px}
+.take dt{color:var(--soft)}
+.take dd{margin:0}
+/* correct speech */
+.row .take{grid-template-columns:56px minmax(0,1fr) 150px;padding:24px 0}
+.row .t-said{font-size:23px;line-height:33px}
+.row .t-who{color:inherit}
+.row .t-who span{display:block;color:var(--soft)}
+.credit{margin:40px 0 0;font-size:14px;line-height:22px;color:var(--soft)}
+.yours{padding:0 0 24px}
+.yours p{margin-bottom:28px!important}
 @media (max-width:660px){
-  main.samples .lead{margin-bottom:48px}
   main.samples h2{margin-top:88px}
-  .sample{border-radius:18px}
-  .sample.big{padding:28px 20px 24px}
-  .s-grid .sample{padding:24px 20px 22px}
-  .s-wave{height:72px;margin:22px 0 16px}
-  .sw{padding:6px 6px 7px}
-  .sw b{font-size:18px;line-height:23px}
-  .s-notes{grid-template-columns:1fr;margin-top:26px;padding-top:22px}
-  .own-voice{margin-top:88px}
+  .takes{margin-top:56px}
+  .take{column-gap:16px;grid-template-columns:44px minmax(0,1fr)}
+  .take.big{padding:36px 0 40px}
+  .take.big .t-play{width:44px;height:44px;margin-top:0;grid-column:1}
+  .take.big > div{display:contents}
+  .take.big .t-who{align-self:center}
+  .take.big .t-said,.take.big dl{grid-column:1/-1}
+  .take.big .t-said{margin:20px 0 18px}
+  .take.big .t-play{align-self:center}
+  .take dl{grid-template-columns:1fr;gap:0;font-size:16px;line-height:25px}
+  .take dd + dt{margin-top:12px}
+  .row .take{grid-template-columns:44px minmax(0,1fr);align-items:start;padding:22px 0}
+  .row .t-said{font-size:20px;line-height:29px;padding-top:7px}
+  .row .t-who{grid-column:2;margin-top:6px;font-size:14px;color:var(--soft)}
+  .row .t-who span{display:inline-block;text-transform:lowercase}
+  .row .t-who span::before{content:", "}
 }
 """
 
 SAMPLES_JS = """
 (function(){
-  var cards=document.querySelectorAll('.sample'), now=null;
-  function paint(c,t){
-    var t0=+c.getAttribute('data-t0'), t1=+c.getAttribute('data-t1'), clip=c.querySelector('.s-clip'), ws=c.querySelectorAll('.sw');
-    var f=t==null?0:Math.max(0,Math.min(1,(t-t0)/(t1-t0)));
-    clip.setAttribute('width',(+clip.getAttribute('data-w')*f).toFixed(1));
-    for(var k=0;k<ws.length;k++)ws[k].classList.toggle('on',t!=null&&t>=+ws[k].getAttribute('data-s')&&t<=+ws[k].getAttribute('data-e'));
+  var now=null;
+  function stop(){
+    if(!now)return;
+    now.audio.pause();now.take.classList.remove('playing');
+    now.take.querySelectorAll('.said').forEach(function(w){w.classList.remove('said');});
+    now=null;
   }
-  function rest(c){c.querySelector('.s-play').classList.remove('playing');c.querySelector('.s-play span').textContent='Play';paint(c,null);}
-  function tick(){if(now&&!now.audio.paused){paint(now.card,now.audio.currentTime);requestAnimationFrame(tick);}}
-  for(var i=0;i<cards.length;i++)(function(c){
-    var go=c.querySelector('.s-play'), audio=null;
-    go.addEventListener('click',function(){
-      if(!audio){audio=new Audio(c.getAttribute('data-src'));audio.addEventListener('ended',function(){rest(c);if(now&&now.card===c)now=null;});}
-      if(audio.paused){
-        if(now){now.audio.pause();rest(now.card);}
-        audio.currentTime=0;audio.play();now={card:c,audio:audio};go.classList.add('playing');go.querySelector('span').textContent='Stop';tick();
-      }else{audio.pause();rest(c);now=null;}
+  function tick(){
+    if(!now)return;
+    var t=now.audio.currentTime;
+    if(now.audio.ended||t>=now.end)return stop();
+    now.words.forEach(function(w){w.classList.toggle('said',t>=+w.dataset.s-.04);});
+    requestAnimationFrame(tick);
+  }
+  document.querySelectorAll('.take').forEach(function(c){
+    var audio=null;
+    c.querySelector('.t-play').addEventListener('click',function(){
+      var mine=now&&now.take===c;
+      stop();
+      if(mine)return;
+      audio=audio||new Audio(c.dataset.src);
+      var me=now={take:c,audio:audio,end:+c.dataset.t1,words:c.querySelectorAll('.w')};
+      c.classList.add('playing');
+      audio.currentTime=+c.dataset.t0;
+      audio.play().then(function(){if(now===me)tick();else audio.pause();},function(){if(now===me)stop();});
     });
-  })(cards[i]);
+  });
 })();
 """
 
 
 def samples_page() -> str:
     assert load("en-clean")["meta"]["experts"]["marked"] == []
-    natives = [load(n)["result"] for n in CLEAN]
-    floor = min(w["prob"] for r in natives for w in r["words"])
-    below = sum(w["prob"] < 0.5 for r in natives for w in r["words"])
-    total = sum(len(r["words"]) for r in natives)
-    assert below == 0, "a native word is below 0.5: rewrite the heading"
+    clean = [w["prob"] for n in CLEAN for w in load(n)["result"]["words"]]
+    assert min(clean) >= 0.5, "a word of a correct recording is below 0.5: rewrite the section"
+    links = " · ".join(f'<a href="{url}">{name}</a>' for name, url in CORPUS.items())
     body = f"""<h1>Samples</h1>
-<p class="lead">Each recording comes from the test part of a public corpus. The number under each word is the probability Pronunciada returned for it. Press play and the words light up as they are said.</p>
+<p class="lead">Real recordings from public test sets. Human experts marked the <u>underlined</u> words, and Pronunciada flagged the <b>blue</b> ones.</p>
+<div class="takes">{"".join(take(n, True) for n in LEARNERS)}</div>
 
-<h2>What Pronunciada returned and what the experts marked</h2>
-<p>Experts also marked these three learner recordings. In each of them the lowest word is the one with the mark. Two of the three fall below 0.5, and “register” passes.</p>
-{"".join(card(n, True, i + 1) for i, n in enumerate(LEARNERS))}
+<h2>Correct speech</h2>
+<p>A checker should leave these alone. The lowest of the {len(clean)} words scored {pct(min(clean))}.</p>
+<div class="row">{"".join(take(n, False) for n in CLEAN)}</div>
+<p class="credit">Recordings: {links}. CC BY 4.0.</p>
 
-<h2>No word scores below 0.5 in six correct recordings</h2>
-<p>These are five native speakers of Spanish, French, German, Japanese and Korean and one learner whose recording the experts found no error in. A checker should not flag correct speech. The lowest of the {total} words here scored {num(floor)}.</p>
-<div class="s-grid">{"".join(card(n, False, 0) for n in CLEAN)}</div>
-
-<div class="cta own-voice">
-  <div>
-    <h2>Try it with your own voice</h2>
-    <p>The same model runs in your browser. Nothing you record leaves your device.</p>
-    <div class="pills">
-      <a class="pill light" href="{DEMO}">Try it in your browser</a>
-      <a class="pill light" href="../docs/">Install it</a>
-    </div>
-  </div>
-<pre>pip install pronunciada
-
-pronunciada check clip.wav \\
-  "It was a beautiful day for a float" --lang en</pre>
+<div class="yours">
+<h2>Try your own voice</h2>
+<p>It runs in your browser, and nothing is uploaded.</p>
+<div class="pills"><a class="pill dark" href="{DEMO}">Open the demo</a></div>
 </div>"""
     return shell(path="samples/", title="Samples: nine recordings and the scores they got", active="samples", main_class="samples",
-                 desc="Nine recordings from public test sets with the probability Pronunciada returned for every word. Three of them are shown next to what "
-                      "the corpus experts marked. The speakers are four learners and five native speakers in seven languages.",
+                 desc="Nine recordings from public test sets, scored by Pronunciada. Three learners are shown next to what human experts marked. "
+                      "The speakers are four learners and five native speakers in seven languages.",
                  body=body, css=SAMPLES_CSS, script=SAMPLES_JS)
 
 

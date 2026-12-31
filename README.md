@@ -40,7 +40,7 @@ Every score is the chance that a human rater would accept the pronunciation. In 
 | :---: | :---: | :---: | :---: |
 | 89% | **43%** | **27%** | 92% |
 
-The human raters marked the missing /l/. Without it, the vowel after it sounds wrong too. [Hear it and see every score](https://pronunciada.dev/samples/), or [try your own voice](https://pronunciada.dev/demo/).
+The human raters marked the missing /l/. Without it, the vowel after it sounds wrong too. [Hear it](https://pronunciada.dev/samples/), or [try your own voice](https://pronunciada.dev/demo/).
 
 Pronunciada is more accurate than [every open-source and commercial tool we tested](https://pronunciada.dev/benchmarks/), including Microsoft Azure. It fits language-learning apps, pronunciation coaching, voice AI and speech research. In our case, we built it for learners on [Moglearn](https://moglearn.com).
 

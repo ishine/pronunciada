@@ -16,19 +16,20 @@ from pathlib import Path
 from make_targets import target_for
 
 ROOT = Path(__file__).resolve().parents[1]
-# (name, title of the result, what a listener should know)
+# (name, title of the result)
 EXAMPLES = (
-    ("en-learner-1", "A learner of English", "Human raters marked the /l/ missing from “float”."),
-    ("en-clean", "A learner of English", "Human raters found no mistake."),
-    ("zh-learner-1", "A learner of Mandarin", "Human raters marked the tone of 口."),
-    ("de-native", "A native speaker of German", ""),
-    ("es-native", "A native speaker of Spanish", ""),
-    ("fr-native", "A native speaker of French", ""),
-    ("it-native", "A native speaker of Italian", ""),
-    ("ja-native", "A native speaker of Japanese", ""),
-    ("ko-native", "A native speaker of Korean", ""),
-    ("pt-native", "A native speaker of Portuguese", ""),
-    ("ru-native", "A native speaker of Russian", ""),
+    ("en-learner-1", "A learner of English"),
+    ("en-learner-2", "A learner of English"),
+    ("en-clean", "A learner of English"),
+    ("zh-learner-1", "A learner of Mandarin"),
+    ("de-native", "A native speaker of German"),
+    ("es-native", "A native speaker of Spanish"),
+    ("fr-native", "A native speaker of French"),
+    ("it-native", "A native speaker of Italian"),
+    ("ja-native", "A native speaker of Japanese"),
+    ("ko-native", "A native speaker of Korean"),
+    ("pt-native", "A native speaker of Portuguese"),
+    ("ru-native", "A native speaker of Russian"),
 )
 KEEP = ("text", "prob", "start", "end", "ipa", "omitted", "phones", "syllables", "words", "scores", "tone_expected", "tone_prob")
 
@@ -48,14 +49,15 @@ def add(dest: Path) -> None:
     by_lang = {L["lang"]: L for L in page["languages"]}
     for L in page["languages"]:
         L["sentences"] = [s for s in L["sentences"] if "example" not in s]
-    for name, who, note in reversed(EXAMPLES):
+    for name, who in reversed(EXAMPLES):
         src = next(d / f"{name}.json" for d in (ROOT / "site/samples", ROOT / "cpp/wasm/examples") if (d / f"{name}.json").exists())
         saved = json.loads(src.read_text(encoding="utf-8"))
         lang, text = saved["meta"]["lang"], saved["meta"]["text"]
         text += "" if text[-1] in ".。?!" else "。" if lang in ("zh", "ja") else "."
+        marked = bool((saved["meta"].get("experts") or {}).get("marked"))  # the Samples page tells what
         L = by_lang[lang]
         L["sentences"] = [s for s in L["sentences"] if s["text"] != text]
-        L["sentences"].insert(0, {"text": text, "target": target_for(text, lang), "example": {"id": name, "who": who, "note": note}})
+        L["sentences"].insert(0, {"text": text, "target": target_for(text, lang), "example": {"id": name, "who": who, "marked": marked}})
         (dest / "examples" / f"{name}.json").write_text(json.dumps(slim(saved["result"]), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         shutil.copyfile(src.with_suffix(".mp3"), dest / "examples" / f"{name}.mp3")
     (dest / "sentences.json").write_text(json.dumps(page, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

@@ -324,6 +324,30 @@ canvas,
   gap: 14px;
   position: relative;
 }
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.aside {
+  min-height: 30px;
+}
+.light {
+  min-height: 54px;
+  padding: 0 26px 0 22px;
+  border-radius: 999px;
+  background: #efeeec;
+  font-size: 16.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.light:enabled:hover {
+  background: #e4e3e0;
+}
+.light:disabled {
+  opacity: 0.5;
+}
 .dark {
   min-height: 54px;
   padding: 0 28px 0 24px;
@@ -357,6 +381,9 @@ canvas,
   display: none;
 }
 .text {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
   min-height: 30px;
   color: var(--blue);
   font-weight: 500;
@@ -536,6 +563,13 @@ dd {
   }
   #sounds {
     gap: 12px 26px;
+  }
+  .buttons {
+    flex-direction: column;
+  }
+  #record,
+  #hear {
+    width: 224px;
   }
   .more {
     margin-top: 26px;
