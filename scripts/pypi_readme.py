@@ -25,7 +25,7 @@ def rewrite(text: str, ref: str = "main") -> str:
 
     # GitHub signs its inline video at render time. The bare URL fails on PyPI.
     text = text.replace(
-        "https://github.com/user-attachments/assets/6cb1bd6b-a5e9-4f4c-a1c9-bec9cb55f9e3",
+        "https://github.com/user-attachments/assets/31f9c0bf-d88e-41cd-9cfa-90bec26fe8f6",
         "[Watch the Pronunciada film (66 seconds)](https://pronunciada.dev/assets/film.mp4)",
     )
 
