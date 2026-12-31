@@ -169,7 +169,6 @@ async function start() {
     langs.add(option);
   }
   langs.onchange = () => chooseLanguage(langs.value);
-  makePicks();
   const guess = (navigator.language || 'en').slice(0, 2);
   const first = state.data.languages.find((L) => L.lang === guess) ? guess : 'en';
   // the first visit downloads the model only after a click (phones on mobile data)
@@ -212,7 +211,7 @@ async function chooseLanguage(lang, sentence = 0) {
   else {
     const size = mb(state.data.model_bytes + language().bundle_bytes);
     el('loadtext').textContent = 'Record yourself';
-    status(`The first time downloads the scorer (${size}). It stays in this browser.`);
+    status(`Downloads ${size} once. Nothing is uploaded.`);
     setBusy(false);
   }
 }
@@ -220,8 +219,8 @@ async function chooseLanguage(lang, sentence = 0) {
 function readyMessage() {
   status(
     navigator.mediaDevices?.getUserMedia && window.MediaRecorder
-      ? 'Record up to 30 seconds or open a matching audio file.'
-      : 'Recording is unavailable in this browser. Open an audio file instead.'
+      ? 'Nothing is uploaded.'
+      : 'This browser cannot record. Open an audio file under More.'
   );
 }
 
@@ -243,7 +242,7 @@ async function prepare() {
 }
 el('load').onclick = async () => {
   if ((await prepare()) && !el('record').disabled) {
-    status('Ready. Press Record and read the sentence aloud.');
+    status('Ready. Press the button and read the sentence.');
     el('record').focus({preventScroll: true});
   }
 };
@@ -319,7 +318,7 @@ function current() {
 function editSentence(open) {
   el('typed').hidden = !open;
   el('write').setAttribute('aria-expanded', String(open));
-  el('write').querySelector('span').textContent = open ? 'Cancel' : 'Write your own';
+  el('result').classList.toggle('typing', open);
   typedMessage('');
   if (open) el('typedtext').focus();
   setBusy(state.busy);
@@ -328,9 +327,9 @@ function editSentence(open) {
 function changeSentence(k) {
   state.sentence = k;
   const L = language();
-  el('number').textContent = k < 0 ? 'Your sentence' : 'Sentence ' + (k + 1) + ' of ' + L.sentences.length;
   el('sentence').textContent = current().text;
-  el('sentence').lang = L.lang;
+  el('sentence').lang = el('words').lang = L.lang;
+  el('result').classList.toggle('long', current().text.length > (/ja|zh|ko/.test(L.lang) ? 24 : 58));
   editSentence(false);
   state.samples = null;
   state.live = null;
@@ -348,34 +347,6 @@ function move(delta) {
   changeSentence(choices[(choices.indexOf(state.sentence) + delta + choices.length) % choices.length]);
 }
 
-// ---- examples: recordings with saved scores, one for every language
-
-const PICKS = [
-  ['en-learner-1', 'English', 'a missing sound'],
-  ['zh-learner-1', 'Mandarin', 'a wrong tone'],
-  ['en-clean', 'English', 'no mistakes'],
-  ['es-native', 'Spanish', 'native speaker'],
-  ['ja-native', 'Japanese', 'native speaker'],
-];
-function makePicks() {
-  for (const [id, lang, what] of PICKS) {
-    const L = state.data.languages.find((x) => x.sentences.some((s) => s.example?.id === id));
-    if (!L) continue;
-    const b = document.createElement('button');
-    const name = document.createElement('b');
-    name.textContent = lang;
-    b.append(name, what);
-    b.dataset.id = id;
-    b.onclick = async () => {
-      if (state.busy || state.recorder) return;
-      const at = L.sentences.findIndex((s) => s.example?.id === id);
-      if (L.lang !== state.lang) await chooseLanguage(L.lang, at);
-      else changeSentence(at);
-      toResult();
-    };
-    el('picks').append(b);
-  }
-}
 el('prev').onclick = () => move(-1);
 el('next').onclick = () => move(1);
 el('write').onclick = () => editSentence(el('typed').hidden);
@@ -400,10 +371,10 @@ function readerDownload(lang) {
 function typedNote() {
   const need = readerDownload(state.lang);
   el('typednote').textContent = !reader.manifest
-    ? 'Only this text goes to the server to look up sounds.'
+    ? 'Only this text goes to a server, to look up its sounds.'
     : need
-      ? `Your text stays on this device. The first sentence downloads a text reader (${mb(need)}).`
-      : 'Your text stays on this device.';
+      ? `Downloads ${mb(need)} once.`
+      : '';
 }
 
 // The sentence's expected sounds from the worker. Throws an Error whose `kind` is 'rejected' (the
@@ -503,25 +474,22 @@ function setBusy(busy) {
   const editing = !el('typed').hidden;
   for (const id of ['langs', 'prev', 'next', 'write', 'typedtext', 'typedgo', 'load']) el(id).disabled = held;
   el('load').hidden = ready;
-  el('record').hidden = el('filelabel').hidden = !ready;
+  el('record').hidden = !ready;
   el('live').hidden = !current()?.example;
   el('live').disabled = held || editing;
-  for (const b of el('picks').children) {
-    b.disabled = held;
-    b.setAttribute('aria-pressed', String(b.dataset.id === current()?.example?.id));
-  }
   el('record').disabled =
     busy || editing || !ready || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
-  el('filelabel').disabled = held || editing || !ready;
-  el('measure').disabled = held || !ready;
-  if (!ready) el('benchStatus').textContent = 'Load the model first.';
-  else if (el('benchStatus').textContent === 'Load the model first.') el('benchStatus').textContent = '';
+  el('filelabel').disabled = held || editing;
+  el('measure').disabled = held;
   el('again').disabled = held || editing || !state.samples;
   el('switch').disabled = held;
-  el('play').disabled = el('hear').disabled = el('seek').disabled = !!state.recorder || state.requesting;
+  el('play').disabled = el('seek').disabled = !!state.recorder || state.requesting;
 }
 
-el('filelabel').onclick = () => el('file').click();
+el('filelabel').onclick = async () => {
+  if (state.scorerLang === state.lang) return el('file').click();
+  if (await prepare()) status('Ready. Open your audio file.');
+};
 
 // Any audio the browser can decode -> mono 16 kHz Float32Array
 async function decode(arrayBuffer) {
@@ -616,7 +584,7 @@ async function recordClick() {
     clearInterval(timer);
     stream.getTracks().forEach((t) => t.stop());
     state.recorder = null;
-    el('record').lastElementChild.textContent = 'Record';
+    el('record').lastElementChild.textContent = 'Record yourself';
     el('record').classList.remove('rec');
   }
   try {
@@ -654,7 +622,7 @@ async function recordClick() {
   const started = performance.now();
   const tick = () => {
     const seconds = Math.min(MAX_RECORD_MS, performance.now() - started) / 1000;
-    status('Recording · ' + Math.floor(seconds) + ' / 30 s. Press Stop when finished.', seconds / 30);
+    status('Read the sentence, then press Stop.', seconds / 30);
   };
   tick();
   timer = setInterval(tick, 250);
@@ -720,14 +688,13 @@ async function scoreNow() {
   }
   const sec = state.samples.length / 16000;
   status(
-    `${sec.toFixed(1)} s of speech scored in ${Math.round(ms)} ms.` +
+    `${sec.toFixed(1)} seconds of speech, scored in ${Math.round(ms)} ms.` +
       (r.warnings.length ? ' ' + notes(r.warnings) : '')
   );
   if (state.live) {
     const chosen = state.live;
     el('again').hidden = true;
     renderResult(r, state.samples, L.lang, chosen);
-    el('note').textContent = `Scored on this device in ${Math.round(ms)} ms. ${chosen.note}`;
   } else {
     personal = {result: r, samples: state.samples, lang: L.lang};
     renderResult(r, state.samples, L.lang, null);
@@ -747,11 +714,10 @@ function renderResult(r, samples, lang, example) {
   view = {r, samples, example, position: 0, duration: samples.length / 16000};
   const compare = el('switch');
   compare.hidden = !personal || !current().example;
-  compare.textContent = example ? 'Back to your result' : 'Compare with the example';
-  el('result-title').textContent = example ? example.who : 'Your result';
-  el('note').textContent = example ? example.note : '';
-  el('analysis').hidden = el('total').hidden = false;
-  el('exampleStatus').hidden = true;
+  compare.textContent = example ? 'Back to yours' : 'See the example';
+  el('result-title').textContent = example ? example.who : 'You';
+  el('analysis').hidden = el('total').hidden = el('words').hidden = false;
+  el('sentence').hidden = true;
   el('seek').max = view.duration;
   el('sentprob').textContent = pct(r.prob);
   const sc = el('scores');
@@ -782,14 +748,19 @@ function renderResult(r, samples, lang, example) {
     t1.lang = lang;
     const t2 = document.createElement('span');
     t2.textContent = pct(w.prob) + (w.omitted ? ' · not said' : '');
-    const bar = document.createElement('i');
-    bar.style.setProperty('--p', w.prob.toFixed(2));
-    b.append(t1, bar, t2);
+    b.append(t1, t2);
     b.setAttribute('aria-label', w.text + ', ' + t2.textContent + ', inspect sounds');
-    b.onclick = () => showWord(k);
+    b.onclick = () => {
+      showWord(k);
+      if (!w.omitted && w.end > w.start) play(true);
+    };
     words.appendChild(b);
   });
-  if (r.words.length) showWord(weakest);
+  el('sounds').replaceChildren();
+  el('tones').hidden = true;
+  // the word to look at, if there is one
+  if (r.words[weakest]?.prob < 0.5) showWord(weakest);
+  else draw();
 }
 
 let personal, view, context, source, frame;
@@ -822,19 +793,27 @@ el('switch').onclick = async () => {
   if (view.r.words[index]) showWord(index);
 };
 
-// The example of the sentence on the left. A sentence without one leaves the last example in place.
+// The plain sentence, for one nobody has read yet
+function showSentence() {
+  pause();
+  view = null;
+  el('analysis').hidden = el('total').hidden = el('words').hidden = true;
+  el('sentence').hidden = false;
+  el('result-title').textContent = 'Read this aloud';
+}
+
 async function showExample() {
-  const chosen = current().example || view?.example || language().sentences.find((s) => s.example)?.example;
-  if (!chosen || (view?.example === chosen && view.saved)) return;
-  const lang = state.lang;
+  const chosen = current().example;
+  if (!chosen) return showSentence();
+  if (view?.example === chosen && view.saved) return;
+  if (!view?.example || view.example !== chosen) showSentence();
   try {
     const saved = await example(chosen);
-    if (lang !== state.lang || (current().example && current().example !== chosen)) return;
-    if (personal && !view?.example && el('switch').hidden) return;
-    renderResult(saved.result, saved.samples, lang, chosen);
+    if (current().example !== chosen || (personal && el('switch').hidden)) return;
+    renderResult(saved.result, saved.samples, state.lang, chosen);
     view.saved = true;
   } catch {
-    if (!view) el('exampleStatus').textContent = 'Example unavailable. Your own results will appear here.';
+    // the sentence stays, to be read
   }
 }
 
@@ -847,8 +826,6 @@ function showWord(k) {
   view.index = k;
   const w = view.r.words[k];
   [...el('words').children].forEach((b, j) => b.setAttribute('aria-pressed', String(j === k)));
-  el('detail').textContent = 'Sounds in “' + w.text + '”';
-  el('hear').hidden = w.omitted || !(w.end > w.start);
   const sounds = el('sounds');
   sounds.replaceChildren();
   for (const p of w.phones || []) {
@@ -856,13 +833,11 @@ function showWord(k) {
     cell.className = p.prob < 0.5 ? 'sound low' : 'sound';
     const group = document.createElement('div');
     const ipa = document.createElement('b');
-    ipa.textContent = '/' + p.ipa + '/';
+    ipa.textContent = p.ipa;
     const score = document.createElement('span');
     score.textContent = pct(p.prob);
-    const times = document.createElement('small');
-    times.textContent = p.start.toFixed(2) + '–' + p.end.toFixed(2) + ' s';
     group.append(ipa, score);
-    cell.append(group, times);
+    cell.append(group);
     sounds.append(cell);
   }
   const tones = (w.syllables || []).filter((q) => q.tone_expected && q.tone_prob != null);
@@ -877,17 +852,16 @@ function showWord(k) {
       return cell;
     })
   );
-  el('hint').textContent = w.omitted ? 'This word was not detected.' : 'Select a word to see its sounds and when they were said.';
   draw();
 }
 
 function draw() {
   if (!view) return;
   const {samples, duration, position} = view;
-  const w = view.r.words[view.index];
+  const w = view.r.words[view.index] || {start: -1, end: -1};
   const width = canvas.clientWidth,
     height = canvas.clientHeight;
-  if (!width || !w) return;
+  if (!width) return;
   const cols = Math.floor(width / 4);
   if (view.peaks?.length !== cols) {
     const peaks = new Float32Array(cols);
@@ -911,7 +885,7 @@ function draw() {
     const x = ((i + 0.5) * width) / cols,
       t = (x / width) * duration;
     const h = Math.max(0.35, a * (height / 2 - 2));
-    ctx.strokeStyle = t < position ? '#7df0d6' : t >= w.start && t <= w.end ? '#8fb4ff' : '#f9faff';
+    ctx.strokeStyle = t < position ? '#101114' : t >= w.start && t <= w.end ? '#1d4ed8' : '#c9cbd1';
     ctx.beginPath();
     ctx.moveTo(x, height / 2 - h);
     ctx.lineTo(x, height / 2 + h);
@@ -923,7 +897,6 @@ function draw() {
   });
   el('seek').value = position;
   el('seek').setAttribute('aria-valuetext', position.toFixed(1) + ' of ' + duration.toFixed(1) + ' seconds');
-  el('duration').textContent = (position || duration).toFixed(1) + 's';
 }
 new ResizeObserver(draw).observe(el('wave'));
 
@@ -980,11 +953,10 @@ async function play(wordOnly) {
     tick();
   } catch {
     pause();
-    el('hint').textContent = 'Could not play audio. Check your audio output and try again.';
+    status('The recording could not be played. Check your sound output.');
   }
 }
 el('play').onclick = () => (source ? pause() : play(false));
-el('hear').onclick = () => play(true);
 let resumeAfterSeek = false;
 el('seek').onpointerdown = () => {
   resumeAfterSeek = !!source;
@@ -1034,6 +1006,7 @@ function readWave(bytes) {
 
 el('measure').onclick = async () => {
   if (state.busy || state.recorder) return;
+  if (state.scorerLang !== state.lang && !(await prepare())) return;
   setBusy(true);
   try {
     const lang = state.lang;

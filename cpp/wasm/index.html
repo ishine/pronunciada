@@ -52,7 +52,7 @@ html{-webkit-text-size-adjust:100%}
 .pill.small{height:36px;padding:0 15px;font-size:14px}
 /* /gen:top */
 </style>
-<link rel="stylesheet" href="demo.css?v=3">
+<link rel="stylesheet" href="demo.css?v=4">
 <script>
 // Keep the bare legacy URL in the site's navigation. The explicit standalone
 // URL retains cross-origin isolation for multi-threaded benchmarks.
@@ -74,104 +74,62 @@ if (parent !== window && new URLSearchParams(location.search).get('embed') === '
 <!-- /gen:top -->
 
 <main>
-  <h1>Pronunciation demo</h1>
-  <p class="lead">Read a sentence aloud, or start with an example. Every score is the chance that a human rater would accept the pronunciation.</p>
-  <div class="picks" id="picks" role="group" aria-label="Examples"></div>
-  <div class="workspace">
-    <section class="practice panel" aria-labelledby="practice-title">
-      <div class="row">
-        <h2 id="practice-title">Practice</h2>
-        <div class="select">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
-          <select id="langs" aria-label="Language" disabled></select>
-          <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
-        </div>
-      </div>
-      <div class="prompt">
-        <div class="row">
-          <span id="number">Sentence</span>
-          <div class="arrows" id="choices">
-            <button id="prev" aria-label="Previous sentence" disabled><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-            <button id="next" aria-label="Next sentence" disabled><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
-          </div>
-        </div>
-        <p id="sentence" tabindex="-1" aria-live="polite">Loading sentences…</p>
-        <button class="text" id="write" disabled aria-controls="typed" aria-expanded="false" hidden>
-          <svg viewBox="0 0 24 24"><path d="m4 15 12-12 5 5-12 12-6 1 1-6Zm9-9 5 5"/></svg>
-          <span>Write your own</span>
-        </button>
-        <form id="typed" hidden>
-          <textarea id="typedtext" rows="2" required placeholder="Type a sentence" aria-label="Your own sentence"></textarea>
-          <div class="row"><small id="typednote">Your text stays on this device.</small>
-          <button id="typedgo" class="dark" type="submit">Use sentence</button></div>
-          <div id="typedmsg" role="status"></div>
-        </form>
-      </div>
-      <div class="tools">
-        <button class="dark" id="load" disabled>
-          <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
-          <span id="loadtext">Record yourself</span>
-        </button>
-        <button class="dark" id="record" disabled hidden>
-          <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
-          <span>Record</span>
-        </button>
-        <button class="outline" id="filelabel" disabled hidden>
-          <svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>Open audio
-        </button>
-        <input id="file" type="file" accept="audio/*" hidden>
-        <button class="outline" id="live" disabled hidden>
-          <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></svg>Score the example
-        </button>
-        <button class="text" id="again" disabled hidden>Score again</button>
-      </div>
-      <div class="bar" id="bar" hidden><i></i></div>
-      <div id="status" role="status">Preparing practice…</div>
-      <p class="privacy"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></svg>Your audio stays on this device.</p>
-    </section>
-    <section class="panel analysis" id="result" aria-labelledby="result-title">
-      <div class="row head">
-        <div>
-          <h2 id="result-title" tabindex="-1" aria-live="polite">Example</h2>
-          <p id="note"></p>
-        </div>
-        <div id="total" hidden><b id="sentprob"></b><span>sentence</span></div>
-      </div>
-      <div id="exampleStatus" role="status">Loading the example…</div>
-      <div id="analysis" hidden>
-        <div class="player">
-          <button id="play" aria-label="Play recording">
-            <svg viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></svg>
-          </button>
-          <div id="wave"><canvas aria-hidden="true"></canvas>
-            <input type="range" id="seek" aria-label="Recording position" min="0" max="1" step=".01" value="0">
-          </div>
-          <time id="duration"></time>
-        </div>
-        <div id="words" role="group" aria-label="Choose a word to inspect its sounds"></div>
-        <div class="row soundTitle"><h3 id="detail"></h3>
-          <button class="text" id="hear"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13 0a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg>Play word</button>
-        </div>
-        <div id="sounds"></div>
-        <div id="tones" hidden></div>
-        <p id="hint"></p>
-        <button id="switch" class="text" hidden>Compare with example</button>
-        <details class="metrics"><summary>Score details</summary>
-          <p>Percentages estimate the chance a human rater would accept the pronunciation. The ratings below use a scale of 0 to 10.</p>
-          <div id="scores"></div>
-        </details>
-      </div>
-    </section>
+  <h1 class="sr">Pronunciation demo</h1>
+  <div class="choose" id="choices">
+    <div class="select">
+      <select id="langs" aria-label="Language" disabled></select>
+      <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+    </div>
+    <button class="icon" id="prev" aria-label="Previous sentence" disabled><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <button class="icon" id="next" aria-label="Next sentence" disabled><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button class="icon" id="write" aria-label="Write your own sentence" title="Write your own sentence" disabled aria-controls="typed" aria-expanded="false" hidden><svg viewBox="0 0 24 24"><path d="m4 15 12-12 5 5-12 12-6 1 1-6Zm9-9 5 5"/></svg></button>
   </div>
-  <details class="bench">
-    <summary><svg viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0H3ZM12 14l5-6"/><circle cx="12" cy="14" r="1"/></svg>Measure this device</summary>
-    <p>Time five scoring runs on a sample in your selected language. The median shows how fast this browser scores speech.</p>
-    <button class="outline" id="measure" disabled>Run benchmark</button> <span id="benchStatus" role="status"></span>
+
+  <section class="stage" id="result" aria-label="Sentence and result">
+    <p class="who"><span id="result-title" tabindex="-1" aria-live="polite">Read this aloud</span><span id="total" hidden><b id="sentprob"></b></span></p>
+    <p id="sentence" tabindex="-1" aria-live="polite">&nbsp;</p>
+    <div id="words" role="group" aria-label="Choose a word to see its sounds" hidden></div>
+    <form id="typed" hidden>
+      <textarea id="typedtext" rows="2" required placeholder="Type a sentence" aria-label="Your own sentence"></textarea>
+      <div class="row"><small id="typednote"></small><button id="typedgo" class="dark" type="submit">Use it</button></div>
+      <div id="typedmsg" role="status"></div>
+    </form>
+    <div id="analysis" hidden>
+      <div id="sounds"></div>
+      <div id="tones" hidden></div>
+      <div class="player">
+        <button id="play" aria-label="Play recording"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></svg></button>
+        <div id="wave"><canvas aria-hidden="true"></canvas>
+          <input type="range" id="seek" aria-label="Recording position" min="0" max="1" step=".01" value="0">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="act" aria-label="Record">
+    <button class="dark" id="load" disabled><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span id="loadtext">Record yourself</span></button>
+    <button class="dark" id="record" disabled hidden><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Record yourself</span></button>
+    <button class="text" id="switch" hidden>See the example</button>
+    <div class="bar" id="bar" hidden><i></i></div>
+    <p id="status" role="status"></p>
+  </section>
+
+  <details class="more">
+    <summary>More</summary>
+    <div class="tools">
+      <button class="outline" id="filelabel" disabled>Open an audio file</button>
+      <button class="outline" id="live" disabled hidden>Score the example here</button>
+      <button class="outline" id="again" disabled hidden>Score again</button>
+      <button class="outline" id="measure" disabled>Test the speed</button>
+      <input id="file" type="file" accept="audio/*" hidden>
+    </div>
+    <p id="benchStatus" role="status"></p>
+    <div id="scores"></div>
     <dl id="facts" hidden></dl>
+    <p class="credits"><span class="standalone">For direct microphone access and multi-threaded scoring, <a target="_blank" rel="noopener" href="https://demo.pronunciada.dev/?standalone=1">open the standalone demo</a>.</span>Recordings from <a target="_blank" rel="noopener" href="https://openslr.org/101/">speechocean762</a>, <a target="_blank" rel="noopener" href="https://github.com/phantomhsieh/OMPAL-corpus">OMPAL</a> and <a target="_blank" rel="noopener" href="https://huggingface.co/datasets/google/fleurs">FLEURS</a> under <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted to MP3.</p>
   </details>
-  <footer><span class="standalone">For direct microphone access and multi-threaded scoring, <a target="_blank" rel="noopener" href="https://demo.pronunciada.dev/?standalone=1">open the standalone demo</a>.</span>Recordings from <a target="_blank" rel="noopener" href="https://openslr.org/101/">speechocean762</a>, <a target="_blank" rel="noopener" href="https://github.com/phantomhsieh/OMPAL-corpus">OMPAL</a> and <a target="_blank" rel="noopener" href="https://huggingface.co/datasets/google/fleurs">FLEURS</a> under <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted to MP3.</footer>
 </main>
 <script src="pronunciada.js?v=2"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
