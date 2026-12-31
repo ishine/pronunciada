@@ -42,11 +42,7 @@ Every score is the chance that a human rater would accept the pronunciation. In 
 
 The human raters marked the missing /l/. Without it, the vowel after it sounds wrong too. [Hear it and see every score](https://pronunciada.dev/samples/), or [try your own voice](https://pronunciada.dev/demo/).
 
-This matters for three reasons:
-
-- **It shows what to practice.** Speech recognition is built to understand people despite their accent, so it says little about how a word was pronounced. Pronunciada points to the sound that needs work.
-- **Recordings stay private.** Cloud services need every recording uploaded. Here, nothing leaves the device.
-- **It costs nothing to run.** There is no server and no fee per recording. In [84 tests against Microsoft Azure's paid service](https://pronunciada.dev/benchmarks/), it was significantly better in 63 and worse in none.
+Pronunciada is more accurate than [every open-source and commercial tool we tested](https://pronunciada.dev/benchmarks/), including Microsoft Azure. It fits language-learning apps, pronunciation coaching, voice AI and speech research. In our case, we built it for learners on [Moglearn](https://moglearn.com).
 
 ## Accuracy
 
