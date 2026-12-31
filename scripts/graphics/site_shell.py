@@ -32,7 +32,7 @@ def github_button() -> str:
 # Pages of the site are fetched ahead: Chrome draws the page a visitor points at before the click, other browsers find it in
 # their cache. The demo is left out, since it is a frame with files of its own (assets/navigation.js prepares it).
 AHEAD = ('<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/demo/*"}},'
-         '{"selector_matches":"header a,.pills a,.tabs a,.more a,.hw-foot a"}]},"eagerness":"moderate"}]}</script>\n'
+         '{"selector_matches":"header a,.pills a,.tabs a,.more a,.foot a"}]},"eagerness":"moderate"}]}</script>\n'
          '<script>addEventListener("load",()=>setTimeout(()=>{if(!navigator.connection?.saveData&&!document.prerendering)'
          'document.querySelectorAll("header .nav a:not([aria-current])").forEach(a=>fetch(new URL(a.href).pathname,{priority:"low"}).catch(()=>{}))},400))</script>')
 
