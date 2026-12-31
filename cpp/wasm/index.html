@@ -52,7 +52,7 @@ html{-webkit-text-size-adjust:100%}
 .pill.small{height:36px;padding:0 15px;font-size:14px}
 /* /gen:top */
 </style>
-<link rel="stylesheet" href="demo.css?v=6">
+<link rel="stylesheet" href="demo.css?v=7">
 <script>
 // Keep the bare legacy URL in the site's navigation. The explicit standalone
 // URL retains cross-origin isolation for multi-threaded benchmarks.
@@ -86,7 +86,7 @@ if (parent !== window && new URLSearchParams(location.search).get('embed') === '
   </div>
 
   <section class="stage" id="result" aria-label="Sentence and result">
-    <p class="who"><span id="result-title" tabindex="-1" aria-live="polite">Read this aloud</span><span id="total" hidden><b id="sentprob"></b></span></p>
+    <p class="who"><span id="result-title" tabindex="-1" aria-live="polite">Read this aloud</span><span id="total" hidden><b id="sentprob"></b></span><a id="experts" target="_top" hidden>Experts’ notes</a></p>
     <p id="sentence" tabindex="-1" aria-live="polite">&nbsp;</p>
     <div id="words" role="group" aria-label="Choose a word to see its sounds" hidden></div>
     <form id="typed" hidden>
@@ -107,17 +107,12 @@ if (parent !== window && new URLSearchParams(location.search).get('embed') === '
   </section>
 
   <section class="act" aria-label="Record">
-    <div class="buttons">
-      <button class="dark" id="record" disabled><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Record yourself</span></button>
-      <button class="light" id="hear" disabled><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9Zm12.5-.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>Hear an example</span></button>
-    </div>
-    <div class="aside">
-      <button class="text" id="again" hidden>Try again</button>
-      <button class="text" id="switch" hidden>See the example</button>
-      <a class="text" id="experts" target="_top" hidden>What the experts marked</a>
-    </div>
+    <button class="dark" id="record" disabled><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Record yourself</span></button>
+    <button class="text" id="again" hidden>Try again</button>
+    <button class="text" id="switch" hidden>See the example</button>
     <div class="bar" id="bar" hidden><i></i></div>
     <p id="status" role="status"></p>
+    <div class="picks" id="picks" role="group" aria-labelledby="picks-label"><p id="picks-label">Or listen to someone else</p><div></div></div>
   </section>
 
   <details class="more">
@@ -135,6 +130,6 @@ if (parent !== window && new URLSearchParams(location.search).get('embed') === '
   </details>
 </main>
 <script src="pronunciada.js?v=2"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

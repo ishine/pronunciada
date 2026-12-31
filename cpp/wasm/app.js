@@ -178,6 +178,7 @@ async function start() {
     langs.add(option);
   }
   langs.onchange = () => chooseLanguage(langs.value);
+  makePicks();
   const guess = (navigator.language || 'en').slice(0, 2);
   const first = state.data.languages.find((L) => L.lang === guess) ? guess : 'en';
   // the first visit downloads the model only after a click (phones on mobile data)
@@ -364,7 +365,6 @@ function changeSentence(k) {
   personal = null;
   el('switch').hidden = true;
   showExample();
-  showHear();
   if (state.scorerLang === state.lang) readyMessage();
 }
 
@@ -509,65 +509,63 @@ function setBusy(busy) {
   el('again').disabled = held || editing;
   el('switch').disabled = held;
   el('play').disabled = el('seek').disabled = !!state.recorder || state.requesting;
-  el('hear').disabled = held || editing;
-  showHear();
+  showPicks();
 }
 
 // ---- real recordings for whoever would rather listen ----
-const TOUR = [
-  'en-learner-1', 'zh-learner-1', 'en-learner-2', 'es-native', 'fr-native', 'de-native',
-  'ja-native', 'ko-native', 'it-native', 'pt-native', 'ru-native', 'en-clean',
+const PICKS = [
+  ['en-learner-1', 'Missing L'],
+  ['zh-learner-1', 'Wrong tone'],
+  ['en-learner-2', 'Wrong vowel'],
+  ['es-native', 'Native Spanish'],
+  ['ja-native', 'Native Japanese'],
 ];
-const heard = new Set();
-let tourAt = -1;
 
-// Not while the visitor records, nor beside their own result, which has "See the example"
-function showHear() {
-  const own = state.samples && !state.live;
-  el('hear').hidden =
-    !!state.recorder || state.requesting || (state.busy && own) || !!(personal && !state.live && current()?.example);
-  el('hear').lastElementChild.textContent = heard.size ? 'Another example' : 'Hear an example';
+function makePicks() {
+  for (const [id, name] of PICKS) {
+    const b = document.createElement('button');
+    b.className = 'pick';
+    b.dataset.id = id;
+    b.innerHTML = '<svg viewBox="0 0 24 24"><path/></svg><span></span>';
+    b.lastElementChild.textContent = name;
+    b.onclick = () => listen(id);
+    el('picks').lastElementChild.append(b);
+  }
 }
 
-function findExample(id) {
-  for (const L of state.data.languages) {
-    const k = L.sentences.findIndex((s) => s.example?.id === id);
-    if (k >= 0) return [L.lang, k];
+// Which recording is on the page, and whether it is playing. Out of the way while the visitor records.
+function showPicks() {
+  const recording = !!state.recorder || state.requesting;
+  el('picks').style.visibility = recording ? 'hidden' : '';
+  for (const b of el('picks').lastElementChild.children) {
+    const here = view?.example?.id === b.dataset.id;
+    b.disabled = state.busy || recording;
+    b.setAttribute('aria-pressed', String(here));
+    b.querySelector('path').setAttribute('d', here && source ? 'M6 4h4v16H6Zm8 0h4v16h-4Z' : 'M7 4v16l13-8Z');
   }
-  return null;
 }
 
-// The next recording to hear: the one on the page if it is new, then one in the chosen language, then the tour
-function nextExample() {
-  const here = current().example?.id;
-  if (here && !heard.has(here)) return here;
-  if (!here) {
-    const own = language().sentences.find((s) => s.example && !heard.has(s.example.id));
-    if (own) return own.example.id;
-  }
-  if (TOUR.every((id) => heard.has(id))) heard.clear();
-  for (let i = 1; i <= TOUR.length; i += 1) {
-    const id = TOUR[(tourAt + i) % TOUR.length];
-    if (!heard.has(id) && id !== here && findExample(id)) return id;
-  }
-  return here || TOUR[0];
-}
-
-el('hear').onclick = async () => {
+async function listen(id) {
   if (state.busy || state.recorder || state.requesting) return;
+  if (source && view?.example?.id === id) return pause();
   pause();
   // here, since some browsers start sound only straight after a press
   context ||= new (window.AudioContext || window.webkitAudioContext)();
   context.resume();
-  const id = nextExample();
-  const [lang, k] = findExample(id);
-  if (lang !== state.lang) await chooseLanguage(lang, k, false);
+  if (!el('typed').hidden) editSentence(false);
+  const L = state.data.languages.find((x) => x.sentences.some((s) => s.example?.id === id));
+  const k = L.sentences.findIndex((s) => s.example?.id === id);
+  if (L.lang !== state.lang) await chooseLanguage(L.lang, k, false);
   else if (k !== state.sentence) changeSentence(k);
   await showExample();
-  if (view?.example?.id !== id) return status('The example could not be loaded. Please try again.');
-  view.position = 0;
+  if (view?.example?.id !== id) {
+    // another one was picked meanwhile, or this one did not load
+    if (current().example?.id === id) status('The example could not be loaded. Please try again.');
+    return;
+  }
+  if (!view.wordOnly && view.position >= view.duration) view.position = 0;
   play(false);
-};
+}
 
 el('filelabel').onclick = () => el('file').click();
 
@@ -670,7 +668,7 @@ async function recordClick() {
   // the scorer is fetched while the visitor reads
   fetchAhead();
   state.requesting = true;
-  showHear();
+  showPicks();
   let stream;
   setBusy(true);
   try {
@@ -835,8 +833,9 @@ function renderResult(r, samples, lang, example) {
   compare.hidden = !personal || !current().example;
   compare.textContent = example ? 'Back to yours' : 'See the example';
   el('result-title').textContent = example ? example.who : 'You';
-  el('experts').hidden = !example?.marked || !compare.hidden;
+  el('experts').hidden = !example?.marked;
   if (example) el('experts').href = 'https://pronunciada.dev/samples/#' + example.id;
+  showPicks();
   el('analysis').hidden = el('total').hidden = el('words').hidden = false;
   el('sentence').hidden = true;
   el('seek').max = view.duration;
@@ -922,6 +921,7 @@ function showSentence() {
   el('analysis').hidden = el('total').hidden = el('words').hidden = true;
   el('sentence').hidden = false;
   el('result-title').textContent = 'Read this aloud';
+  showPicks();
 }
 
 async function showExample() {
@@ -1030,6 +1030,7 @@ function pause() {
     source.disconnect();
     source = null;
   }
+  showPicks();
   el('play').setAttribute('aria-label', 'Play recording');
   el('play').querySelector('path').setAttribute('d', 'M7 4v16l13-8Z');
 }
@@ -1065,11 +1066,7 @@ async function play(wordOnly) {
       draw();
     };
     source.start(0, start, end - start);
-    if (active.example && !wordOnly) {
-      heard.add(active.example.id);
-      if (TOUR.includes(active.example.id)) tourAt = TOUR.indexOf(active.example.id);
-      showHear();
-    }
+    showPicks();
     el('play').setAttribute('aria-label', 'Pause recording');
     el('play').querySelector('path').setAttribute('d', 'M5 4h5v16H5Zm9 0h5v16h-5Z');
     const tick = () => {
