@@ -24,7 +24,7 @@
 
 **Pronunciada** compares a recording with the sentence the speaker was reading, and scores how each sound, each word and the whole sentence was pronounced. It runs offline on a laptop, on a phone or in the browser. It is built on **[Ciada](https://github.com/moglearn/ciada)**, our forced aligner for 1,000+ languages.
 
-https://github.com/user-attachments/assets/31f9c0bf-d88e-41cd-9cfa-90bec26fe8f6
+https://github.com/user-attachments/assets/5bbf11fb-b565-40b9-b6da-3ce7d5ef169b
 
 <picture>
   <source media="(max-width: 558px), (min-width: 768px) and (max-width: 832px)" srcset="docs/assets/readme-metrics-2-1-compact.jpg">
