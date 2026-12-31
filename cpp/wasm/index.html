@@ -52,7 +52,7 @@ html{-webkit-text-size-adjust:100%}
 .pill.small{height:36px;padding:0 15px;font-size:14px}
 /* /gen:top */
 </style>
-<link rel="stylesheet" href="demo.css?v=4">
+<link rel="stylesheet" href="demo.css?v=5">
 <script>
 // Keep the bare legacy URL in the site's navigation. The explicit standalone
 // URL retains cross-origin isolation for multi-threaded benchmarks.
@@ -107,8 +107,8 @@ if (parent !== window && new URLSearchParams(location.search).get('embed') === '
   </section>
 
   <section class="act" aria-label="Record">
-    <button class="dark" id="load" disabled><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span id="loadtext">Record yourself</span></button>
-    <button class="dark" id="record" disabled hidden><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Record yourself</span></button>
+    <button class="dark" id="record" disabled><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Record yourself</span></button>
+    <button class="text" id="again" hidden>Try again</button>
     <button class="text" id="switch" hidden>See the example</button>
     <div class="bar" id="bar" hidden><i></i></div>
     <p id="status" role="status"></p>
@@ -119,7 +119,6 @@ if (parent !== window && new URLSearchParams(location.search).get('embed') === '
     <div class="tools">
       <button class="outline" id="filelabel" disabled>Open an audio file</button>
       <button class="outline" id="live" disabled hidden>Score the example here</button>
-      <button class="outline" id="again" disabled hidden>Score again</button>
       <button class="outline" id="measure" disabled>Test the speed</button>
       <input id="file" type="file" accept="audio/*" hidden>
     </div>
@@ -130,6 +129,6 @@ if (parent !== window && new URLSearchParams(location.search).get('embed') === '
   </details>
 </main>
 <script src="pronunciada.js?v=2"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

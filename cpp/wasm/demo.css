@@ -253,6 +253,12 @@ select:enabled:hover {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.sound:not(.low) span {
+  opacity: 0;
+}
+#sounds:hover span {
+  opacity: 1;
+}
 .sound.low b,
 .sound.low span,
 #tones .low,
@@ -316,6 +322,7 @@ canvas,
   flex-direction: column;
   align-items: center;
   gap: 14px;
+  position: relative;
 }
 .dark {
   min-height: 54px;
@@ -333,8 +340,12 @@ canvas,
 .dark:disabled {
   opacity: 0.45;
 }
+#record {
+  min-width: 204px;
+}
 #record.rec {
   background: var(--blue);
+  box-shadow: 0 0 0 calc(var(--level, 0) * 12px) rgba(29, 78, 216, 0.16);
 }
 #record.rec svg {
   width: 11px;
@@ -363,7 +374,9 @@ small {
   text-align: center;
 }
 .bar {
-  width: 220px;
+  position: absolute;
+  top: 64px;
+  width: 204px;
   height: 3px;
   overflow: hidden;
   border-radius: 3px;

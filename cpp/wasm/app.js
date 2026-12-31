@@ -91,6 +91,15 @@ function status(text, frac) {
   el('bar').firstElementChild.style.width = frac === undefined ? '0' : Math.round(frac * 100) + '%';
 }
 
+// What a download says. It is quiet while the visitor is reading aloud, and it never replaces an answer to them.
+function mayReport() {
+  return !state.recorder && !state.requesting && /^($|Downloads|Getting)/.test(el('status').textContent);
+}
+
+function progress(text, frac) {
+  if (mayReport()) status(text, frac);
+}
+
 function mb(bytes) {
   return (bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0) + ' MB';
 }
@@ -116,7 +125,7 @@ async function fetchCached(url, label, total) {
     if (done) break;
     parts.push(value);
     got += value.length;
-    status(`Downloading ${label}: ${mb(got)}${size ? ' of ' + mb(size) : ''}`, size ? got / size : undefined);
+    progress('Getting the scorer…', size ? got / size : undefined);
   }
   const out = new Uint8Array(got);
   let at = 0;
@@ -185,7 +194,7 @@ async function start() {
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      if (!state.busy && !state.scorer) prepare();
+      if (!state.scorer) fetchAhead();
     });
     observer.observe(document.documentElement);
   }
@@ -207,10 +216,12 @@ async function chooseLanguage(lang, sentence = 0) {
   el('facts').hidden = true;
   el('benchStatus').textContent = '';
   changeSentence(sentence);
-  if (state.consented) await prepare();
+  if (state.consented) {
+    setBusy(false);
+    fetchAhead();
+  }
   else {
     const size = mb(state.data.model_bytes + language().bundle_bytes);
-    el('loadtext').textContent = 'Record yourself';
     status(`Downloads ${size} once. Nothing is uploaded.`);
     setBusy(false);
   }
@@ -224,29 +235,34 @@ function readyMessage() {
   );
 }
 
+// The scorer of the chosen language, fetched while the visitor goes on. Whoever needs it waits for it in score().
+function fetchAhead() {
+  const lang = state.lang;
+  loadScorer(lang).then(
+    () => {
+      state.consented = true;
+      if (lang === state.lang && !state.busy && mayReport()) readyMessage();
+    },
+    () => {}
+  );
+}
+
 async function prepare() {
   setBusy(true);
-  status('Loading…');
+  status('Getting the scorer…');
   try {
     await loadScorer(state.lang);
     state.consented = true;
     readyMessage();
     return true;
   } catch (e) {
-    status('Could not load the scorer. Check your connection and try again.');
-    el('loadtext').textContent = 'Try again';
+    status('The scorer could not be loaded. Check your connection.');
+    el('again').hidden = !state.samples;
     return false;
   } finally {
     setBusy(false);
   }
 }
-el('load').onclick = async () => {
-  if ((await prepare()) && !el('record').disabled) {
-    status('Ready. Press the button and read the sentence.');
-    el('record').focus({preventScroll: true});
-  }
-};
-
 // Score the example's recording here, with the same scorer that takes the visitor's own.
 el('live').onclick = async () => {
   const chosen = current().example;
@@ -264,16 +280,24 @@ el('live').onclick = async () => {
   }
 };
 
-async function loadScorer(lang) {
+// One load at a time: the second waits for the first, since both use the same memory.
+let loading = Promise.resolve();
+function loadScorer(lang) {
+  const next = loading.then(() => loadNow(lang));
+  loading = next.catch(() => {});
+  return next;
+}
+
+async function loadNow(lang) {
   if (state.scorerLang === lang) return;
-  const L = language();
+  const L = state.data.languages.find((x) => x.lang === lang);
   const bundleUrl = languageUrl(lang);
   const [model] = await Promise.all([
     fetchCached(MODEL_URL, 'the model', state.data.model_bytes),
     loadRuntime(),
   ]);
   const bundle = await fetchCached(bundleUrl, L.name, L.bundle_bytes);
-  status('Loading the model…');
+  progress('Getting the scorer…');
   await new Promise((r) => setTimeout(r, 0));
   if (state.scorer) {
     state.scorer.free();
@@ -334,6 +358,7 @@ function changeSentence(k) {
   state.samples = null;
   state.live = null;
   el('again').hidden = true;
+  el('record').lastElementChild.textContent = 'Record yourself';
   personal = null;
   el('switch').hidden = true;
   showExample();
@@ -470,26 +495,20 @@ el('typed').onsubmit = async (e) => {
 function setBusy(busy) {
   state.busy = busy;
   const held = busy || !!state.recorder;
-  const ready = !!state.scorer && state.scorerLang === state.lang;
   const editing = !el('typed').hidden;
-  for (const id of ['langs', 'prev', 'next', 'write', 'typedtext', 'typedgo', 'load']) el(id).disabled = held;
-  el('load').hidden = ready;
-  el('record').hidden = !ready;
+  for (const id of ['langs', 'prev', 'next', 'write', 'typedtext', 'typedgo']) el(id).disabled = held;
   el('live').hidden = !current()?.example;
   el('live').disabled = held || editing;
   el('record').disabled =
-    busy || editing || !ready || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
+    busy || editing || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
   el('filelabel').disabled = held || editing;
   el('measure').disabled = held;
-  el('again').disabled = held || editing || !state.samples;
+  el('again').disabled = held || editing;
   el('switch').disabled = held;
   el('play').disabled = el('seek').disabled = !!state.recorder || state.requesting;
 }
 
-el('filelabel').onclick = async () => {
-  if (state.scorerLang === state.lang) return el('file').click();
-  if (await prepare()) status('Ready. Open your audio file.');
-};
+el('filelabel').onclick = () => el('file').click();
 
 // Any audio the browser can decode -> mono 16 kHz Float32Array
 async function decode(arrayBuffer) {
@@ -514,7 +533,7 @@ async function decode(arrayBuffer) {
 async function readAndScore(getBuffer) {
   setBusy(true);
   try {
-    status('Reading audio…');
+    status('Scoring…');
     const samples = await decode(await getBuffer());
     if (!samples.length) throw new Error('empty recording');
 
@@ -524,6 +543,7 @@ async function readAndScore(getBuffer) {
     el('switch').hidden = true;
     if (view && !view.example) showExample();
   } catch (e) {
+    showExample();
     status('This recording could not be read. Please try again.');
     return;
   } finally {
@@ -546,6 +566,37 @@ window.addEventListener('message', (event) => {
   }
 });
 
+// A ring around the button that follows the voice, so that the visitor sees the microphone hears them.
+function showLevel(stream) {
+  let on = true;
+  try {
+    context ||= new (window.AudioContext || window.webkitAudioContext)();
+    context.resume();
+    const input = context.createMediaStreamSource(stream);
+    const meter = context.createAnalyser();
+    meter.fftSize = 512;
+    input.connect(meter);
+    const wave = new Float32Array(meter.fftSize);
+    let level = 0;
+    const tick = () => {
+      if (!on) return;
+      meter.getFloatTimeDomainData(wave);
+      const loud = Math.sqrt(wave.reduce((s, v) => s + v * v, 0) / wave.length);
+      level = Math.max(level * 0.88, Math.min(1, loud * 7));
+      el('record').style.setProperty('--level', level.toFixed(3));
+      requestAnimationFrame(tick);
+    };
+    tick();
+    return () => {
+      on = false;
+      input.disconnect();
+      el('record').style.removeProperty('--level');
+    };
+  } catch {
+    return () => (on = false);
+  }
+}
+
 async function recordClick() {
   const session = mediaSession;
   if (state.recorder) {
@@ -553,19 +604,23 @@ async function recordClick() {
     return;
   }
   if (state.busy) return;
-  pause();
+  showSentence();
+  el('again').hidden = el('switch').hidden = true;
+  // the scorer is fetched while the visitor reads
+  fetchAhead();
   state.requesting = true;
   let stream;
   setBusy(true);
   try {
-    status('Waiting for microphone access…');
+    status('Allow the microphone to start.');
     stream = await navigator.mediaDevices.getUserMedia({
       audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: true},
     });
   } catch (e) {
     state.requesting = false;
     setBusy(false);
-    status('The microphone is not available. Allow microphone access, or open an audio file.');
+    showExample();
+    status('No microphone. Allow it in the browser, or open an audio file under More.');
     return;
   }
   state.requesting = false;
@@ -579,12 +634,14 @@ async function recordClick() {
   let rec,
     timer,
     limit = null;
+  const stopLevel = showLevel(stream);
   function finishRecording() {
+    stopLevel();
     clearTimeout(limit);
     clearInterval(timer);
     stream.getTracks().forEach((t) => t.stop());
     state.recorder = null;
-    el('record').lastElementChild.textContent = 'Record yourself';
+    el('record').lastElementChild.textContent = 'Record again';
     el('record').classList.remove('rec');
   }
   try {
@@ -622,7 +679,7 @@ async function recordClick() {
   const started = performance.now();
   const tick = () => {
     const seconds = Math.min(MAX_RECORD_MS, performance.now() - started) / 1000;
-    status('Read the sentence, then press Stop.', seconds / 30);
+    status(seconds < 25 ? 'Press Stop when you have read it.' : `Stops in ${Math.ceil(30 - seconds)} seconds.`);
   };
   tick();
   timer = setInterval(tick, 250);
@@ -648,10 +705,8 @@ function pct(p) {
 
 async function score() {
   if (state.busy || state.recorder || !state.samples) return;
-  if (!state.scorer || state.scorerLang !== state.lang) {
-    status('Load the model first.');
-    return;
-  }
+  el('again').hidden = true;
+  if (!(state.scorer && state.scorerLang === state.lang) && !(await prepare())) return;
   setBusy(true);
   try {
     await scoreNow();
@@ -681,13 +736,15 @@ async function scoreNow() {
   const t = performance.now();
   const r = await state.scorer.score(state.samples, 16000, s.target, 0.5);
   const ms = performance.now() - t;
-  el('again').hidden = false;
   if (r.error || !r.words?.length) {
-    status(r.error || 'No words detected. Try recording again.');
+    showExample();
+    status(r.error || 'No words were heard. Please try again.');
     return;
   }
   const sec = state.samples.length / 16000;
-  status(
+  const missed = r.words.filter((w) => w.omitted).length;
+  if (missed > r.words.length / 2) status('That did not sound like this sentence.');
+  else status(
     `${sec.toFixed(1)} seconds of speech, scored in ${Math.round(ms)} ms.` +
       (r.warnings.length ? ' ' + notes(r.warnings) : '')
   );
