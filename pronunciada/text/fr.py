@@ -125,6 +125,8 @@ class French(CodeG2P):
                 out[i], out[i + 1] = ("say", "jésus"), ("say", "christ")
             elif t.kind == "num" and t.num == "1" and t.ordinal in ("re", "ère"):
                 out[i] = ("say", "première")
+            elif re.fullmatch(r"Ste?-[^\W\d_][\w'’-]+", t.text):                       # St-Denis
+                out[i] = ("say", ("sainte " if t.text[2] == "e" else "saint ") + t.text.split("-", 1)[1].lower())
             elif t.text == "2nd":
                 out[i] = ("say", "second")
             elif t.text in ("nde", "de") and i and toks[i - 1].text == "2" and toks[i - 1].span[1] == t.span[0]:

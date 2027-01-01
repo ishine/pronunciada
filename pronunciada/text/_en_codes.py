@@ -15,6 +15,12 @@ SPELLED = {"edu": "e. d. u.", "io": "i. o.", "uk": "u. k.", "tv": "t. v.", "www"
 MONTHS = {"jan": "january", "feb": "february", "mar": "march", "apr": "april", "aug": "august", "sep": "september", "sept": "september", "oct": "october",
           "nov": "november", "dec": "december"}
 SQUARE_WORDS = {"mi": "miles", "ft": "feet", "in": "inches", "yd": "yards", "km": "kilometers", "m": "meters", "cm": "centimeters", "mm": "millimeters"}
+STATES = {"AL": "alabama", "AK": "alaska", "AZ": "arizona", "AR": "arkansas", "CA": "california", "CO": "colorado", "CT": "connecticut", "DE": "delaware", "FL": "florida",
+          "GA": "georgia", "HI": "hawaii", "ID": "idaho", "IL": "illinois", "IN": "indiana", "IA": "iowa", "KS": "kansas", "KY": "kentucky", "LA": "louisiana", "ME": "maine",
+          "MD": "maryland", "MA": "massachusetts", "MI": "michigan", "MN": "minnesota", "MS": "mississippi", "MO": "missouri", "MT": "montana", "NE": "nebraska", "NV": "nevada",
+          "NH": "new hampshire", "NJ": "new jersey", "NM": "new mexico", "NY": "new york", "NC": "north carolina", "ND": "north dakota", "OH": "ohio", "OK": "oklahoma",
+          "OR": "oregon", "PA": "pennsylvania", "RI": "rhode island", "SC": "south carolina", "SD": "south dakota", "TN": "tennessee", "TX": "texas", "UT": "utah", "VT": "vermont",
+          "VA": "virginia", "WA": "washington", "WV": "west virginia", "WI": "wisconsin", "WY": "wyoming"}
 WARS = {"WWI": "world war one", "WWII": "world war two", "WW1": "world war one", "WW2": "world war two"}
 SQUARE = {"km": "square kilometers", "cm": "square centimeters", "mm": "square millimeters"}
 
@@ -31,7 +37,14 @@ def _day(t, text: str, a: int, b: int) -> bool:
     """Is a word such as Mon, Sat or Sun the short form of a day here? Tues, Thurs and Fri are nothing else."""
     if t in ("Tue", "Tues", "Thu", "Thur", "Thurs", "Fri"):
         return True
-    return bool(re.match(rf"\.?,? ?\d|\. |\.?[–-]{_DAY}\b|\.? ?[/&] ?{_DAY}\b", text[b:]) or re.search(rf"\b{_DAY}\.? ?[/&–-] ?$", text[:a]))
+    if t == "Sun" and re.search(r"\b(?:the|our|a|hot|rising) $", text[:a], re.I):
+        return False
+    return bool(re.match(rf"\.?,? ?\d|\. (?![A-Z])|\.?[–-]{_DAY}\b|\.? ?[/&] ?{_DAY}\b", text[b:]) or re.search(rf"\b{_DAY}\.? ?(?:[/&–-]|and|or|to) ?$", text[:a]))
+
+
+def _shout(toks, i: int) -> bool:
+    """Is a word beside toks[i] in capitals too (I LOVE IT so much)?"""
+    return any(0 <= k < len(toks) and toks[k].kind == "word" and toks[k].text.isupper() and len(toks[k].text) > 1 for k in (i - 1, i + 1))
 
 
 def _decimal(n: str) -> str:
@@ -55,7 +68,7 @@ def codes(toks, text: str, out: dict) -> None:
         if t.kind == "word":
             if t.text in WARS:
                 out[i] = ("say", WARS[t.text])
-            elif t.text in CAPITALS and re.search("[a-z]{2}", text):                                 # an IT job, the WHO; not in a text of capitals
+            elif t.text in CAPITALS and re.search("[a-z]{2}", text) and not _shout(toks, i):         # an IT job, the WHO; not in HOW IT WORKS
                 out[i] = ("say", CAPITALS[t.text])
             elif re.fullmatch(f"{_DAY}[–-]{_DAY}", t.text):
                 out[i] = ("say", " to ".join(DAYS[x.lower()] for x in re.split("[–-]", t.text)))
@@ -68,6 +81,10 @@ def codes(toks, text: str, out: dict) -> None:
                 out[i], out[i + 1] = ("say", "square"), ("say", SQUARE_WORDS[nxt.text.lower().rstrip(".")])
             elif t.text == "AT" and text[b:b + 2] == "&T" and not text[b + 2:b + 3].isalpha() and i + 2 < size:
                 out[i], out[i + 1], out[i + 2] = ("say", "a. t."), ("say", "and"), ("say", "t.")
+            elif t.text in STATES and re.search(r"[a-z], $", text[:a]) and re.match(r"(?:\W|$)", text[b:]):                       # Boston, MA
+                out[i] = ("say", STATES[t.text])
+            elif t.text in ("Ave", "Ct") and re.search(r"(?:\b[A-Z][a-z]+|\dth|\dst|\dnd|\drd|\b[NSEW]) $", text[:a]) and not text[b:].startswith(" Maria"):   # 5th Ave, 12 Oak Ct.
+                out[i] = ("say", {"Ave": "avenue", "Ct": "court"}[t.text])
             elif t.text == "US" and any(c.islower() for c in text):                                  # the US, not "us"
                 out[i] = ("say", "u. s.")
             elif t.text == "A" and re.match(r"-?\d|\([A-Z]\d", text[b:]):                             # A4, not "A 4-year-old"

@@ -13,7 +13,7 @@ abilit abit abitudin accumul acid adig afric agat agil agit alacr alber algid al
 angol anim anonim anticip antidot antilop antropolog apostrof applic aquil arab arbitr archeolog arcipelag are arid arrampic arrotol artefic
 articol asin asincron asparag assidu assimil astrolog astronom atom attim attitudin aure autobus autograf automobil autonom avid azim balsam
 bambol barbar barometr basilic batter bergam binocol biograf biolog briciol brindis brontol brufol bufal bussol cagliar calcol camer candid
-canfor canicol cannibal capit capitol capsul caratter carcer cardin cardiolog caric catalog catastrof cattedr cavol celebr celer celib cellul
+canfor canicol cannibal capitol capsul caratter carcer cardin cardiolog caric catalog catastrof cattedr cavol celebr celer celib cellul
 cembal cenacol cener centesim centimetr cerebr certific cesar chiacchier chilometr cimic ciottol circol classific coagul coccol cocomer codic
 cofan collabor comic complic comunic consider consuetudin contamin contemporane continu convoc coordin coreograf costol credit credul crepuscol
 crimin cristofor critic cronac cubit cucciol culmin cumul cupid cupol datter debit debol decalog dedic deliber dermatolog desider determin dialog
@@ -43,12 +43,13 @@ super tacit tarant tartar tavol tecnic tecnolog tegol telefon telegraf temper te
 tesser tessul tever tiepid timid timpan tipic titol toller tombol tonac torbid torrid tortor tragic transit trapan trappol tredic tremol tremul
 trepid triangol tropic tubercol turgid udin ultim ulul umid umil undic unic unific urolog util valid valvol vandal vedov veicol velivol vener
 vergin verific vertebr vertic vertigin vescov vicol vide vigil vincol viper virgol virolog viscid visit vittim vivid vomit vortic zatter zenzer
-zingar zoppic zuccher zufol
+zingar nascit vendit crescit rinascit perdit svizzer paol zoppic zuccher zufol
 """.split())
 # not stressed there although the stem or the ending says so
 NOT = frozenset("""divano invano silvano capitano mondano umano romano anziano cristiano italiano lontano generi_ generale
 africano messicano padovano mantovano cubano persiano siciliano veneziano indiano bresciano pisano vaticano
-abbandono perdono suono tuono dono condono frastuono buono trono tono patrono colono corono""".split())
+abbandono perdono suono tuono dono condono frastuono buono trono tono patrono colono corono
+graziano gabbiano murano avellano campano legnano parabolano tendone bandone litigi legami richiami ricami salami pigiami sciami scialo""".split())
 # infinitives stressed on -ere, and other words in -ere stressed there
 _ERE = re.compile("(?:[tv]enere|edere|sedere|cadere|sapere|volere|potere|dovere|manere|valere|piacere|iere|avere|acere|emere|[^l]lere|parere|suadere|[^i]sfere|godere)$")
 ERE = frozenset("severe sincere intere austere bufere galere primavere pantere chimere megere cratere ingegnere vere pere sere cere mere mestiere".split())
@@ -58,6 +59,11 @@ _VERB = re.compile(r"[aei]vano$|(?:bb|cqu|dd|nn|pp|rr|ss|tt|[aeiou]s|[lnr]s)ero$
 _MAY = frozenset("possano vengano tengano vadano facciano abbiano debbano dicano vogliano sappiano rimangano escano salgano bevano".split())
 _TAIL = re.compile("h?[aeio]$")
 _LINKED = re.compile("^(.{2,}er)(?:si|mi|ti|ci|vi|ne|lo|la|li|le)$")
+
+
+_ORDER = re.compile("^(.{2,}a)(?:mi|lo|((?:me|te|ce|ve|glie|se)(?:lo|la|li|le|ne)))$")
+_ORDERS = frozenset("siediti siedimi dimmelo dimmela dammelo dammela dammeli dammele fammelo fammela diglielo daglielo sentimi senti_ credimi prendilo prendila mettilo mettila "
+                    "chiamami ascoltami aspettami scusami aiutami lasciami guardami accomodati".split())
 
 
 def _sdrucciola_ere(w: str) -> bool:
@@ -80,7 +86,13 @@ def from_end(w: str, known: Callable[[str], bool]) -> int | None:
     m = _LINKED.match(w)
     if m and known(m[1] + "e"):                                            # prendersi, metterlo
         return 2 if _sdrucciola_ere(m[1] + "e") else None
-    if w.endswith("ono") and len(w) > 5 and not w.endswith(("uono", "sono", "ziono")):       # prendono, finiscono
+    if w.endswith("ono") and len(w) > 5 and not w.endswith(("uono", "sono", "ziono")) and not known(w[:-1] + "are") \
+            and not (w.endswith("iono") and not re.search("(?:ai|oi|cci|gli|pi)ono$", w)):               # prendono, finiscono; ragiono, appassiono
+        return 2
+    m = _ORDER.match(w)
+    if m and known(m[1] + "re"):                          # scusami, aspettalo, mangiatelo
+        return 3 if m[2] else 2
+    if w in _ORDERS:
         return 2
     if w.endswith("ano") and len(w) > 5:                                   # parlano, prendano; lontano
         s = w[:-3]

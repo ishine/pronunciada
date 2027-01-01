@@ -512,6 +512,8 @@ class ZhG2P(G2P):
                 if p == "不" and x == "人":
                     r = ("wei", 2)                                 # 不为人知
                 elif x and x in "你我他她它您谁了何什此" or x and x + after in ("大家", "自己", "别人", "人民", "祖国", "国家", "孩子"):      # 为你
+                    if x + after in ("人民", "祖国", "国家", "大家"):
+                        s["alts"].append(2)                        # 大熊猫为国家一级保护动物
                     r = ("wei", 4)
                 elif not i or S[i - 1]["word"] in _FOR or _GIVE.search(rest):
                     s["alts"].append(2)                            # 为市民提供; 为 (is) cannot be ruled out
@@ -537,28 +539,32 @@ class ZhG2P(G2P):
             elif c == "长" and s["wl"] > 1 and s["ci"] == s["wl"] - 1 and p in "谊腿幽细狭漫修太很真更最":
                 r = ("chang", 2)
             elif c == "长" and s["wl"] == 1:
-                grow = x and x in "着出了得大满成高" and not (x == "了" and i and (S[i - 1]["wl"] > 1 or p in "太很好真更最这那"))
+                grow = x and x in "着出了得大满成高" and not (x == "了" and i and (S[i - 1]["wl"] > 1 or p in "太很好真更最这那")
+                                                                           and not (p in "上里" and after and after in "一几两三许满出个"))
                 r = ("zhang", 3) if grow or p and p in "队部校院局厅科班组船馆厂社团连排村镇乡县区州" else ("chang", 2)
             elif w == "朝阳" and c == "朝" and i + 2 < len(S) and S[i + 2]["ch"] not in "升初下照洒东般光里的似映正刚已" and p not in tuple("着向迎在的轮"):
                 r = ("chao", 2)                                    # 朝阳轮胎; 迎着朝阳 is the morning sun
             elif c == "教" and (s["wl"] == 1 or w == "教得"):
                 r = ("jiao", 1)
-            elif c == "只" and p and p in _ONE_OF and w not in _WORDS and not (x and x in "有是要能会想好见剩为顾需许得不怕求管凭"):
+            elif c == "只" and p and p in _ONE_OF and w not in _WORDS and not (x and x in "有是要能会想好见剩为顾需许得不怕求管凭说适占可应用给存作做当对发让允供限针涉属差花记知准买卖吃喝看听在上下"
+                                                                                  or p in "一二三四五六日天" and i > 1 and S[i - 2]["ch"] in "期周"):
                 r = ("zhi", 1)                                     # 两只猫, 那只鸟; 他那只是 stays the adverb
+            elif c == "还" and w == "还给" and re.match("[^，。！？；]{1,8}?(?:讲|买|做|唱|写|准备|带来|寄|倒了|安排|介绍|留了|送了|送去|拍|打了|打电)", text[s["span"][1] + 1:s["span"][1] + 16]):
+                r = ("hai", 2)                                     # 还给孩子们讲故事: also for them
             elif c == "还" and s["base"] == "hai" and self._returned(p, x, after, S[i + 3]["ch"] if i + 3 < len(S) else ""):
                 r = ("huan", 2)                                    # 还钱, 还了, 还给你
             elif c == "重" and s["base"] == "zhong" and s["ci"] == 0 and x and (x in _AGAIN or x == "说") and p not in tuple("体严很太更较最偏超双比负过轻多净毛自"):
                 r = ("chong", 2)                                   # 重写, 重做
             elif c == "数" and w in ("数数", "数一数"):
                 r = ("shu", 4) if w == "数数" and s["ci"] else ("shu", 3)
-            elif c == "数" and (s["ci"] == 0 and x and x in "完着钱星一了" and (not p or p in "你我他她它们来再请去要能会不先也一在" or x in "完着钱星")
+            elif c == "数" and (s["ci"] == 0 and x and x in "完着钱星一了" and (x != "星" or after == "星") and (not p or p in "你我他她它们来再请去要能会不先也一在" or x in "完着钱星")
                                 or x == "到" and p not in tuple("悉无多人次总分岁系指函参整小多少点度个")):
                 r = ("shu", 3)                                     # 数到十, 数一数
             elif c == "场" and w == "一场":
                 s["alts"].append(2)                                # 一场雨: both are in use
             elif w == "接种" and c == "种":
                 s["alts"].append(3)                                # many say zhǒng
-            elif c == "种" and s["ci"] == s["wl"] - 1 and w not in self.neutral and x and (x in "了着下上过出在满" and p not in _ONE_OF or x == "的" and p and p in "你我他她它们家民己所亲"):
+            elif c == "种" and s["ci"] == s["wl"] - 1 and w not in self.neutral and x and (x in "了着下上过出在满" and p not in _ONE_OF and p not in tuple("各某此本品物语人变工兵树菌火同特珍稀灭") or x == "的" and p and p in "你我他她它们家民己所亲"):
                 r = ("zhong", 4)                                   # 他种的花, 种了一棵树
             elif c == "种" and s["tone"] == 3 and x and x in "花树地菜瓜田豆草粮果茶棉稻麦" and not (p and p in _ONE_OF | frozenset("各某品此同")):
                 r = ("zhong", 4)                                   # 种花; but 这种花
@@ -569,8 +575,8 @@ class ZhG2P(G2P):
                 r = ("hang", 2)                                    # 第三行, 一行字
             elif c == "弹" and (x and x in "吉钢琴奏唱古贝吹跳" or s["ci"] == s["wl"] - 1 and x and x in "了得着过完会给不掉出起" and p not in tuple("子炸炮导核中投枪颗枚")):
                 r = ("tan", 2)
-            elif c == "中" and s["ci"] == s["wl"] - 1 and p and p in "选击命猜射" and s["wl"] < 3 or c == "中" and s["ci"] == 0 and x and (
-                    x in "彩奖标毒弹枪暑邪" and after not in tuple("准枪题签兵支") or x == "大" and after == "奖"
+            elif c == "中" and s["ci"] == 1 and s["wl"] == 2 and p and p in "选击命猜射" and not (i > 1 and S[i - 2]["ch"] in "大竞革生攻袭发评挑候当初伏普海宿长短一") or c == "中" and s["ci"] == 0 and x and (
+                    x in "彩奖标毒弹枪暑邪" and after not in tuple("准枪题签兵支") and not (p == "年" and after == "金") or x == "大" and after == "奖"
                     or x == "了" and any(y["ch"] in "奖标彩毒弹计招邪圈" for y in S[i + 2:i + 7])):
                 r = ("zhong", 4)                                   # 中奖, 中彩票
             if r:

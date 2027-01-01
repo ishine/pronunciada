@@ -413,3 +413,37 @@ def test_what_is_neither_date_nor_time_nor_telephone(lang, text, other):
 def test_a_code_has_a_reading_in_every_language(lang):
     r = get_g2p(lang)("007")
     assert len(r.phones) >= 5 and not [w for w in r.warnings if w.startswith("no_pron")]
+
+
+@pytest.mark.parametrize("lang, text, other", [
+    ("en", "around the Sun. It takes", "around the sun. It takes"), ("en", "HOW IT WORKS: put it in", "how it works: put it in"), ("en", "an IT job", "an i. t. job"),
+    ("en", "Open Sat. and Sun. only", "open saturday and sunday only"), ("en", "Boston, MA", "Boston, Massachusetts"), ("en", "5th Ave is long", "fifth avenue is long"),
+    ("en", "it costs $0.99", "it costs ninety-nine cents"), ("en", "12 Oak Ct.", "twelve oak court"),
+    ("de", "von 09.00-18.00 Uhr", "von neun Uhr achtzehn Uhr"), ("de", "Mo–Fr", "Montag Freitag"), ("de", "Nur 1 Wohnung", "nur eine Wohnung"), ("de", "Kapitel 1 Einleitung", "Kapitel eins Einleitung"),
+    ("fr", "St-Denis", "saint Denis"), ("fr", "il a 12 000 000 d'euros", "il a douze millions d'euros"), ("es", "hoy hace 30º.", "hoy hace treinta grados."), ("es", "el 3º.", "el tercero."),
+    ("es", "El número de votos fue de 12 500 000", "el número de votos fue de doce millones quinientos mil"), ("pt", "1 TB", "1 t b"), ("pt", "às 08h00", "às oito horas"),
+    ("ru", "Продано телефонов: 12 000 000", "Продано телефонов: 12000000")])
+def test_rules_that_were_too_broad(lang, text, other):
+    assert "".join(said(lang, text)) == "".join(said(lang, other))
+
+
+@pytest.mark.parametrize("word, syllable", [("capito", 1), ("ragiono", 1), ("gabbiano", 1), ("capitano", 2), ("vendita", 0), ("Svizzera", 0), ("macchina", 0), ("mangialo", 0),
+                                            ("Dimmelo", 0), ("prendono", 0), ("vogliono", 0), ("appaiono", 1), ("telefonano", 1)])
+def test_italian_stress_of_words_that_look_alike(word, syllable):
+    assert next(k for k, y in enumerate(get_g2p("it")(word).syllables) if y.stress == 1) == syllable
+
+
+@pytest.mark.parametrize("text, character, tone", [
+    ("我的生命中有你", "中", 1), ("大选中获胜", "中", 1), ("攻击中受伤", "中", 1), ("他选中了一件", "中", 4), ("年中奖金", "中", 1), ("他中奖了", "中", 4),
+    ("各种过敏", "种", 3), ("某种过程", "种", 3), ("这个品种在这里", "种", 3), ("他种过花", "种", 4), ("这只说明问题", "只", 3), ("这只猫", "只", 1), ("星期三只上午有课", "只", 3),
+    ("数星期以后", "数", 4), ("数星星", "数", 3), ("脸上长了一颗痘", "长", 3), ("头发长了", "长", 2)])
+def test_characters_whose_neighbors_decide(text, character, tone):
+    r = get_g2p("zh")(text)
+    k = [c for c in text if "\u4e00" <= c <= "\u9fff"].index(character)
+    assert r.syllables[k].tone == tone
+
+
+def test_for_the_country_or_is_the_country_s():
+    y = get_g2p("zh")("大熊猫为国家一级保护动物").syllables[3]
+    assert {y.tone, *(y.tone_alts or ())} >= {2, 4}
+    assert "".join(said("zh", "他还给孩子们讲故事")).startswith("tʰaxaɪ") and "xwan" in "".join(said("zh", "把书还给他"))

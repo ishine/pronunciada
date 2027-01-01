@@ -83,6 +83,9 @@ LETTER_PRON = {"#aa": "ɑː1", "#ee": "eː1", "#ii": "iː1", "#oo": "oː1", "#uu
                "#uni": "ʊ1 n iː", "update": "a1 p d ɛɪ t", "updates": "a1 p d ɛɪ t s", "#ix": "ɪ1 k s", "#zet": "ts ɛ1 t", "#ä": "ɛː1", "#ö": "øː1", "#ü": "yː1"}
 
 
+_DAYS = {"Mo": "montag", "Di": "dienstag", "Mi": "mittwoch", "Do": "donnerstag", "Fr": "freitag", "Sa": "samstag", "So": "sonntag"}
+
+
 class German(EuG2P):
     lang = "de"
     native = "äöüß"
@@ -160,6 +163,12 @@ class German(EuG2P):
                 out[i] = ("say", m[1].lower() + "straße")
             elif t.text == "Uni":                                   # the university; uni is a color
                 out[i] = ("say", "#uni")
+        for m in re.finditer(r"\b(Mo|Di|Mi|Do|Fr|Sa|So)\b\.? ?[-–/&] ?(Mo|Di|Mi|Do|Fr|Sa|So)\b", text):          # Mo–Fr 9–18 Uhr
+            for i, t in enumerate(toks):
+                if t.kind == "word" and m.start() <= t.span[0] < m.end():
+                    parts = [_DAYS[x] for x in re.split("[-–]", t.text.rstrip(".")) if x in _DAYS]
+                    if parts:
+                        out[i] = ("say", " ".join(parts))
         for i in range(len(toks) - 1):
             if toks[i].text == "New" and toks[i + 1].text.startswith("York"):
                 out[i] = ("say", "#new")
@@ -353,6 +362,8 @@ class German(EuG2P):
         for lv in self.loan_variants(tok.text, items, w):
             C.add_word_variant(w, lv, C.P_MED)
         single = len(items) == 1
+        if tok.kind == "num" and tok.text == "1" and items[-1] == "eine" and w.phones[-1].ipa == "ə":
+            w.phones[-1].add_alt("", C.P_COMMON)                    # 1 Hund is ein Hund
         if single and items[0] in FUNC:
             if len(w.syls) == 1:
                 w.syls = [(a, b, 0) for a, b, _ in w.syls]

@@ -14,8 +14,8 @@ _ZERO = re.compile(r"(?<![0-9A-Za-z_.,/+:-])\(?0\d{1,5}\)?(?:[ \u00a0./‑–-]\
 _MOBILE = re.compile(r"(?<![0-9A-Za-z_.,/+:-])3[2-9]\d[ \u00a0./-](?:\d{6,7}|\d{3}[ \u00a0]\d{4}|\d{2}[ \u00a0]\d{2}[ \u00a0]\d{3})(?![0-9A-Za-z_/]|[.,:-]\d)")
 _DATE = re.compile(r"[0-3]?\d([./‑–-])[0-3]?\d\1(?:\d\d|[12]\d{3})(?![./‑–-]?\d)|[0-3]?\d [01]?\d [12]\d{3}(?! ?\d)")          # 03/25/2024, also with more numbers after it
 # a number of three or more groups, or of two, after a word for a telephone: call 345 6789, llámame al 612 345 678
-_CUE = re.compile(r"(?:phone|\bcall|dial|\btel\b|\bring\b|text me|hotline|telefon|telef|teléf|móvil|celular|llam|número|numero|número|cellulare|chiam|appel|portable|numéro|"
-                  r"ligu|ligar|handy|rufnummer|anruf|ruf|nummer|звон|телефон|номер|dzwo|numer|volej|telefón|전화|번호|電話|番号|电话|號碼|号码|拨打|致电|手机)\.?[^\d.!?]{0,24}$", re.I)
+_CUE = re.compile(r"(?:phone|\bcall|dial|\btel\b|\bring\b|text me|hotline|telefon|telef|teléf|móvil|celular|ll[aá]m|número|numero|número|cellulare|chiam|appel|portable|numéro|"
+                  r"ligu|ligar|handy|rufnummer|anruf|ruf|nummer|звон|телефон|номер|dzwo|numer|volej|telefón|전화|번호|電話|番号|电话|號碼|号码|拨打|致电|手机)\.?(?P<gap>[^\d.!?]{0,24})$", re.I)
 _GROUPS = re.compile(r"(?<![0-9A-Za-z_.,/+:-])\d{2,4}(?:[ \u00a0-]\d{2,4}){1,5}(?![0-9A-Za-z_/]|[.,:-]\d)")
 # +7 912 345-67-89, 8 (912) 345 67 89
 _RUSSIAN = re.compile(r"(?<![0-9A-Za-z_.,/+:-])8[ \u00a0-]?\(?\d{3}\)?[ \u00a0-]\d{3}[ \u00a0-]\d\d[ \u00a0-]\d\d(?![0-9A-Za-z_/]|[.,:-]\d)")
@@ -25,6 +25,15 @@ def as_number(group: str) -> list[str]:
     """A group of a telephone number as a number, with its zeros before it: 912, zéro six, douze."""
     rest = group.lstrip("0")
     return ["0"] * (len(group) - len(rest)) + ([rest] if rest else [])
+
+
+# 01/05-07/05, 01.05.24-07.05.24, 09.00-18.00: from one date or time to the other
+_SPAN = re.compile(r"[0-3]?\d([./])[0-5]\d(?:\1\d\d(?:\d\d)?)? ?[-‑–] ?[0-3]?\d\1[0-5]\d(?:\1\d\d(?:\d\d)?)?")
+
+
+def _a_number(s: str, gap: str) -> bool:
+    """12 345 678, 12 500 000: a number in groups of three, not a telephone number. 612 345 678 is one right after the word for it."""
+    return bool(re.fullmatch(r"\d{1,3}(?:[ \u00a0]\d{3}){2,}", s)) and (len(s) != 11 or s.endswith("000") or len(gap) > 8)
 
 
 def _long_enough(s: str) -> bool:
@@ -37,6 +46,8 @@ def _hyphens(s: str) -> bool:
         a, b = groups
         if len(a) == 3 and a != "555" and int(a) < int(b) < 3000:             # 960-1279, pages 985-1012
             return a[0] == "0"
+        if a[0] != "0" and a[-1] == b[-1] == "0" and int(a) < int(b):          # 250-3250 calories
+            return False
         return a[0] == "0" or len(a) in (3, 5) and a[-2:] != "00" and b[-2:] != "00"
     return True
 
@@ -48,10 +59,11 @@ def codes(text: str) -> tuple[set[tuple[int, int]], list[tuple[int, int]]]:
     if not re.search(r"\d{3}|\b0\d", text):
         return runs, whole
     for pat, good in ((_PLUS, _long_enough), (_HYPHENS, lambda s: _long_enough(s) and _hyphens(s)), (_DOTS, _long_enough), (_MOBILE, _long_enough),
-                      (_ZERO, lambda s: _long_enough(s) and not _DATE.match(s)), (_RUSSIAN, _long_enough),
+                      (_ZERO, lambda s: _long_enough(s) and not _DATE.match(s) and not _SPAN.match(s)), (_RUSSIAN, _long_enough),
                       (_GROUPS, lambda s: _long_enough(s) and not _DATE.match(s))):
         for m in pat.finditer(text):
-            if not good(m[0]) or pat is _GROUPS and not _CUE.search(text[:m.start()]) or any(a < m.end() and m.start() < b for a, b in whole):
+            cue = _CUE.search(text[:m.start()]) if pat is _GROUPS else None
+            if not good(m[0]) or pat is _GROUPS and (not cue or _a_number(m[0], cue["gap"])) or any(a < m.end() and m.start() < b for a, b in whole):
                 continue
             whole.append(m.span())
             runs |= {(m.start() + r.start(), m.start() + r.end()) for r in _RUN.finditer(m[0])}

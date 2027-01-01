@@ -20,6 +20,7 @@ FEM_COUNTED = frozenset("stunde minute sekunde woche million milliarde person ta
 COUNTED = frozenset("uhr tag monat jahr kilometer meter zentimeter millimeter kilogramm gramm liter euro dollar cent prozent kind mann punkt tor mal zoll "
                     "fuß grad pfund hektar satz spiel sieg buch".split())
 PART = {3: "drittel", 7: "siebtel", 8: "achtel"}
+_LABEL = frozenset("seite kapitel nummer nr teil band klasse stufe aufgabe übung lektion linie gleis zimmer raum platz uhr um tag punkt liga formel sat.".split())
 SITE = re.compile(r"(?<![\w.])(?:www\.[\w-]+(?:\.[\w-]+)*|[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|info|edu|gov|io|de|at|ch|eu))(?!\w)")
 MINUTES = re.compile(r"[0-5]\d")
 
@@ -88,6 +89,12 @@ def counting(toks, text: str, out: dict) -> None:
         before = text[a - 1:a]
         # clock: 8:46 Uhr, 11.29 Uhr, 02:30
         dot = re.fullmatch(r"([01]?\d|2[0-4])\.([0-5]\d)", t.text)
+        if dot and re.match(r" ?[-‐‑–] ?(?:[01]?\d|2[0-4])\.[0-5]\d(?: Uhr|(?![\d.,]))", text[b:]):                 # 09.00-18.00 Uhr
+            out[i] = ("say", " ".join(hours(int(dot[1]), int(dot[2]))))
+            continue
+        if dot and nxt != "uhr" and i and re.search(r"(?:[01]?\d|2[0-4])\.[0-5]\d ?[-‐‑–] ?$", text[:a]) and not re.match(r"[.,]?\d", text[b:]):
+            out[i] = ("say", " ".join(hours(int(dot[1]), int(dot[2]))))
+            continue
         if dot and nxt == "uhr" and not then.strip():
             merge(i, i + 1, hours(int(dot[1]), int(dot[2])))
             continue
@@ -150,6 +157,9 @@ def counting(toks, text: str, out: dict) -> None:
                 dotted(i, "n" if prev == "der" and FEMININE.match(nxt) else "")
         elif n == 1 and not then.strip() and nxt in FEM_COUNTED | COUNTED and i not in out:
             out[i] = ("say", "eine" if nxt in FEM_COUNTED else "ein")
+        elif n == 1 and then == " " and toks[i + 1].kind == "word" and toks[i + 1].text[:1].isupper() and toks[i + 1].text[1:].islower() and nxt not in MONTHS \
+                and prev not in _LABEL and not (i > 1 and prev and toks[i - 1].text[:1].isupper() and not re.search("[.!?]", gap(i - 2))) and i not in out:       # 1 Hund, 1 Wohnung; not Kapitel 1 Einleitung
+            out[i] = ("say", "eine")                                # said without the e before der and das: de.py
         elif n == 1 and i + 1 < size and toks[i + 1].text in ("%", "°") and not then.strip():
             out[i] = ("say", "ein")
         # a date with nothing before it: 1. Mai, "heute ist 1. Mai"

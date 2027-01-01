@@ -172,7 +172,7 @@ _ACCENTED = re.compile("[áéíóúâêôãõ]")
 
 def _hiatus(w: str) -> str:
     """ainda, sair, raiz, Raul, caiu: a second vowel that is a syllable of its own and is not written with an accent."""
-    if _ACCENTED.search(w) or w.endswith("mail"):
+    if _ACCENTED.search(w) or w.endswith(("mail", "our")):
         return w
     x = re.sub("(?<=[aeou])i(?=(?:r|l|z|m|n|ns)$)", "í", w)
     x = re.sub("(?<=[ao])u(?=(?:r|l|z|m|n)$)", "ú", x)
@@ -363,7 +363,7 @@ class Portuguese(CodeG2P):
                "x": "xis", "y": "ípsilon", "z": "zê"}
     symbols = {"%": "por cento", "&": "e", "$": "dólares", "€": "euros", "£": "libras", "R$": "reais", "+": "mais", "=": "igual",
                "@": "arroba", "°": "graus"}
-    abbrev = {"vc": "você", "vcs": "vocês", "tb": "também", "tbm": "também", "sr": "senhor", "sra": "senhora", "dr": "doutor", "dra": "doutora", "etc": "etcétera",
+    abbrev = {"vc": "você", "vcs": "vocês", "tbm": "também", "sr": "senhor", "sra": "senhora", "dr": "doutor", "dra": "doutora", "etc": "etcétera",
               "km": "quilômetros", "kg": "quilos", "cm": "centímetros", "av": "avenida", "pág": "página",
               "nº": "número", "eua": "estados unidos", "a.c": "antes de cristo", "d.c": "depois de cristo"}
     after_num = {"h": "horas"}
