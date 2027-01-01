@@ -701,7 +701,8 @@ class Russian(EuG2P):
         if len(keys) == len(nuc) == len(w.syls):
             for p, key in zip(nuc, keys):
                 if key[0] == "ё":                       # the table's ɛ came from an older speech model; ё is an o
-                    p.ipa, p.alts = "o", [("ʌ", C.P_COMMON), ("ɔ", C.P_COMMON)] + ([] if dotted else [("ɛ", C.P_COMMON)])
+                    p.ipa, p.alts = "o", [("ʌ", C.P_COMMON), ("ɔ", C.P_COMMON)] + ([] if dotted else [("ɛ", C.P_COMMON)]) \
+                        + ([("i", C.P_COMMON)] if "-" in w.text and not w.text.lower().endswith(word) else [])        # четырех-шести: said weakly
                     continue
                 self._set_target(p, key)
                 if key[:2] == ("е", "S") and any(word[:i] + "ё" + word[i + 1:] in self.stress for i, c in enumerate(word) if c == "е"
