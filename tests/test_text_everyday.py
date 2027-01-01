@@ -377,3 +377,16 @@ def test_small_readings_of_the_added_languages(lang, name, sounds):
                                                ("fi", "n. 50", "noin 50"), ("fi", "n", "n")])
 def test_names_in_capitals_and_short_forms(lang, text, other):
     assert "".join(said(lang, text)) == "".join(said(lang, other))
+
+
+def test_a_figure_keeps_every_way_of_saying_its_word():
+    for lang, text, form in (("ca", "200", "dos-cents"), ("ca", "2010", "dos mil deu"), ("uk", "2", "два"), ("ro", "2", "doi"), ("hr", "2", "dva")):
+        have, want = get_g2p(lang)(text).phones, get_g2p(lang)(form).phones
+        assert [p.ipa for p in have] == [p.ipa for p in want]
+        for a, b in zip(have, want):
+            missing = {x for x, _ in b.alts} - {x for x, _ in a.alts}
+            assert not missing, (lang, text, a.ipa, missing)
+
+
+def test_thai_text_with_a_name_in_latin_letters():
+    assert len(get_g2p("th")("ดินแดน Canaan ไม่มี").words) >= 3

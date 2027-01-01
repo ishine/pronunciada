@@ -58,7 +58,7 @@ _CLUMP = re.compile("[B-DF-HJ-NP-TV-XZ]{3}|[A-Z]*[B-DF-HJ-NP-TV-XZ]{4}")
 CAPITALS = {"nl": {"PvdA": "pee vee dee aa", "BiH": "bee ie haa"}, "da": {"DR": "d r", "IT": "i te"}, "nb": {"NAV": "nav"}, "pl": {"VAT": "wat", "ZUS": "zus"},
             "hu": {"MÁV": "máv"}, "hr": {"BiH": "be i ha"}}
 # The forms of 1 and 2 (and of some others) that a figure may stand for. The count gives one of them; the others are accepted.
-_FIGURE = "\x01"
+_FIGURE = "\ue001"           # written before such a word (\0 and \1 mark other things in Thai and Greek)
 EITHER = {
     "cs": ("dva dvě", "jedna jeden jedno jednu"), "sk": ("dva dve", "jeden jedna jedno jednu"), "uk": ("два дві", "один одна одне одну"),
     "bg": ("два две", "един една едно"), "hr": ("dva dvije", "jedan jedna jedno"), "pl": ("dwa dwie", "jeden jedna jedno"), "ro": ("doi două", "unu un o una"),
@@ -264,7 +264,8 @@ class RuleG2P(G2P):
     @functools.lru_cache(maxsize=20000)
     def _ways(self, word: str, before: str, after: str) -> tuple[str, ...]:
         if word[:1] == _FIGURE:                 # a figure does not say which gender: 2 šestky is dvě
-            return tuple(dict.fromkeys(x for w in EITHER[self.lang][word[1:]] for x in self._ways(w, before, after)[:1]))
+            own, *others = EITHER[self.lang][word[1:]]
+            return tuple(dict.fromkeys((*self._ways(own, before, after), *(x for w in others for x in self._ways(w, before, after)[:1]))))
         own = respelled(self.lang, word.lower().replace("’", "'"))
         r = [x for v in own for x in ([v[1:]] if v[0] == "/" else self._said(v, before, after))] or self._said(word, before, after)
         r = [r] if isinstance(r, str) else list(r or ())
