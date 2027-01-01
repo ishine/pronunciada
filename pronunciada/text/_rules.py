@@ -20,7 +20,7 @@ import unicodedata
 
 from ..types import Reference
 from . import _count
-from ._codes import codes
+from ._codes import as_number, codes
 from ._dates import back, written_out
 from . import _eu_common as C
 from .base import G2P, shouted
@@ -29,8 +29,8 @@ from .generic import word_from_ipa
 
 _JOINERS = "'’ʼ`´ʻ‘-‐‑·״׳\u200c\u200d"
 _NUM = re.compile(r"\d{1,3}(?:[.,\u00a0\u202f\u2009\u2007 ]\d{3})+(?:[.,]\d+)?(?!\d)|\d+(?:[.,]\d+)?")
-_MONEY = frozenset("$€£¥₺₴₹₪₫฿")
-_SIGNS = frozenset("%°$€£¥₺₴₹₪₫฿&+=@§½×")
+_MONEY = frozenset("$€£¥₺₴₹₪₫฿₱")
+_SIGNS = frozenset("%°$€£¥₺₴₹₪₫฿₱&+=@§½×")
 MINUS = {"nl": "min", "sv": "minus", "da": "minus", "nb": "minus", "pl": "minus", "cs": "minus", "sk": "mínus",
          "uk": "мінус", "bg": "минус", "hr": "minus", "ro": "minus", "ca": "menys", "el": "μείον", "hu": "mínusz",
          "fi": "miinus", "tr": "eksi", "ar": "ناقص", "he": "מינוס", "hi": "माइनस", "vi": "âm", "th": "ลบ",
@@ -57,11 +57,20 @@ _CLUMP = re.compile("[B-DF-HJ-NP-TV-XZ]{3}|[A-Z]*[B-DF-HJ-NP-TV-XZ]{4}")
 # Names in capitals that are said as a word although they look spelled, or by their letters although they look like a word.
 CAPITALS = {"nl": {"PvdA": "pee vee dee aa", "BiH": "bee ie haa"}, "da": {"DR": "d r", "IT": "i te"}, "nb": {"NAV": "nav"}, "pl": {"VAT": "wat", "ZUS": "zus"},
             "hu": {"MÁV": "máv"}, "hr": {"BiH": "be i ha"}}
+# The hour after "half": its words before it, and 1 to 12 as they are said there.
+HALF = {"cs": (r"\bpůl $", "jedné druhé třetí čtvrté páté šesté sedmé osmé deváté desáté jedenácté dvanácté"),
+        "sk": (r"\bpol $", "jednej druhej tretej štvrtej piatej šiestej siedmej ôsmej deviatej desiatej jedenástej dvanástej"),
+        "pl": (r"\bpół do $", "pierwszej drugiej trzeciej czwartej piątej szóstej siódmej ósmej dziewiątej dziesiątej jedenastej dwunastej"),
+        "uk": (r"\bпів на $", "першу другу третю четверту п'яту шосту сьому восьму дев'яту десяту одинадцяту дванадцяту")}
+KINGS = {"da": "første anden tredje fjerde femte sjette syvende ottende niende tiende ellevte tolvte trettende fjortende femtende sekstende syttende attende",
+         "nb": "første andre tredje fjerde femte sjette sjuende åttende niende tiende ellevte tolvte trettende fjortende femtende sekstende syttende attende"}
+_KING = frozenset("christian frederik fredrik harald olav håkon haakon margrethe elizabeth elisabeth karl gustav louis ludvig henrik henry georg george edward pius benedikt "
+                  "johannes paul filip philip peter vilhelm".split())
 # The forms of 1 and 2 (and of some others) that a figure may stand for. The count gives one of them; the others are accepted.
 _FIGURE = "\ue001"           # written before such a word (\0 and \1 mark other things in Thai and Greek)
 EITHER = {
     "cs": ("dva dvě", "jedna jeden jedno jednu"), "sk": ("dva dve", "jeden jedna jedno jednu"), "uk": ("два дві", "один одна одне одну"),
-    "bg": ("два две", "един една едно"), "hr": ("dva dvije", "jedan jedna jedno"), "pl": ("dwa dwie", "jeden jedna jedno"), "ro": ("doi două", "unu un o una"),
+    "bg": ("два две", "един една едно"), "hr": ("dva dvije", "jedan jedna jedno"), "pl": ("dwa dwie", "jeden jedna jedno"), "ro": ("doi două",),                 # o and un for unu: r20.py, which compares whole words
     "sv": ("ett en",), "nb": ("en et ett", "sju syv", "tjue tyve", "tretti tredve", "sjuende syvende"), "da": ("en et",), "ca": ("un una u", "dos dues"),
     "el": ("ένα ένας μία", "τρία τρεις", "τέσσερα τέσσερις")}
 EITHER = {lang: {w: tuple(dict.fromkeys([w, *row.split()])) for row in rows for w in row.split()} for lang, rows in EITHER.items()}
@@ -74,6 +83,21 @@ _BIG = re.compile(r"mi[lłr]|m[lr][nd]|mi[ao]$|bi[lł]|tri|juta$|мил|міл|�
 
 
 _ONE_QUOTED = re.compile(r"(?<!\w)['‘]([^\W\d_](?:[^\s'‘’]*\w[\u0300-\u0dff]*)?)['’](?!\w)")
+
+
+_BY_GROUP = frozenset("pl cs sk uk hu".split())                # 612 345 678 is said as three numbers
+
+
+def _apart(toks: list, ones: set, text: str) -> list:
+    """Telephone numbers written with spaces or dots as one token for each group: 067 123 45 67 is no 67,123."""
+    out = []
+    for t, (a, b), kind in toks:
+        inside = [(m.start() + a, m.end() + a) for m in re.finditer(r"\d+", t)] if kind == "num" else []
+        if len(inside) > 1 and any(s in ones for s in inside):
+            out += [(text[c:d], (c, d), kind) for c, d in inside]
+        else:
+            out.append((t, (a, b), kind))
+    return out
 
 
 def _hours(toks: list, text: str) -> list:
@@ -211,7 +235,9 @@ class RuleG2P(G2P):
         """Every token with the words it is read as (None: cannot be read)."""
         toks, out, k = _hours(tokens(text), text) if self.HOURS else tokens(text), [], 0
         split = lambda s: [p for p in re.split(r"[\s-]+", s.lower()) if p]
-        ones = codes(text)[0]
+        ones, whole = codes(text)
+        toks = _apart(toks, ones, text) if ones else toks
+        grouped = {r for a, b in whole for r in ones if a <= r[0] and r[1] <= b and r != (a, b) and r[1] - r[0] < 4} if self.lang in _BY_GROUP else ()
         while k < len(toks):
             t, span, kind = toks[k]
             part = text[span[0]:toks[k + 1][1][1]] if kind == "num" and k + 1 < len(toks) else ""
@@ -219,7 +245,7 @@ class RuleG2P(G2P):
                 out.append((part, (span[0], toks[k + 1][1][1]), split(self.PARTS[part])))
                 k += 1
             elif kind == "num":
-                ws = [w for d in t for w in RuleG2P.number(self, d) or ()] if span in ones else \
+                ws = [w for d in (as_number(t) if span in grouped else t) for w in self.number(d) or RuleG2P.number(self, d) or ()] if span in ones else \
                     self._number(re.sub(r"(?<=\d)[.,]00$", "", t) if re.search(r"[.,]\d+[.,]", t) or k + 1 < len(toks) and toks[k + 1][0] in _MONEY else t)
                 out.append((t, span, [p for w in ws for p in split(w)] if ws else None))
                 if k + 1 < len(toks) and toks[k + 1][2] == "word" and toks[k + 1][0] in self.UNIT \
@@ -232,7 +258,7 @@ class RuleG2P(G2P):
                     if k + 1 < len(toks) and toks[k + 1][1][0] == span[1] and t + toks[k + 1][0] in self.UNIT:     # "km2"
                         k += 1
                         said = self.UNIT[t + toks[k][0]]
-                    elif t == "km" and text[span[1]:span[1] + 2] == "/h" and k + 1 < len(toks) and toks[k + 1][0] == "h":
+                    elif t == "km" and k + 1 < len(toks) and (text[span[1]:toks[k + 1][1][1]] == "/h" or self.lang in ("da", "nb") and text[span[1]:toks[k + 1][1][1]] == "/t"):
                         k += 1
                         said += " " + PER_HOUR.get(self.lang, "")
                     out.append((t, (span[0], toks[k][1][1]), split(said)))
@@ -278,7 +304,7 @@ class RuleG2P(G2P):
     def _word(self, parts: list[str], shown: str, span, before: str, after: str, dropped: list[str]) -> C.W | None:
         words = []
         for k, p in enumerate(parts):
-            ways = self._ways(p, parts[k - 1] if k else before, parts[k + 1] if k + 1 < len(parts) else after)
+            ways = self._ways(p, parts[k - 1].lstrip(_FIGURE) if k else before, parts[k + 1].lstrip(_FIGURE) if k + 1 < len(parts) else after)
             if not ways:
                 return None
             w = word_from_ipa(ways[0], shown, span, dotted=True, stress=False, dropped=dropped)
@@ -302,6 +328,18 @@ class RuleG2P(G2P):
         toks = back(self._tokens(out), places, text) if places else self._tokens(text)
         either, capitals = EITHER.get(self.lang, {}), CAPITALS.get(self.lang, {})
         toks = [(t, span, capitals[t].split() if t in capitals else words) for t, span, words, *_ in toks]
+        half, nth = HALF.get(self.lang), KINGS.get(self.lang)
+        for k in range(1, len(toks)):
+            t, span, words = toks[k]
+            before = text[:span[0]].lower()
+            if half and re.fullmatch("1[0-2]|[1-9]", t) and re.search(half[0], before) and not re.match(r"[.,:]\d| ?[%€$]", text[span[1]:]):
+                toks[k] = (t, span, [half[1].split()[int(t) - 1]])          # půl 8 is půl osmé
+            elif nth and re.fullmatch("X{0,1}(?:IX|IV|V?I{0,3})", t) and t and toks[k - 1][0].lower() in _KING and toks[k - 1][0][:1].isupper():
+                n = {"IX": 9, "IV": 4}.get(t.lstrip("X") if t != "IX" else t) or sum({"I": 1, "V": 5, "X": 0}[c] for c in t)
+                n += 10 * (t[0] == "X")
+                toks[k] = (t, span, ["den", nth.split()[n - 1]])            # Christian IV, Harald V
+            elif self.lang == "hu" and toks[k - 1][2] and toks[k - 1][2][-1] == "kettő" and t and (t[0] in _MONEY or t[0] in "%°"):
+                toks[k - 1] = (*toks[k - 1][:2], [*toks[k - 1][2][:-1], "két"])
         return [(t, span, [_FIGURE + w if w in either else w for w in words] if words and t[:1].isdecimal() else words) for t, span, words, *_ in toks]
 
     def __call__(self, text: str) -> Reference:
@@ -320,8 +358,8 @@ class RuleG2P(G2P):
                 warnings.append(f"no_pron:{t}")
         words = []
         for k, (t, span, parts) in enumerate(items):
-            before = items[k - 1][2][-1] if k else ""
-            after = items[k + 1][2][0] if k + 1 < len(items) else ""
+            before = items[k - 1][2][-1].lstrip(_FIGURE) if k else ""
+            after = items[k + 1][2][0].lstrip(_FIGURE) if k + 1 < len(items) else ""
             w = self._word(parts, t, span, before, after, dropped)
             if w is None:
                 warnings.append(f"no_pron:{t}")

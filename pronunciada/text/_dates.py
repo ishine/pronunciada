@@ -32,10 +32,27 @@ _FORM = {"cs": "{d}. {m} {y}", "sk": "{d}. {m} {y}", "hr": "{d}. {m} {y}.", "da"
          "ca": "{d} {of}{m} de {y}", "vi": "{d} {m} năm {y}"}
 _DATE = re.compile(r"(?<![\d.,/:-])(0?[1-9]|[12]\d|3[01])([./-])( ?)(0?[1-9]|1[0-2])\2\3([12]\d{3})(?![\d/]|[.,-]\d)")
 _ISO = re.compile(r"(?<![\d.,/:-])((?:19|20)\d\d)-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\d|3[01])(?![\d/]|[.,-]\d)")
-_TIME = re.compile(r"(?<![\d.,/:€$£-])([01]?\d|2[0-4])\.([0-5]\d)(?![\d%°€$£]|[.,:/-]\d|\.(?= ?[a-zа-я])| ?(?:%|°|€|\$|£|[mk]?[gml]\b|[ck]m\b|mil|млн|мил|mld|млрд))")
-# two figures after a dot are a time where the decimal sign is a comma; here beside one of these words, or as a full or a half hour
-_NEAR = re.compile(r"(?:\b(?:v|ve|od|do|o|kl|klo|klokken|klokka|klockan|um|u|la|ora|orele|les|des|de|a|fins|om|van|tot|między|przed|po|około|kolem|před|okolo|pred|medzi|"
-                   r"oko|prije|poslije|od|між|о|об|від|до|після|близько|в|във|от|към|около|между|след|преди|între|după|fra|til|ca|från|till|ved|i|og|och|en|și|та|і|и|a)\.?|[–-]) ?$", re.I)
+# 24.12. and 15.08.24, where the month stands after a dot. Not chapter 1.2. or version 3.10.
+_DOTTED = frozenset("cs sk pl uk bg hr ro da nb fi tr".split())
+_SHORT = re.compile(r"(?<![\d.,/:-])(0?[1-9]|[12]\d|3[01])\.( ?)(0?[1-9]|1[0-2])\.(?:\2(\d\d)(?![\d%°]|[.,:/-]\d)|(?! ?\d))")
+_PART = re.compile(r"(?:kap\w*|verz\w*|wersj\w*|versi\w*|rozdz\w*|odst\w*|bod\w*|art|pkt|punkt\w*|poglavlj\w*|točk\w*|глав\w*|розділ\w*|пункт\w*|верс\w*|cap\w*|kapit\w*|afsnit|avsnitt|§|v)\.? ?$", re.I)
+_TIME = re.compile(r"(?<![\d.,/:€$£-])((?:[01]?\d|2[0-3])\.[0-5]\d|24\.00)(?!\d|[.,:/-]\d|\.(?= ?[a-zа-я]))")
+# two figures after a dot are a time where the decimal sign is a comma; here after one of these words, or after another time
+_NEAR = re.compile(r"(?:^|(?<=[^\w.]))(?:v|ve|od|do|o|kl|klo|klokken|klokka|klockan|um|u|la|ora|orele|les|des|de|fins|om|van|tot|między|przed|po|około|kolem|před|okolo|pred|medzi|godz|godzin\w*|"
+                   r"oko|prije|poslije|від|між|о|об|до|після|близько|з|із|у|в|във|от|към|около|между|след|преди|între|după|fra|til|ca|från|till|ved|mellan|mellem|mellom|før|efter|etter|innan|a les)\.? ?$", re.I)
+_ON = re.compile(r"(?:^| )(?:a|i|og|och|en|și|та|і|и|até|až|do|to|til|till|tot|до)? ?[–-]? ?$", re.I)
+# ... and not with a price or a measure behind it, also behind the second of two: od 1.50 do 2.25 Kč
+_MEASURE = re.compile(r"(?:\.)?(?:\s*(?:[–-]|\w{1,4})\s*\d+(?:[.,]\d+)?)?\s*(?:%|°|€|\$|£|₴|₺|(?:zł|kč|kr|лв|грн|lei|leu|ron|huf|ft|eur|euro|usd|gbp|dkk|nok|sek|czk|pln|km|kg|cm|mm|m|g|l|ml|mil|млн|млрд|мил|mld|mln|mrd|procent\w*|hodnot\w*)\b)", re.I)
+
+
+def _times(text: str) -> list[tuple[int, int, str]]:
+    """The times of day written with a dot, as (start, end, with a colon)."""
+    out: list[tuple[int, int, str]] = []
+    for m in _TIME.finditer(text):
+        after_one = bool(out) and bool(_ON.fullmatch(text[out[-1][1]:m.start()]))
+        if (after_one or _NEAR.search(text[:m.start()])) and not _MEASURE.match(text[m.end():]):
+            out.append((*m.span(), m[1].replace(".", ":")))
+    return out
 
 
 def written_out(text: str, lang: str, decimal_comma: bool) -> tuple[str, list[tuple[int, int, int, int]]]:
@@ -49,10 +66,13 @@ def written_out(text: str, lang: str, decimal_comma: bool) -> tuple[str, list[tu
     for m in _ISO.finditer(text):
         month = names[int(m[2]) - 1]
         edits.append((*m.span(), _FORM.get(lang, "{d} {m} {y}").format(d=int(m[3]), m=month, y=m[1], of="d'" if month[0] in "ao" else "de ")))
+    if decimal_comma and lang in _DOTTED:
+        for m in _SHORT.finditer(text):
+            if not any(a < m.end() and m.start() < b for a, b, _ in edits) and not _PART.search(text[:m.start()]):
+                form = _FORM.get(lang, "{d} {m} {y}")
+                edits.append((*m.span(), (form if m[4] else form.split(" {y}")[0]).format(d=int(m[1]), m=names[int(m[3]) - 1], y=m[4])))
     if decimal_comma:
-        for m in _TIME.finditer(text):
-            if not any(a < m.end() and m.start() < b for a, b, _ in edits) and len(m[2]) == 2 and (_NEAR.search(text[:m.start()])):
-                edits.append((*m.span(), f"{m[1]}:{m[2]}"))
+        edits += [e for e in _times(text) if not any(a < e[1] and e[0] < b for a, b, _ in edits)]
     edits.sort()
     out, places, at = "", [], 0
     for a, b, new in edits:

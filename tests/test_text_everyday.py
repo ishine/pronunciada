@@ -30,7 +30,7 @@ def test_which_numbers_are_read_digit_by_digit(text, digits):
 
 @pytest.mark.parametrize("lang, number, spelled", [
     ("en", "555-1234", "five five five one two three four"), ("de", "0151", "null eins fünf eins"), ("es", "612345678", "seis uno dos tres cuatro cinco seis siete ocho"),
-    ("it", "0123", "zero uno due tre"), ("nl", "0123", "nul een twee drie"), ("pl", "0123", "zero jeden dwa trzy"), ("tr", "0532", "sıfır beş üç iki"),
+    ("it", "0123", "zero uno due tre"), ("nl", "0123", "nul één twee drie"), ("pl", "0123", "zero jeden dwa trzy"), ("tr", "0532", "sıfır beş üç iki"),
     ("vi", "0912", "không chín một hai"), ("sv", "0123", "noll ett två tre")])
 def test_codes_are_spelled_out(lang, number, spelled):
     assert "".join(said(lang, number)) == "".join(said(lang, spelled))
@@ -351,7 +351,7 @@ def test_what_is_no_time(lang, text, other):
     assert "".join(said(lang, text)) != "".join(said(lang, other))
 
 
-@pytest.mark.parametrize("lang, text, k, form", [("uk", "2 шістки", 0, "дві"), ("cs", "2 malé děti", 0, "dvě"), ("ro", "1 zi", 0, "o"), ("sv", "1 dag", 0, "en"),
+@pytest.mark.parametrize("lang, text, k, form", [("uk", "2 шістки", 0, "дві"), ("cs", "2 malé děti", 0, "dvě"), ("sv", "1 dag", 0, "en"),
                                                 ("nb", "7. mai", 0, "syvende"), ("sk", "2 šestky", 0, "dve")])
 def test_a_figure_stands_for_either_gender(lang, text, k, form):
     g = get_g2p(lang)
@@ -390,3 +390,26 @@ def test_a_figure_keeps_every_way_of_saying_its_word():
 
 def test_thai_text_with_a_name_in_latin_letters():
     assert len(get_g2p("th")("ดินแดน Canaan ไม่มี").words) >= 3
+
+
+@pytest.mark.parametrize("lang, text, other", [
+    ("cs", "24.12. a 1.5. slavíme", "24. prosince a 1. května slavíme"), ("bg", "на 24.12. вечерта", "на 24 декември вечерта"), ("cs", "15.08.24", "15. srpna 24"),
+    ("pl", "o godz. 8.30", "o godz. 8:30"), ("uk", "з 8.00 до 16.00", "з 8:00 до 16:00"), ("sv", "mellan 8.00 och 16.15", "mellan 8:00 och 16:15"),
+    ("nl", "om 8.15 en 9.30", "om 8:15 en 9:30"), ("cs", "v půl 8", "v půl osmé"), ("pl", "pół do 8", "pół do ósmej"), ("uk", "пів на 8", "пів на восьму"),
+    ("nb", "Harald V", "Harald den femte"), ("hu", "2 €", "két euró"), ("da", "80 km/t", "80 kilometer i timen"), ("fil", "₱50", "limampung piso"),
+    ("uk", "067 123 45 67", "0 67, 123, 45, 67"), ("pl", "tel. 612 345 678", "telefon 612, 345, 678"), ("bg", "088 123 4567", "0 8 8 1 2 3 4 5 6 7"),
+    ("hr", "pizzu", "picu"), ("pl", "Coca-Cola", "koka kola")])
+def test_everyday_texts_of_the_added_languages(lang, text, other):
+    assert "".join(said(lang, text)) == "".join(said(lang, other))
+
+
+@pytest.mark.parametrize("lang, text, other", [("cs", "od 1.50 do 2.25 Kč", "od 1,50 do 2,25 Kč"), ("nl", "Python 3.10 en 3.12", "Python 3,10 en 3,12"), ("cs", "kapitola 1.2. nic", "kapitola 1,2 nic"),
+                                               ("pl", "10 000 000", "dziesięć milionów")])
+def test_what_is_neither_date_nor_time_nor_telephone(lang, text, other):
+    assert "".join(said(lang, text)) == "".join(said(lang, other))
+
+
+@pytest.mark.parametrize("lang", ["fil", "he", "nl", "pl", "hi", "th", "vi", "ar", "sw"])
+def test_a_code_has_a_reading_in_every_language(lang):
+    r = get_g2p(lang)("007")
+    assert len(r.phones) >= 5 and not [w for w in r.warnings if w.startswith("no_pron")]

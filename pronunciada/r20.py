@@ -31,7 +31,7 @@ import re
 ALT_GATE = 0.9
 # another reading counts only from this probability on. English: of 103 numbers read by native speakers, each also asked for with one
 # wrong digit, all the readings taken let 21 wrong ones through (15 without them), those of 0.9 and more none
-TAKE_FROM = {"en": 0.9, "ja": 0.9}
+TAKE_FROM = {"en": 0.9, "ja": 0.9, "ro": 0.9}
 MAX_ALTS = 3
 MAX_WORDS = 4
 
@@ -46,6 +46,7 @@ DEFAULTS: dict[str, tuple[str, ...]] = {
     "zh": ("numalt",),
     "ko": (),
     "ja": ("numalt",),
+    "ro": ("numalt",),
 }
 ENV = {"numalt": "PRONUNCIADA_R20_NUMALT", "de_lexalt": "PRONUNCIADA_R20_DE_LEXALT",
        "es_glide": "PRONUNCIADA_R20_ES_GLIDE", "ko_nins": "PRONUNCIADA_R20_KO_NINS"}
@@ -172,6 +173,11 @@ def number_alternatives(lang: str, text: str) -> list[str]:
             out.append(card)
             if card.endswith("uno"):
                 out.append(card[:-1])                    # "veintiún", "un" before a noun
+        elif lang == "ro" and v % 10 == 1 and v % 100 != 11:            # 1 zi: o zi; 1 leu: un leu
+            from .text import get_g2p
+
+            words = get_g2p("ro").number(digits) or []
+            out += [" ".join([*words[:-1], w]) for w in ("o", "un", "una") if words and words[-1] == "unu"]
         elif lang == "zh":
             out += _zh_number_alternatives(v, digits)
         else:

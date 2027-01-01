@@ -22,6 +22,23 @@ _TEXT = {
           "museet=/mʉseːə morgenen=/mɔrɡənən|/mɔːrənən",
     "sk": "clown=/klawn spaghetti=/spaɡɛti coach=/kowt͡ʃ website=/vɛpsajt manager=/mɛnɛd͡ʒɛr",
 }
+# Words that are the same in most languages, by how they begin: the endings of the language stay (pizzu, McDonaldovi).
+_WORLD = {
+    "cs": "coca-cola=koka-kola cappuccin=kapučín mcdonald=mekdonald chips=čips",
+    "sk": "coca-cola=koka-kola cappuccin=kapučín mcdonald=mekdonald chips=čips",
+    "pl": "coca-cola=koka-kola mcdonald=makdonald chips=czips",
+    "hr": "coca-cola=koka-kola cappuccin=kapučin pizz=pic mcdonald=mekdonald online=onlajn design=dizajn sandwich=sendvič chips=čips",
+    "hu": "coca-cola=kóka-kóla cappuccino=kapucsínó pizz=picc mcdonald=mekdonald",
+    "ro": "cappuccin=capucin pizz=piț mcdonald=mecdonald design=dizain",
+    "bg": "coca-cola=кока-кола cappuccino=капучино pizza=пица mcdonald=макдоналд",
+    "uk": "coca-cola=кока-кола cappuccino=капучино pizza=піца mcdonald=макдональд",
+    "fi": "cappuccino=kaputsiino mcdonald=mäkdonald design=disain",
+    "da": "mcdonald=makdonald", "nb": "mcdonald=mækdonald",
+    "id": "coca-cola=koka-kola", "ms": "coca-cola=koka-kola",
+}
+WORLD = {lang: [tuple(p.split("=")) for p in text.split()] for lang, text in _WORLD.items()}
+_TEXT |= {"nl": "cappuccino=/kɑputʃiːnoː mcdonald=/mɛkdɔnəlt mcdonald's=/mɛkdɔnəlts chips=/ʃɪps champignon=/ʃɑmpinjɔn champignons=/ʃɑmpinjɔns charme=/ʃɑrmə charmant=/ʃɑrmɑnt chic=/ʃik checken=tsjekken chatten=tsjetten check=tsjek",
+          "ca": "cappuccino=/kəputʃinu pizza=/pitsə pizzes=/pitsəs mcdonald=/məkdonal mcdonald's=/məkdonals", "ro": "job=/d͡ʒob joburi=/d͡ʒoburʲ", "sv": "karl=/kɑːɭ"}
 RESPELLED = {lang: dict(p.split("=", 1) for p in text.split()) for lang, text in _TEXT.items()}
 _ENDED = {lang: sorted((w for w in RESPELLED[lang] if len(w) > 5), key=len, reverse=True) for lang in ("fi", "hu")}
 
@@ -29,6 +46,9 @@ _ENDED = {lang: sorted((w for w in RESPELLED[lang] if len(w) > 5), key=len, reve
 def respelled(lang: str, word: str) -> list[str]:
     """The readings of `word` (lower case), [] when it is read by rule. Finnish and Hungarian words keep their
     endings: Rákóczival is read like "rákócival"."""
+    for old, new in WORLD.get(lang, ()):
+        if word.startswith(old):
+            return [new + word[len(old):].replace("'", "")]
     table = RESPELLED.get(lang)
     if not table:
         return []

@@ -19,7 +19,7 @@ def _clean(monkeypatch):
 
 
 def test_defaults_per_language():
-    assert r20.DEFAULTS == {"en": ("numalt",), "de": (), "es": ("numalt", "es_glide"), "fr": ("numalt",), "zh": ("numalt",), "ko": (), "ja": ("numalt",)}
+    assert r20.DEFAULTS == {"en": ("numalt",), "de": (), "es": ("numalt", "es_glide"), "fr": ("numalt",), "zh": ("numalt",), "ko": (), "ja": ("numalt",), "ro": ("numalt",)}
     assert r20.any_on("es") and r20.any_on("fr") and r20.any_on("zh")
     assert r20.any_on("en") and r20.any_on("ja")
     for lang in ("de", "ko", "it", "pt", "ru"):

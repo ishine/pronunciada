@@ -1395,7 +1395,7 @@ void PronunciationScorer::Impl::ReadAnotherWay(const Prepared &p, const Target &
   if (!word_alternatives_) return;
   const double kGate = 0.9;
   const int32_t kMaxWords = 4, kMaxReadings = 3;
-  const double from = lang_ == "en" || lang_ == "ja" ? 0.9 : 0.0;  // r20.py TAKE_FROM
+  const double from = lang_ == "en" || lang_ == "ja" || lang_ == "ro" ? 0.9 : 0.0;  // r20.py TAKE_FROM
   PronunciationResult first = st->half;
   Settle(target, WordProbs(first), &first);
   int32_t done = 0;

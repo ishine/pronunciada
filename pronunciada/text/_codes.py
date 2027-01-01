@@ -15,7 +15,7 @@ _MOBILE = re.compile(r"(?<![0-9A-Za-z_.,/+:-])3[2-9]\d[ \u00a0./-](?:\d{6,7}|\d{
 _DATE = re.compile(r"[0-3]?\d([./‑–-])[0-3]?\d\1(?:\d\d|[12]\d{3})(?![./‑–-]?\d)|[0-3]?\d [01]?\d [12]\d{3}(?! ?\d)")          # 03/25/2024, also with more numbers after it
 # a number of three or more groups, or of two, after a word for a telephone: call 345 6789, llámame al 612 345 678
 _CUE = re.compile(r"(?:phone|\bcall|dial|\btel\b|\bring\b|text me|hotline|telefon|telef|teléf|móvil|celular|llam|número|numero|número|cellulare|chiam|appel|portable|numéro|"
-                  r"ligu|ligar|handy|rufnummer|anruf|ruf|nummer|звон|телефон|номер|dzwo|numer|volej|telefón|전화|번호|電話|番号|电话|號碼|号码|拨打|致电|手机)[^\d.!?]{0,24}$", re.I)
+                  r"ligu|ligar|handy|rufnummer|anruf|ruf|nummer|звон|телефон|номер|dzwo|numer|volej|telefón|전화|번호|電話|番号|电话|號碼|号码|拨打|致电|手机)\.?[^\d.!?]{0,24}$", re.I)
 _GROUPS = re.compile(r"(?<![0-9A-Za-z_.,/+:-])\d{2,4}(?:[ \u00a0-]\d{2,4}){1,5}(?![0-9A-Za-z_/]|[.,:-]\d)")
 # +7 912 345-67-89, 8 (912) 345 67 89
 _RUSSIAN = re.compile(r"(?<![0-9A-Za-z_.,/+:-])8[ \u00a0-]?\(?\d{3}\)?[ \u00a0-]\d{3}[ \u00a0-]\d\d[ \u00a0-]\d\d(?![0-9A-Za-z_/]|[.,:-]\d)")
