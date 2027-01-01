@@ -107,7 +107,7 @@ class English(EuG2P):
     symbols = {"%": "percent", "&": "and", "$": "dollars", "€": "euros", "£": "pounds", "+": "plus",
                "=": "equals", "¥": "yen", "@": "at", "°": "degrees", "§": "section"}
     abbrev = {"mr": "mister", "mrs": "missus", "ms": "miz", "dr": "doctor", "st": "saint", "vs": "versus",
-              "etc": "et cetera", "jr": "junior", "sr": "senior", "prof": "professor", "mt": "mount",
+              "etc": "et cetera", "jr": "junior", "sr": "senior", "prof": "professor", "mt": "mount", "dept": "department", "ave": "avenue", "blvd": "boulevard",
               "no": "number", "rd": "road", "approx": "approximately", "e.g": "for example", "i.e": "that is",
               "km": "kilometers", "kg": "kilograms", "cm": "centimeters", "mm": "millimeters",
               "a.m": "a. m.", "p.m": "p. m.", "ph.d": "p. h. d.", "a.k.a": "a. k. a."}
@@ -116,18 +116,19 @@ class English(EuG2P):
              "km²": "square kilometers", "m²": "square meters", "cm²": "square centimeters", "mm²": "square millimeters",
              "ft": "feet", "mi": "miles", "mph": "miles per hour",
              "lb": "pounds", "lbs": "pounds", "oz": "ounces", "yd": "yards", "ml": "milliliters", "mg": "milligrams",
-             "gb": "gigabytes", "mb": "megabytes", "tb": "terabytes", "ghz": "gigahertz", "mhz": "megahertz", "kwh": "kilowatt hours",
+             "tbsp": "tablespoons", "tsp": "teaspoons", "gb": "gigabytes", "mb": "megabytes", "tb": "terabytes", "ghz": "gigahertz", "mhz": "megahertz", "kwh": "kilowatt hours",
              "min": "minutes", "mins": "minutes", "sec": "seconds", "secs": "seconds", "hr": "hours", "hrs": "hours"}
     one = {"1": "one", "kilometers": "kilometer", "kilograms": "kilogram", "centimeters": "centimeter",
            "millimeters": "millimeter", "meters": "meter", "grams": "gram", "liters": "liter", "feet": "foot", "miles": "mile", "pounds": "pound",
-           "ounces": "ounce", "yards": "yard", "milliliters": "milliliter", "milligrams": "milligram", "gigabytes": "gigabyte",
+           "ounces": "ounce", "tablespoons": "tablespoon", "teaspoons": "teaspoon", "yards": "yard", "milliliters": "milliliter", "milligrams": "milligram", "gigabytes": "gigabyte",
            "megabytes": "megabyte", "terabytes": "terabyte", "minutes": "minute", "seconds": "second", "hours": "hour", "dollars": "dollar", "euros": "euro"}
     cents = "and {} cents"
     degrees = {"c": "celsius", "f": "fahrenheit"}
     own = {"miz": "m ɪ1 z", "shoulda": "ʃ ʊ1 d ə", "coulda": "k ʊ1 d ə", "woulda": "w ʊ1 d ə", "outta": "aʊ1 t ə", "uber": "u1 b ə˞",
            "emoji": "ɪ0 m oʊ1 dʒ i0", "emojis": "ɪ0 m oʊ1 dʒ i0 z", "chatgpt": "tʃ æ2 t dʒ i2 p i2 t i1", "segue": "s ɛ1 g w eɪ2",
            "déjà": "d eɪ2 ʒ ɑ1", "fajita": "f ə h i1 t ə", "fajitas": "f ə h i1 t ə z",
-           "gps": "dʒ i1 p i2 ɛ1 s", "gdp": "dʒ i2 d i2 p i1", "cgi": "s i2 dʒ i2 aɪ1", "mgm": "ɛ2 m dʒ i2 ɛ1 m", "ngo": "ɛ2 n dʒ i2 oʊ1",
+           "shan't": "ʃ æ1 n t", "cuz": "k ə z", "yall": "j ɔ1 l", "kinda": "k aɪ1 n d ə", "toefl": "t oʊ1 f ə l", "ielts": "aɪ1 ɛ l t s",
+           "jpeg": "dʒ eɪ1 p ɛ2 g", "gif": "g ɪ1 f", "jif": "dʒ ɪ1 f", "xmas": "k ɹ ɪ1 s m ə s", "gps": "dʒ i1 p i2 ɛ1 s", "gdp": "dʒ i2 d i2 p i1", "cgi": "s i2 dʒ i2 aɪ1", "mgm": "ɛ2 m dʒ i2 ɛ1 m", "ngo": "ɛ2 n dʒ i2 oʊ1",
            "ngos": "ɛ2 n dʒ i2 oʊ1 z", "eeg": "i2 i2 dʒ i1", "atms": "eɪ2 t i2 ɛ1 m z", "apis": "eɪ2 p i2 aɪ1 z", "ct": "s i2 t i1",
            "sos": "ɛ2 s oʊ2 ɛ1 s", "barça": "b ɑ1 ɹ s ə", "three-dimensional": "θ ɹ i2 d ɪ m ɛ1 n ʃ ə n ə l", "endurance": "ɛ0 n d ʊ1 ɹ ə n s",
            "covid": "k oʊ1 v ɪ2 d", "résumé": "ɹ ɛ1 z ə0 m eɪ2"}
@@ -263,7 +264,29 @@ class English(EuG2P):
             prons = tuple(tuple(self.rewrite(p, norm)) for p in both)
         return prons, oov, "name" if how == "lex" and norm in self._abroad else how
 
+    ENDINGS = {"ve": ("v", "ə v"), "re": ("ə˞", "ə˞"), "ll": ("l", "ə l"), "d": ("d", "ə d")}
+
+    def _contraction(self, w: str) -> list[str] | None:
+        """I'd've, these're, shan't, wouldn't've: the word and its short endings, one after the other."""
+        head, _, end = w.rpartition("'")
+        if not head:
+            return None
+        if end == "t" and head.endswith("n") and len(head) > 2:
+            r = EuG2P.lookup(self, head[:-1])
+            return [*r[0], "ə", "n", "t"] if r else None
+        if end not in self.ENDINGS:
+            return None
+        r = EuG2P.lookup(self, head)
+        base = list(r[0]) if r else self._contraction(head)
+        if not base:
+            return None
+        last = C.parse_phone(base[-1])[0]
+        joined = C.is_nucleus_ipa(last) if end in ("ve", "ll") else last not in ("t", "d") if end == "d" else False
+        return base + self.ENDINGS[end][0 if joined else 1].split()
+
     def lookup_compound(self, w: str):
+        if "'" in w and (r := self._contraction(w)):
+            return r
         if w.endswith("'d") or w.split("-")[0] in SPLIT_OFF:                     # never "…" + the letter d; unknown stems go to the letter rules
             return None
         return super().lookup_compound(w)

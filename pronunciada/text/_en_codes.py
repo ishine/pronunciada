@@ -19,6 +19,26 @@ WARS = {"WWI": "world war one", "WWII": "world war two", "WW1": "world war one",
 SQUARE = {"km": "square kilometers", "cm": "square centimeters", "mm": "square millimeters"}
 
 
+DAYS = {"mon": "monday", "tue": "tuesday", "tues": "tuesday", "wed": "wednesday", "thu": "thursday", "thur": "thursday", "thurs": "thursday",
+        "fri": "friday", "sat": "saturday", "sun": "sunday"}
+CAPITALS = {"LED": "l. e. d.", "LEDs": "l. e. d. s", "LA": "l. a.", "IT": "i. t.", "WHO": "w. h. o.", "AI": "a. i.", "ID": "i. d.", "IDs": "i. d. s"}
+MILLIONS = {"k": "thousand", "m": "million", "mn": "million", "b": "billion", "bn": "billion", "t": "trillion", "tn": "trillion"}
+MONEY = {"$": "dollars", "€": "euros", "£": "pounds"}
+_DAY = "(?:Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat|Sun)"
+
+
+def _day(t, text: str, a: int, b: int) -> bool:
+    """Is a word such as Mon, Sat or Sun the short form of a day here? Tues, Thurs and Fri are nothing else."""
+    if t in ("Tue", "Tues", "Thu", "Thur", "Thurs", "Fri"):
+        return True
+    return bool(re.match(rf"\.?,? ?\d|\. |\.?[–-]{_DAY}\b|\.? ?[/&] ?{_DAY}\b", text[b:]) or re.search(rf"\b{_DAY}\.? ?[/&–-] ?$", text[:a]))
+
+
+def _decimal(n: str) -> str:
+    whole, _, rest = n.partition(".")
+    return " ".join([num2words(int(whole), "en").replace(",", "")] + (["point"] + [num2words(int(d), "en") for d in rest] if rest else []))
+
+
 def _part(n: int, d: int) -> list[str]:
     """3/4 -> three quarters."""
     word = {2: "half", 4: "quarter"}.get(d) or num2words(d, "en", "ordinal")
@@ -35,6 +55,15 @@ def codes(toks, text: str, out: dict) -> None:
         if t.kind == "word":
             if t.text in WARS:
                 out[i] = ("say", WARS[t.text])
+            elif t.text in CAPITALS and re.search("[a-z]{2}", text):                                 # an IT job, the WHO; not in a text of capitals
+                out[i] = ("say", CAPITALS[t.text])
+            elif re.fullmatch(f"{_DAY}[–-]{_DAY}", t.text):
+                out[i] = ("say", " to ".join(DAYS[x.lower()] for x in re.split("[–-]", t.text)))
+            elif t.text.rstrip(".").lower() in DAYS and t.text[0].isupper() and _day(t.text.rstrip("."), text, a, b - t.text.endswith(".")):
+                out[i] = ("say", DAYS[t.text.rstrip(".").lower()])
+            elif text[a - 1:a] in ("'", "’", "‘") and not text[a - 2:a - 1].isalnum() and t.text.lower() in ("em", "cause", "til", "bout", "round", "n", "tis", "twas", "kay") \
+                    and text[b:b + 1] not in ("'", "’"):                                             # 'em, 'cause; but 'round' in quotes
+                out[i] = ("say", "'" + t.text.lower())
             elif t.text.lower().rstrip(".") == "sq" and nxt and nxt.text.lower().rstrip(".") in SQUARE_WORDS and i and toks[i - 1].kind == "num":      # 5 sq mi
                 out[i], out[i + 1] = ("say", "square"), ("say", SQUARE_WORDS[nxt.text.lower().rstrip(".")])
             elif t.text == "AT" and text[b:b + 2] == "&T" and not text[b + 2:b + 3].isalpha() and i + 2 < size:
@@ -58,7 +87,13 @@ def codes(toks, text: str, out: dict) -> None:
             continue
         if out.get(i, ("",))[0] == "drop":
             continue
-        if re.fullmatch(r"[1-9]\d{0,2}(?:\.\d{3}){2,}", t.text):                                    # 1.000.000
+        if beside and nxt.text.lower() in MILLIONS and text[a - 1:a] in MONEY and re.fullmatch(r"\d+(?:\.\d+)?", t.text.replace(",", "")):      # $2.5B, $5m
+            end = nxt.span[1]
+            n = t.text.replace(",", "")
+            out[i] = ("say", _decimal(n) + f" {MILLIONS[nxt.text.lower()]} {MONEY[text[a - 1]]}")
+            out[i + 1] = ("drop", "")
+            t.span, t.text = (a, end), text[a:end]
+        elif re.fullmatch(r"[1-9]\d{0,2}(?:\.\d{3}){2,}", t.text):                                    # 1.000.000
             out[i] = ("say", num2words(int(t.text.replace(".", "")), "en").replace(",", ""))
         elif re.fullmatch("0[1-9]", t.text) and text[a - 1:a] == ":" and text[a - 2:a - 1].isdigit() and text[b:b + 1] != ":":      # 10:05
             out[i] = ("say", "oh " + num2words(int(t.text), "en"))

@@ -282,3 +282,22 @@ def test_mandarin_hai_stays_still():
                                            ("お腹空いた", "onakasui"), ("お腹が空きました", "onakagasuki")])
 def test_japanese_readings_by_their_neighbors(text, reading):
     assert "".join(said("ja", text)).startswith(reading)
+
+
+@pytest.mark.parametrize("name, sounds", [("I'd've", "aɪdəv"), ("these're", "ðizɜ˞"), ("shan't", "ʃænt"), ("wouldn't've", "wʊdəntəv"), ("may've", "meɪv"), ("that'll", "ðætəl̴"),
+                                          ("won't've", "woʊntəv"), ("don't", "doʊnt"), ("they've", "ðeɪv"), ("it's", "ɪts"), ("dog's", "dɔgz")])
+def test_english_contractions(name, sounds):
+    assert word("en", name, 0) == sounds
+
+
+@pytest.mark.parametrize("text, k, other", [
+    ("tell 'em", 1, "'em"), ("an IT job", 1, "i. t."), ("is it led", 1, "it"), ("is it led", 2, "led"), ("The WHO said", 1, "w. h. o."), ("Mon, 5 Jan", 0, "monday"),
+    ("the sun and sat down", 1, "sun"), ("we sat.", 1, "sat"), ("on Tues", 1, "tuesday"), ("$5m", 0, "five million dollars"), ("$2.5B", 0, "two point five billion dollars"),
+    ("5 m", 1, "meters"), ("1 tsp", 1, "teaspoon"), ("2 tbsp", 1, "tablespoons")])
+def test_english_short_forms_of_every_day(text, k, other):
+    assert word("en", text, k).replace("ɛ1", "ɛ") == "".join(said("en", other))
+
+
+def test_room_numbers():
+    assert "".join(said("en", "two oh five")) in readings("room 205", 1) and "".join(said("en", "nine one one")) in readings("call 911", 1)
+    assert "".join(said("en", "one seventeen")) in readings("flight 117", 1)

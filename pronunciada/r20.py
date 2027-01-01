@@ -143,6 +143,11 @@ def number_alternatives(lang: str, text: str) -> list[str]:
                 out.append(n2w(v, lang="en", to="year"))                 # ten forty
             if digits[0] == "1" and not digits[1:].strip("0") and v > 99:
                 out.append(re.sub("^one ", "a ", card))                  # a thousand
+            if len(digits) == 3 and v % 100 and v > 100:                 # room 205: two oh five; 117: one seventeen; 911: nine one one
+                rest = n2w(v % 100, lang="en").replace("-", " ")
+                out += [n2w(v // 100, lang="en") + (" oh " if v % 100 < 10 else " ") + rest, " ".join(n2w(int(d), lang="en") for d in digits)]
+            elif len(digits) == 5 and not grouped:                       # a zip code
+                out.append(" ".join("oh" if d == "0" else n2w(int(d), lang="en") for d in digits))
             out += [card, card.replace(" and ", " ")]
             if 100 <= v < 200:
                 out.append(re.sub(r"^one hundred", "a hundred", card))
@@ -197,7 +202,8 @@ def _zh_number_alternatives(v: int, digits: str) -> list[str]:
 
 _MONTH = "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Aug|Sept?|Oct|Nov|Dec"
 # other usual ways to read a word, by the word as written (and, after a bar, the sign before it)
-OTHER = {"en": {"e.g": ["e, g"], "i.e": ["i, e"], "wwii": ["w. w. two"], "wwi": ["w. w. one"], "mph": ["miles an hour"], "/|h": ["an hour"]},
+OTHER = {"en": {"e.g": ["e, g"], "i.e": ["i, e"], "wwii": ["w. w. two"], "wwi": ["w. w. one"], "mph": ["miles an hour"], "it": ["i. t."], "la": ["l. a."], "ai": ["a. i."], "led": ["l. e. d."],
+                "who": ["w. h. o."], "gif": ["jif"], "kinda": ["kin da"], "faq": ["f. a. q.", "fack"], "asap": ["a. s. a. p."], "/|h": ["an hour"]},
          "ja": {"今日": ["こんにち"], "その他": ["そのほか"], "の|他": ["ほか"], "既存": ["きぞん"], "方": ["かた", "ほう"], "市場": ["いちば", "しじょう"], "辛い": ["つらい"], "明日": ["あす", "みょうにち"], "私": ["わたくし"],
                 "後": ["のち", "あと"], "昨日": ["さくじつ"], "一昨日": ["いっさくじつ"], "昨夜": ["ゆうべ"], "今朝": ["こんちょう"], "昨年": ["さくねん"],
                 "何で": ["なにで"], "依存": ["いぞん"], "共存": ["きょうぞん"], "早急": ["さっきゅう"], "重複": ["じゅうふく"],
@@ -210,6 +216,8 @@ def other_readings(lang: str, text: str, before: str = "", after: str = "") -> l
     """Other usual readings of a word, as text to be read. before, after: what stands beside it."""
     table = OTHER.get(lang, {})
     w = text.lower().rstrip(".")
+    if lang == "en" and w in ("it", "la", "led", "who", "ai") and not text.isupper():
+        return []                                          # it, led, who, la: only in capitals the letters of a short form
     out = [new + text[len(old):] for old, new in OTHER_START.get(lang, {}).items() if text.startswith(old)] + list(table.get(w, ())) + list(table.get(f"{before[-1:]}|{w}", ()))
     if lang == "en" and re.fullmatch(r"[12]?\d|3[01]", text) and int(text) and (
             re.search(rf"\b(?:{_MONTH})\.? $", before) or re.match(rf" (?:{_MONTH})\b", after)):       # July 1: first, the first
