@@ -42,7 +42,7 @@ class P:
     stress: int | None = None       # only meaningful on a nucleus
 
     def add_alt(self, ipa: str, prior: float) -> None:
-        ipa = unicodedata.normalize("NFD", ipa)
+        ipa = unicodedata.normalize("NFD", ipa).replace("c\u0327", "ç")          # ç is one sign in the sound table
         if ipa == self.ipa or (ipa and not is_valid(ipa)):
             return
         for i, (a, p) in enumerate(self.alts):
@@ -221,7 +221,7 @@ def number_words(tok: Tok, lang: str, decimal_comma: bool, warnings: list[str]) 
             out = " ".join(_n2w(int(d), lang=lang) for d in s)
         else:
             val = int(s)
-            if tok.ordinal in ("s", "'s") and lang == "en":  # 1990s, 80s, 1990's
+            if tok.ordinal in ("s", "'s", "’s") and lang == "en":  # 1990s, 80s, 1990's
                 base = _n2w(val, lang=lang, to="year") if len(s) == 4 else _n2w(val, lang=lang)
                 out = re.sub(r"y$", "ies", base) if base.endswith("y") else base + "s"
             elif tok.ordinal:

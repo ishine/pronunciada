@@ -17,6 +17,8 @@ PRONUNCIADA_JUDGE=0 turns it off.
 """
 from __future__ import annotations
 
+import copy
+import dataclasses
 import functools
 import math
 import os
@@ -199,6 +201,28 @@ def judge(lp, emb: dict, track, ref, dur: float, threads: int = 1, ev=None) -> d
     sound, word, sentence = session(threads, network(ref.lang, len(ref.words))).run(None, inputs(lp, emb, track, ref, dur, ev))
     return {"word": -word[:, 1].astype(np.float64), "sound": -sound[:, 3].astype(np.float64),
             "tone": -sound[:, 4].astype(np.float64), "sentence": sentence.astype(np.float64)}
+
+
+def as_heard(ref, prosody):
+    """`ref` asking for the tones that were heard where the text accepts them besides its own, or None when there are none."""
+    if ref.lang != "zh" or not prosody:
+        return None
+    other = {i: d["tone_heard"] for i, (s, d) in enumerate(zip(ref.syllables, prosody))
+             if s.tone_alts and d.get("tone_heard") not in (None, s.tone) and d["tone_heard"] in s.tone_alts}
+    if not other:
+        return None
+    out = copy.copy(ref)
+    out.syllables = [dataclasses.replace(s, tone=other[i]) if i in other else s for i, s in enumerate(ref.syllables)]
+    return out
+
+
+def better(judged: dict, again: dict, ref, other) -> None:
+    """Each word asked for in another accepted tone takes the reading the judge finds likelier."""
+    for k, w in enumerate(ref.words):
+        if any(ref.syllables[i].tone != other.syllables[i].tone for i in range(*w.syllables)) and again["word"][k] > judged["word"][k]:
+            judged["word"][k] = again["word"][k]
+            for what in ("sound", "tone"):
+                judged[what][slice(*w.phones)] = again[what][slice(*w.phones)]
 
 
 def mix(prob, judged, shift=0.0, weight: float = WEIGHT):

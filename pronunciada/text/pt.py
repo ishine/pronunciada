@@ -164,7 +164,22 @@ _S_FIRST = re.compile("s(?:[bdfgklmnpqtvw]|c[^eiéí])")
 _STOPS = frozenset(("p", "b", "t", "d", "k", "g", "f", "v", "ʃ", "tʃ", "dʒ"))
 
 
+_ACCENTED = re.compile("[áéíóúâêôãõ]")
+
+
+def _hiatus(w: str) -> str:
+    """ainda, sair, raiz, Raul, caiu: a second vowel that is a syllable of its own and is not written with an accent."""
+    if _ACCENTED.search(w) or w.endswith("mail"):
+        return w
+    x = re.sub("(?<=[aeou])i(?=(?:r|l|z|m|n|ns)$)", "í", w)
+    x = re.sub("(?<=[ao])u(?=(?:r|l|z|m|n)$)", "ú", x)
+    x = re.sub("(?<=[aou])i(?=n[dt][aeo]s?$)", "í", x)
+    x = re.sub("(?<=[aou])iu$", "íu", x)
+    return re.sub("(?<=[gq])uí", "ui", x)
+
+
 def rules(w: str, open_vowel: str | None = None) -> list[str]:
+    w = _hiatus(w)
     for q in QU_W:
         if q in w:
             w = w.replace(q, q.replace("qu", "qü").replace("gu", "gü"), 1)

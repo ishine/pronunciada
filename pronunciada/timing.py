@@ -186,12 +186,13 @@ def _said(scorer, wav: np.ndarray, ref, dur: float, warnings: list):
         warnings.append("the text is too long for the audio (the expected sounds cannot all fit)")
         return False, [False] * n_words, aq, read
     tab = F.phone_table(lpa, ref, ev, scorer.native, dur)
-    nh = S._not_heard(lpa, tab, len(ref.phones))
-    if nh and scorer._carriers(wav):
+    silent = len(clip) == 0 or float(np.max(np.abs(clip))) < S.SILENCE_PEAK
+    nh = silent or S._not_heard(lpa, tab, len(ref.phones))
+    if nh and not silent and scorer._carriers(wav):
         lpa0 = scorer._posteriors(wav, {}, use_carriers=False)[0]
         ev0 = score_reference(lpa0, ref)
         nh = S._not_heard(lpa0, F.phone_table(lpa0, ref, ev0, scorer.native, dur), len(ref.phones))
-    if nh and S._clear_speech(wav, own, len(ref.syllables), scorer.lang):
+    if nh and not silent and S._clear_speech(wav, own, len(ref.syllables), scorer.lang):
         nh = False
     if nh:
         warnings.append("none of the text's sounds was heard (noise or silence)")
@@ -205,7 +206,7 @@ def _said(scorer, wav: np.ndarray, ref, dur: float, warnings: list):
     else:
         said = [True] * len(ref.words)
     if len(ref.words) > 1:      # a word laid into the silence that was added, or after the last sound that was heard, was not said
-        over, end = S._over(lpa), lead + len(clip) / SAMPLE_RATE
+        over, end = max(S._over(lpa), S._over(emb.lp) if emb else 0.0), lead + len(clip) / SAMPLE_RATE
         for i, w in enumerate(ref.words):
             at = [(x.start_frame, x.end_frame) for x in ev.slots[w.phones[0]:w.phones[1]] if x.end_frame > x.start_frame]
             if at:

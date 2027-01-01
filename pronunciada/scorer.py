@@ -550,7 +550,8 @@ class Scorer:
         dur = len(wav) / SAMPLE_RATE
         if dur < MIN_AUDIO_S:
             warnings.append(f"audio is very short ({dur:.2f} s)")
-        if len(wav) == 0 or float(np.max(np.abs(wav))) < SILENCE_PEAK:
+        silent = len(wav) == 0 or float(np.max(np.abs(wav))) < SILENCE_PEAK
+        if silent:
             warnings.append("audio is silent")
         aq = None if _audio is None else dict(_audio)
         if self.audio_check and aq is None:
@@ -741,8 +742,9 @@ class Scorer:
                 cache["identity_cls"] = _ID.classes(ref, _ID._cal(self.lang), _ID._head(self.lang))[0]
         cache.update(ref=ref, ev=ev, evs=evs, tab=tab)
         cache.update(lpa=lpa, audio=aq)          # read by pronunciada.coach; no score uses them
-        nh = _rows is None and _not_heard(lpa, tab, len(ref.phones))     # a second listen: heard before
-        if nh and self._carriers(wav):
+        # a second listen: heard before. In digital silence the speech model may make up a vowel, so the sound decides
+        nh = _rows is None and (silent or _not_heard(lpa, tab, len(ref.phones)))
+        if nh and not silent and self._carriers(wav):
             # A short clip heard after carrier speech (issue #10): the model's output is an average over
             # the carriers and flatter than its hearing of the clip alone, which makes the rule fire on
             # words that were said. The decision is taken on the clip alone.
@@ -755,7 +757,7 @@ class Scorer:
             own = Q.check(clip, len(ref.syllables), self.lang)
         else:
             own = aq
-        if nh and _clear_speech(wav, own, len(ref.syllables), self.lang):
+        if nh and not silent and _clear_speech(wav, own, len(ref.syllables), self.lang):
             # The waveform holds clean voiced speech: somebody spoke, so "no speech" is the wrong answer
             # even if the speech model made little of it (it hears some lone syllables poorly: a
             # one-vowel Mandarin syllable such as 五 or 二). The recording is scored as usual.
@@ -827,7 +829,7 @@ class Scorer:
                 mm = extra_counts(ref, ev)
             cache["word_step_in"] = {"s": _JI.evidence(ref, V19), "cls": _JI.classes(ref), "extra": mm}
             timing["word_step"] = (time.perf_counter() - t) * 1e3
-        cache.update(edge=(edge, clip_s) if dur != clip_s else None, over=_over(lpa))
+        cache.update(edge=(edge, clip_s) if dur != clip_s else None, over=max(_over(lpa), _over(emb.lp) if judging else 0.0))      # heard by the model itself or by the adapted one
         from . import mismatch as _MM
 
         if not nh and _short(ref):
@@ -847,6 +849,9 @@ class Scorer:
             if cache["f0"] is None:
                 cache["f0"] = pitch()
             cache["judge"] = judged()
+            other = _J.as_heard(ref, pros) if cache["judge"] is not None else None
+            if other is not None:                # a tone that is accepted too (Taiwan, sandhi): the judge is asked for it
+                _J.better(cache["judge"], _J.judge(emb.lp, emb, pitch(), other, dur, self._judge_threads, plain[0]), ref, other)
             if cache["judge"] is not None and len(ref.words) > 1:    # one word alone: a network with a scale of its own
                 self._judge_grades(cache)
             timing["judge"] = (time.perf_counter() - t) * 1e3
@@ -1229,6 +1234,9 @@ class Scorer:
             spans = [(x.start, x.end) for x in ph if x.end > x.start]
             st = min(a for a, _ in spans) if spans else (ph[0].start if ph else 0.0)
             en = max(b for _, b in spans) if spans else st
+            for x in ph:                         # a sound that was left out has no length; its place is inside the word
+                if spans and x.end <= x.start:
+                    x.start = x.end = min(max(x.start, st), en)
             syls = []
             tone_p, stress_p = [], []
             for si in range(*w.syllables):
@@ -1436,7 +1444,13 @@ class Scorer:
                 # LONE_SCORE_FLOOR + (10 - LONE_SCORE_FLOOR) * prob / 0.5 (results/shortword_lone.md)
                 w0.score = min(w0.score, (LONE_SCORE_FLOOR + (10.0 - LONE_SCORE_FLOOR) * p0 / 0.5) / 10.0)
             sp, scores = _one_word(w0, None if w0.score is None else [10.0 * w0.score], scores)
-        elif jd is not None:
+        elif self.lang != "en" and any(w.score is not None for w in words):
+            # outside English the grade does not read tone and stress: a word that fails for them would keep 0.99
+            half = words if s == 0.5 else self._assemble_padded(c, 0.5).words
+            for w, h in zip(words, half):
+                if w.score is not None and h.prob < 0.5:
+                    w.score = min(w.score, (LONE_SCORE_FLOOR + (10.0 - LONE_SCORE_FLOOR) * h.prob / 0.5) / 10.0)
+        if len(words) > 1 and jd is not None:
             sp = _J.sentence(sp, [x.prob for w in words for x in w.phones],
                              [sy.tone_prob for w in words for sy in w.syllables or []],
                              _J.stricter("tone", self.lang, self.tier))
@@ -1509,8 +1523,8 @@ def _clear_speech(wav, aq, n_syllables: int, lang: str) -> bool:
     treated as before; on real single-word recordings (Common Voice, bench/issue13/short_real.py) the
     rule's false alarms on one-character Mandarin prompts fall from 18 % to 4 %.
     Switch: PRONUNCIADA_NOT_HEARD_WAVEFORM=0 (the rule as it was)."""
-    if os.environ.get("PRONUNCIADA_NOT_HEARD_WAVEFORM", "1") == "0":
-        return False
+    if os.environ.get("PRONUNCIADA_NOT_HEARD_WAVEFORM", "1") == "0" or n_syllables > 1 and lang != "zh":
+        return False                     # made for one vowel said alone; a tune of plain tones is voiced too
     if aq is None:
         from . import quality as Q
 

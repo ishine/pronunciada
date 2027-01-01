@@ -29,6 +29,9 @@ import os
 import re
 
 ALT_GATE = 0.9
+# another reading counts only from this probability on. English: of 103 numbers read by native speakers, each also asked for with one
+# wrong digit, all the readings taken let 21 wrong ones through (15 without them), those of 0.9 and more none
+TAKE_FROM = {"en": 0.9, "ja": 0.9}
 MAX_ALTS = 3
 MAX_WORDS = 4
 
@@ -36,12 +39,13 @@ MAX_WORDS = 4
 # accuracy rule (planted-error audit rows significantly worse), ko the latency budget (mean +4 ms per clip on
 # natural text); they are off, i.e. identical to the round-19 / 1.0.x outputs. Spanish passed both.
 DEFAULTS: dict[str, tuple[str, ...]] = {
-    "en": (),
+    "en": ("numalt",),
     "de": (),
     "es": ("numalt", "es_glide"),
     "fr": ("numalt",),
     "zh": ("numalt",),
     "ko": (),
+    "ja": ("numalt",),
 }
 ENV = {"numalt": "PRONUNCIADA_R20_NUMALT", "de_lexalt": "PRONUNCIADA_R20_DE_LEXALT",
        "es_glide": "PRONUNCIADA_R20_ES_GLIDE", "ko_nins": "PRONUNCIADA_R20_KO_NINS"}
@@ -113,6 +117,10 @@ def number_alternatives(lang: str, text: str) -> list[str]:
 
     n2w = _num2words()
     t = text.strip()
+    if lang == "en" and re.fullmatch(r"\d{1,3}(,\d{3})+", t):
+        t, grouped = t.replace(",", ""), True
+    else:
+        grouped = False
     m = re.fullmatch(r"(\d[\d    ]*)([^\d]*)", t)
     if not m or n2w is None:
         return []
@@ -129,13 +137,19 @@ def number_alternatives(lang: str, text: str) -> list[str]:
             return []                                    # ordinals, units glued to the number: leave as they are
         if lang == "en":
             card = n2w(v, lang="en")
+            if 1000 < v < 10000 and v % 100 == 0 and v % 1000:
+                out.append(n2w(v // 100, lang="en") + " hundred")        # twenty-four hundred
+            if len(digits) == 4 and digits == t and not grouped and (1000 < v < 1100 or 2000 < v < 2100):
+                out.append(n2w(v, lang="en", to="year"))                 # ten forty
+            if digits[0] == "1" and not digits[1:].strip("0") and v > 99:
+                out.append(re.sub("^one ", "a ", card))                  # a thousand
             out += [card, card.replace(" and ", " ")]
             if 100 <= v < 200:
                 out.append(re.sub(r"^one hundred", "a hundred", card))
                 out.append(re.sub(r"^one hundred", "a hundred", card).replace(" and ", " "))
             if 1000 <= v < 2000:
                 out.append(re.sub(r"^one thousand", "a thousand", card))
-            if len(digits) == 4 and 1000 <= v <= 2099:
+            if len(digits) == 4 and not grouped and 1000 <= v <= 2099:
                 out.append(n2w(v, lang="en", to="year"))
         elif lang == "de":
             card = n2w(v, lang="de")
@@ -178,6 +192,31 @@ def _zh_number_alternatives(v: int, digits: str) -> list[str]:
     out = [whole, re.sub("^二(?=[百千])", "两", whole)]
     if len(digits) == 4:
         out.append("".join(_DIG[int(c)] for c in digits))
+    return out
+
+
+_MONTH = "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Aug|Sept?|Oct|Nov|Dec"
+# other usual ways to read a word, by the word as written (and, after a bar, the sign before it)
+OTHER = {"en": {"e.g": ["e, g"], "i.e": ["i, e"], "wwii": ["w. w. two"], "wwi": ["w. w. one"], "mph": ["miles an hour"], "/|h": ["an hour"]},
+         "ja": {"今日": ["こんにち"], "その他": ["そのほか"], "の|他": ["ほか"], "既存": ["きぞん"], "明日": ["あす", "みょうにち"], "私": ["わたくし"],
+                "後": ["のち", "あと"], "昨日": ["さくじつ"], "一昨日": ["いっさくじつ"], "昨夜": ["ゆうべ"], "今朝": ["こんちょう"], "昨年": ["さくねん"],
+                "何で": ["なにで"], "依存": ["いぞん"], "共存": ["きょうぞん"], "早急": ["さっきゅう"], "重複": ["じゅうふく"],
+                "他": ["た"], "家": ["うち"], "良い": ["いい"], "良く": ["よく"], "描く": ["えがく"], "描い": ["えがい"], "皆": ["みな", "みんな"]}}
+# the same for the beginning of a word: 寂しい, 寂しく
+OTHER_START = {"ja": {"寂し": "さみし", "淋し": "さみし"}}
+
+
+def other_readings(lang: str, text: str, before: str = "", after: str = "") -> list[str]:
+    """Other usual readings of a word, as text to be read. before, after: what stands beside it."""
+    table = OTHER.get(lang, {})
+    w = text.lower().rstrip(".")
+    out = [new + text[len(old):] for old, new in OTHER_START.get(lang, {}).items() if text.startswith(old)] + list(table.get(w, ())) + list(table.get(f"{before[-1:]}|{w}", ()))
+    if lang == "en" and re.fullmatch(r"[12]?\d|3[01]", text) and int(text) and (
+            re.search(rf"\b(?:{_MONTH})\.? $", before) or re.match(rf" (?:{_MONTH})\b", after)):       # July 1: first, the first
+        from .text.numbers import num2words
+
+        nth = num2words(int(text), "en", "ordinal").replace("-", " ")
+        out += [nth, "the " + nth]
     return out
 
 
@@ -239,8 +278,10 @@ def _fragments(sc, ref, wi, word_text):
 def text_fragments(g2p, lang, ref, wi, word_text):
     """Candidate readings (one-word References) of word wi from its text with the front-end `g2p`."""
     frags = []
-    if enabled("numalt", lang) and _DIGIT.search(word_text):
-        for alt in number_alternatives(lang, word_text)[:MAX_ALTS + 1]:
+    if enabled("numalt", lang):
+        a, b = ref.words[wi].char_span or (0, 0)
+        more = other_readings(lang, word_text, ref.text[max(0, a - 12):a], ref.text[b:b + 12])
+        for alt in (more + (number_alternatives(lang, word_text) if _DIGIT.search(word_text) else []))[:MAX_ALTS + 1]:
             try:
                 r = g2p(alt)
             except Exception:  # noqa: BLE001
@@ -291,7 +332,7 @@ def _alternatives(sc, res, wav, s):
                 r2 = sc.score(wav, replace_word(ref, wi, f), s, _second=True, _edge=False, _audio=c.get("audio"))
             except Exception:  # noqa: BLE001
                 continue
-            if r2.words[wi].prob > best.prob:
+            if r2.words[wi].prob > best.prob and r2.words[wi].prob >= TAKE_FROM.get(sc.lang, 0.0):
                 best, read[wi] = r2.words[wi], r2._pronunciada  # noqa: SLF001
         if wi in read:
             # word-level values only: the sounds, syllables and times keep the first pass (the canonical

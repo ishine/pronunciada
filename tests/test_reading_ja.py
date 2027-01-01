@@ -51,6 +51,8 @@ def test_kana_path_equals_dictionary_path_on_its_own_reading(text):
     g = get_g2p("ja")
     a = phones_for(text, "ja")
     b = phones_from_kana(_reading(g, text), text, devoicing="marks")
+    for w in a["words"]:                # another reading (今日: konnichi) comes from the written word, which kana does not give
+        w["alternatives"] = []
     assert a["words"] == b["words"]
     assert a["text"] == b["text"]
 

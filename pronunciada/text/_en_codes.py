@@ -14,6 +14,8 @@ SITE = re.compile(r"(?<![\w.@])(?:www\.[\w-]+(?:\.[\w-]+)*|[\w-]+(?:\.[\w-]+)*\.
 SPELLED = {"edu": "e. d. u.", "io": "i. o.", "uk": "u. k.", "tv": "t. v.", "www": "w. w. w."}
 MONTHS = {"jan": "january", "feb": "february", "mar": "march", "apr": "april", "aug": "august", "sep": "september", "sept": "september", "oct": "october",
           "nov": "november", "dec": "december"}
+SQUARE_WORDS = {"mi": "miles", "ft": "feet", "in": "inches", "yd": "yards", "km": "kilometers", "m": "meters", "cm": "centimeters", "mm": "millimeters"}
+WARS = {"WWI": "world war one", "WWII": "world war two", "WW1": "world war one", "WW2": "world war two"}
 SQUARE = {"km": "square kilometers", "cm": "square centimeters", "mm": "square millimeters"}
 
 
@@ -31,7 +33,13 @@ def codes(toks, text: str, out: dict) -> None:
         nxt = toks[i + 1] if i + 1 < size else None
         beside = nxt is not None and nxt.span[0] == b
         if t.kind == "word":
-            if t.text == "US" and any(c.islower() for c in text):                                  # the US, not "us"
+            if t.text in WARS:
+                out[i] = ("say", WARS[t.text])
+            elif t.text.lower().rstrip(".") == "sq" and nxt and nxt.text.lower().rstrip(".") in SQUARE_WORDS and i and toks[i - 1].kind == "num":      # 5 sq mi
+                out[i], out[i + 1] = ("say", "square"), ("say", SQUARE_WORDS[nxt.text.lower().rstrip(".")])
+            elif t.text == "AT" and text[b:b + 2] == "&T" and not text[b + 2:b + 3].isalpha() and i + 2 < size:
+                out[i], out[i + 1], out[i + 2] = ("say", "a. t."), ("say", "and"), ("say", "t.")
+            elif t.text == "US" and any(c.islower() for c in text):                                  # the US, not "us"
                 out[i] = ("say", "u. s.")
             elif t.text == "A" and re.match(r"-?\d|\([A-Z]\d", text[b:]):                             # A4, not "A 4-year-old"
                 out[i] = ("say", "a.")

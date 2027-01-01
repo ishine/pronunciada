@@ -385,6 +385,13 @@ class German(EuG2P):
                 p.add_alt(p.ipa[:-1], C.P_COMMON)      # unstressed tense vowels: short
             if p.ipa == "z":
                 p.add_alt("s", C.P_COMMON)              # southern voiceless s
+            if p.ipa == "ɛː":                           # ä: many speakers say Käse, nächste with an e or a short ä
+                p.add_alt("eː", C.P_COMMON)
+                p.add_alt("ɛ", C.P_COMMON)
+            elif p.ipa == "ɛːɐ":
+                p.add_alt("eːɐ", C.P_COMMON)
+            if k == n - 1 and p.ipa in ("k", "ç", "g") and k and ph[k - 1].ipa == "ɪ" and len(items) == 1 and items[0].endswith("ig"):
+                p.add_alt("k" if p.ipa == "ç" else "ç", C.P_COMMON)        # wichtig, König: both are standard somewhere
             alt = {"ai": "aɪ", "au": "aʊ", "ɑː": "aː", "ç": "x"}.get(p.ipa)
             if alt:
                 p.add_alt(alt, C.P_COMMON)

@@ -100,7 +100,7 @@ class English(EuG2P):
     lex_name = "en"
     decimal_comma = False
     thousand_space = False
-    ordinals = r"st|nd|rd|th|s|'s|(?<=\d\d0)S"
+    ordinals = r"st|nd|rd|th|s|['’]s|(?<=\d\d0)S"
     num_lang = "en"
     months = tuple("january february march april may june july august september october november december".split())
     letters = LETTERS
@@ -127,6 +127,9 @@ class English(EuG2P):
     own = {"miz": "m ɪ1 z", "shoulda": "ʃ ʊ1 d ə", "coulda": "k ʊ1 d ə", "woulda": "w ʊ1 d ə", "outta": "aʊ1 t ə", "uber": "u1 b ə˞",
            "emoji": "ɪ0 m oʊ1 dʒ i0", "emojis": "ɪ0 m oʊ1 dʒ i0 z", "chatgpt": "tʃ æ2 t dʒ i2 p i2 t i1", "segue": "s ɛ1 g w eɪ2",
            "déjà": "d eɪ2 ʒ ɑ1", "fajita": "f ə h i1 t ə", "fajitas": "f ə h i1 t ə z",
+           "gps": "dʒ i1 p i2 ɛ1 s", "gdp": "dʒ i2 d i2 p i1", "cgi": "s i2 dʒ i2 aɪ1", "mgm": "ɛ2 m dʒ i2 ɛ1 m", "ngo": "ɛ2 n dʒ i2 oʊ1",
+           "ngos": "ɛ2 n dʒ i2 oʊ1 z", "eeg": "i2 i2 dʒ i1", "atms": "eɪ2 t i2 ɛ1 m z", "apis": "eɪ2 p i2 aɪ1 z", "ct": "s i2 t i1",
+           "sos": "ɛ2 s oʊ2 ɛ1 s", "barça": "b ɑ1 ɹ s ə", "three-dimensional": "θ ɹ i2 d ɪ m ɛ1 n ʃ ə n ə l", "endurance": "ɛ0 n d ʊ1 ɹ ə n s",
            "covid": "k oʊ1 v ɪ2 d", "résumé": "ɹ ɛ1 z ə0 m eɪ2"}
     abbrev_num = frozenset({"no"})
     after_km = {"h": "per hour"}

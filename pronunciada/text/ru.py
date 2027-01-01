@@ -262,6 +262,14 @@ EXTRA_STRESS = True
 STRESS_FIX = os.environ.get("PRONUNCIADA_RU_STRESS_FIX", "1") != "0"     # 0 = off, for A/B runs
 
 
+# Everyday words printed without the dots that have no other reading (звезды, черт, берег and the like have one and are not here)
+YO_WORDS = {w.replace("ё", "е"): w for w in (
+    "её ещё идёт пойдёт самолёт самолёта самолёты самолётов неё моё твоё своё живёт растёт полёт полёта полёты ребёнок чёрный чёрные чёрная зовёт счёт актёр "
+    "пришёл нашёл пошёл ушёл дошёл шёл прошёл произошёл определённый определённые определённого ведёт ведётся придёт придётся найдёт даёт берёт берётся "
+    "остаётся несёт расчёт надёжный тяжёлый тяжёлые зелёный зелёные жёлтый подъём объём объёма приём приёма партнёр режиссёр произведён серьёзный серьёзные "
+    "серьёзно поймёт поёт вперёд твёрдый лёгкий учёт отчёт тёплый тёмный").split()}
+
+
 def vowel_keys(word: str, stressed: int | None) -> list[tuple[str, str, str]]:
     """One (letter, position, context) per vowel letter of a Cyrillic word.
     position: S stressed, P1 first pretonic, P2 earlier pretonic, T post-tonic non-final,
@@ -498,6 +506,9 @@ class Russian(EuG2P):
             said = rules(main, 0, True) if alone else (self.lookup(main) or [self.oov(main)])[0]
             self._src[w] = "mono" if alone else self._src[main]
             return [rules("кое", -1, True) + said if m[4] else said + rules(m[3], -1, True)]
+        if marked is None and w2 in YO_WORDS:
+            self._src[w], self._resp[w] = "yo", YO_WORDS[w2]
+            return [rules(YO_WORDS[w2], [c for c in YO_WORDS[w2] if c in VOWELS].index("ё"), True)]
         v = self.stress.get(w2)
         v = EXC_WORD.get(w2, v)
         self._src[w] = "lex" if v is not None else "stem"
@@ -687,7 +698,13 @@ class Russian(EuG2P):
         keys = vowel_keys(word, st[0] if st else None)
         if len(keys) == len(nuc) == len(w.syls):
             for p, key in zip(nuc, keys):
+                if key[0] == "ё":                       # the table's ɛ came from an older speech model; ё is an o
+                    p.ipa, p.alts = "o", [("ʌ", C.P_COMMON), ("ɔ", C.P_COMMON)]
+                    continue
                 self._set_target(p, key)
+                if key[:2] == ("е", "S") and any(word[:i] + "ё" + word[i + 1:] in self.stress for i, c in enumerate(word) if c == "е"
+                                                 and sum(x in VOWELS for x in word[:i]) == st[0]):
+                    p.add_alt("o", C.P_COMMON)          # все, берет: printed without the dots it may be ё
         n = len(w.phones)
         for k, o in origin.items():
             nx = w.phones[k + 1] if k + 1 < n else None
@@ -707,12 +724,17 @@ class Russian(EuG2P):
                 last.add_alt(VOICED_PAIR[lb] + soft, C.P_MED)
             # one-consonant prepositions take the voicing of the next word
             it = w.info.get("items")
+            if it and len(it) == 1 and it[0] in ("над", "под", "без", "из", "об", "перед", "через") and not self._stop_between(w, nx):
+                voiced = VOICELESS_PAIR.get(lb, lb)             # под домом, над водой, из Африки: [d], [d], [z]; под столом [t]
+                if fb not in VOICELESS_PAIR and fb not in ("x", "ts", "ʈʂ", "ʂʲ", "tɕ", "ɕː") and voiced != lb:
+                    last.ipa, last.alts = voiced + soft, [(a, p) for a, p in last.alts if a != voiced + soft]
+                    last.add_alt(lb + soft, C.P_MED)
             if it in (["в"], ["к"], ["с"]) and len(w.phones) == 1:
                 voiced = {"в": "v", "к": "g", "с": "z"}[it[0]]
                 voiceless = {"в": "f", "к": "k", "с": "s"}[it[0]]
                 if fb in VOICELESS_PAIR or fb in ("x", "ts", "ʈʂ", "ʂʲ", "tɕ", "ɕː", "dz") and fb != "dz":
                     can = voiceless
-                elif fb in VOICED_PAIR or fb == "dz":
+                elif fb in VOICED_PAIR and (fb != "v" or it[0] == "в") or fb == "dz":       # с вами: [s], a v does not voice
                     can = voiced if it[0] != "в" else "v"
                 else:
                     can = {"в": "v", "к": "k", "с": "s"}[it[0]]

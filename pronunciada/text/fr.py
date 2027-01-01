@@ -129,6 +129,16 @@ class French(CodeG2P):
                 a, b = toks[i - 1].span[0], t.span[1]
                 toks[i - 1] = C.Tok(text[a:b], (a, b), "num")
                 out[i - 1], out[i] = ("say", "seconde"), ("drop", "")
+            elif t.text == "00" and prev == "h" and i > 1 and toks[i - 2].kind == "num":                       # 8 h 00: huit heures
+                out[i] = ("drop", "")
+            elif t.kind == "word" and t.text.endswith("ent") and len(t.text) > 5 and t.text.islower() and i not in out:      # ils twittent
+                k = i - 1
+                while k > max(0, i - 4) and self.normalise_word(toks[k].text) in ("se", "ne", "les", "le", "la", "lui", "leur", "nous", "vous", "me", "te", "y", "en"):
+                    k -= 1
+                w = self.normalise_word(t.text)
+                tail = w.partition("'")[2] if w.partition("'")[0] in ELIDED else w
+                if k >= 0 and toks[k].text.lower() in ("ils", "elles", "qui") and tail not in self.lex and not self.lookup(tail):
+                    out[i] = ("say", w[:-2])
         return out
 
     def nth(self, value):

@@ -156,7 +156,12 @@ _ZHU = {"著名", "著作", "显著", "著称", "著述", "卓著", "土著", "�
 
 # Words that the phrase table reads wrongly or that must not be split greedily.
 _WORDS = {w: r.split() for w, r in (x.split("=") for x in """
-不得不=bu4 de2 bu4|不得了=bu4 de2 liao3|不得已=bu4 de2 yi3|数不清=shu3 bu5 qing1|数一数二=shu3 yi1 shu3 er4|还给=huan2 gei3|还清=huan2 qing1
+不得不=bu4 de2 bu4|所得税=suo3 de2 shui4|个人所得税=ge4 ren2 suo3 de2 shui4|情非得已=qing2 fei1 de2 yi3|不得了=bu4 de2 liao3|不得已=bu4 de2 yi3|肚子=du4 zi5|肚子疼=du4 zi5 teng2|大夫=dai4 fu5|多长=duo1 chang2|最长=zui4 chang2|全长=quan2 chang2|体长=ti3 chang2|长达=chang2 da2
+长距离=chang2 ju4 li2|长效=chang2 xiao4|长三角=chang2 san1 jiao3|长条形=chang2 tiao2 xing2|长治市=chang2 zhi4 shi4|染发=ran3 fa4|美发=mei3 fa4
+美发店=mei3 fa4 dian4|问卷=wen4 juan4|问卷调查=wen4 juan4 diao4 cha2|主题曲=zhu3 ti2 qu3|恋曲=lian4 qu3|一曲=yi1 qu3|进行曲=jin4 xing2 qu3
+投行=tou2 hang2|支行=zhi1 hang2|联行=lian2 hang2|登场=deng1 chang3|一场=yi1 chang3|处在=chu3 zai4|身处=shen1 chu3|着实=zhuo2 shi2|身着=shen1 zhuo2
+电子邮件=dian4 zi3 you2 jian4|接种=jie1 zhong4|弹奏=tan2 zou4|弹唱=tan2 chang4|上调=shang4 tiao2|下调=xia4 tiao2|空房=kong1 fang2
+数不清=shu3 bu5 qing1|数一数二=shu3 yi1 shu3 er4|还给=huan2 gei3|还清=huan2 qing1
 满头大汗=man3 tou2 da4 han4|大汗淋漓=da4 han4 lin2 li2|大汗=da4 han4|大都市=da4 du1 shi4|都市=du1 shi4|都市人=du1 shi4 ren2
 很长=hen3 chang2|长时间=chang2 shi2 jian1|较长=jiao4 chang2|长文=chang2 wen2|视为=shi4 wei2|仅为=jin3 wei2|最为=zui4 wei2|名为=ming2 wei2
 变为=bian4 wei2|称之为=cheng1 zhi1 wei2|更为=geng4 wei2|以此为荣=yi3 ci3 wei2 rong2|为荣=wei2 rong2|白头发=bai2 tou2 fa4|照片=zhao4 pian4
@@ -182,7 +187,7 @@ _WORDS = {w: r.split() for w, r in (x.split("=") for x in """
 朝鲜半岛=chao2 xian3 ban4 dao3|朝鲜战争=chao2 xian3 zhan4 zheng1|朝鲜语=chao2 xian3 yu3|朝鲜王朝=chao2 xian3 wang2 chao2
 葛根=ge2 gen1|葛布=ge2 bu4|葛城=ge2 cheng2|僧伽=seng1 qie2|僧伽罗=seng1 qie2 luo2|甸=dian4|似=si4|佛=fo2|勒=le4|帖=tie3|尽=jin4|葛=ge3|伽=jia1|茄=qie2|泊=bo2|萎=wei3|椎=zhui1|脊=ji3|肋=lei4|囤=tun2|龈=yin2|耶=ye1|靓=liang4""".replace("\n", "|").split("|") if x)}
 _ONE_OF = frozenset("一二两三四五六七八九十百千万几半每这那哪整单多少")
-_AGAIN = frozenset("写做来启建试装考选买拍画学读打新复申返演组排印播映逢")
+_AGAIN = frozenset("写做来启建试装考选买拍画学读打新复申返演组排印播映逢燃塑回振蹈覆温拾现归")
 _GET = frozenset("彼得 乍得 塞得 圣彼得 亚得 哈得 汉得 免得了 取得 获得 赢得 难得 心得 博得 求得 夺得 应得 只得 不得 自得 贪得 摘得 荣获得 赚得 "
                  "喜得 购得 习得".split())                  # 得 is dé here
 _FOR = frozenset("能 能够 必须 专 专门 曾 曾经 可 可以 会 要 将 来 并 并且 还 而 是 就 特 特地 都 也 又 去 想 愿 愿意 只 一直 正在 在 主要".split())
@@ -454,7 +459,7 @@ class ZhG2P(G2P):
                 break
         if not syls:
             return []
-        self._context(syls)
+        self._context(syls, text)
         self._tones(syls)
         return self._build(syls, wl, text, trad)
 
@@ -468,11 +473,11 @@ class ZhG2P(G2P):
             return True
         return x in "了钱书债账帐贷给清款"
 
-    def _context(self, S: list[dict]) -> None:
+    def _context(self, S: list[dict], text: str) -> None:
         """Characters with several readings that the words around them decide."""
         for i, s in enumerate(S):
             c, w = s["ch"], s["word"]
-            if c not in "得地率藏勒什塞长教朝为只还重数干行弹中种":
+            if c not in "得地率藏勒什塞长教朝为只还重数干行弹中种都调传片道":
                 continue
             p, x = S[i - 1]["ch"] if i else "", S[i + 1]["ch"] if i + 1 < len(S) else ""
             r = None
@@ -482,8 +487,8 @@ class ZhG2P(G2P):
                         r = ("de", 5)                              # 跑得快
                     elif x and x not in "了到出奖胜救分第知以益病":
                         r = ("dei", 3)                             # 你得去
-                elif s["wl"] == 2 and s["ci"] == 1 and w not in _GET and s["base"] == "de":
-                    r = ("de", 5)                                  # 变得
+                elif s["wl"] == 2 and s["ci"] == 1 and s["base"] == "de":
+                    r = ("de", 2 if w in _GET or p in "所愿" else 5)            # 获得, 变得
             elif c == "地" and s["base"] == "di" and s["wl"] > 2 and s["ci"] == s["wl"] - 1 and w[-2] == w[-3]:
                 r = ("de", 5)                                      # 轻轻地
             elif c == "地" and s["base"] == "di" and p and x and (s["wl"] == 1 or w in ("多地", "地说", "更多地")):
@@ -492,8 +497,14 @@ class ZhG2P(G2P):
                     r = ("de", 5)                                  # 高兴地说
             elif c == "率" and s["wl"] == 1 and i and x and x not in "为是达高低较约超和与的最在也不及等降上下仅只可会将比有过已就都又还以偏很近变提":
                 r = ("shuai", 4)                                   # 率军
+            elif c == "为" and s["wl"] == 1 and p and p in "设降列视称改变成化升转":
+                r = ("wei", 2)                                     # 设为二
+            elif c == "传" and (s["wl"] >= 3 and s["ci"] == s["wl"] - 1 and p not in tuple("宣流祖相遗家失嫡谣盛铭口") or w in ("后传", "前传", "正传", "别传", "小传", "列传")):
+                r = ("zhuan", 4)                                   # 群侠传
+            elif c == "片" and s["tone"] == 4 and s["ci"] == s["wl"] - 1 and p and p in "照相影唱匪画事" or c == "道" and p == "报":
+                s["alts"].append(1 if c == "片" else 3)            # said so by many speakers
             elif c == "为" and s["wl"] == 1:
-                rest = "".join(y["ch"] for y in S[i + 1:i + 22])
+                rest = self.to_simplified(re.split("[，。！？；\n]", text[s["span"][1]:s["span"][1] + 30])[0])         # over the dot of a name
                 if x and x in "你我他她它您谁了何什此":                # 为你
                     r = ("wei", 4)
                 elif not i or S[i - 1]["word"] in _FOR or _GIVE.search(rest):
@@ -501,14 +512,24 @@ class ZhG2P(G2P):
                     r = ("wei", 4)
                 else:
                     r = ("wei", 2)                                 # 年代为清代
+            elif c == "为" and s["ci"] == s["wl"] - 1 and not w.endswith("因为") and w not in ("只为", "专为", "特为", "不为", "正为", "皆为"):
+                r = ("wei", 2)                                     # 设为, 列为, 华为
+            elif c == "都" and p == "之":
+                r = ("du", 1)                                      # 音乐之都
+            elif c == "调" and s["ci"] == 0 and x and (x != "到" or any(y["ch"] in "把将音量温度声亮" for y in S[max(0, i - 8):i])) and x in "到至大小高低成整为慢快亮暗强弱响轻":
+                r = ("tiao", 2)
+            elif c == "教" and s["ci"] == 1 and s["wl"] == 2 and p in "我你他她谁":
+                r = ("jiao", 1)
             elif c == "藏" and s["wl"] == 1 and x and x in "汉族区文语医历民地北南东獒香羌":
                 r = ("zang", 4)                                    # 藏汉语
             elif c == "勒" and x not in tuple("紧死住脖索令"):
                 r = ("le", 4)                                      # 加勒比
             elif c == "什" and x not in ("么", "麼"):
                 r = ("shi", 2)                                     # 布什
-            elif c == "塞" and s["wl"] > 1 and (x and x in "尔罗浦纳内舌" or w in ("巴塞罗那", "巴塞尔")):
+            elif c == "塞" and s["wl"] > 1 and (x and x in "尔罗浦纳内舌拉维瓦班德隆万琉格俄" or p and p in "埃" or w in ("巴塞罗那", "巴塞尔")):
                 r = ("sai", 4)
+            elif c == "长" and s["wl"] > 1 and s["ci"] == s["wl"] - 1 and p in "谊腿幽细狭漫修":
+                r = ("chang", 2)
             elif c == "长" and s["wl"] == 1:
                 grow = x and x in "着出了得大满成高" and not (x == "了" and i and S[i - 1]["wl"] > 1)
                 r = ("zhang", 3) if grow or p and p in "队部校院局厅科班组船馆厂社团连排村镇乡县区州" else ("chang", 2)
@@ -527,6 +548,8 @@ class ZhG2P(G2P):
             elif c == "数" and (s["wl"] == 1 and x and x in "完着钱星一了" and (not p or p in "你我他她它们来再请去要能会不先也一在" or x in "完着钱星")
                                 or x == "到" and p not in tuple("人次总分岁系指函参整小多少点度个")):
                 r = ("shu", 3)                                     # 数到十, 数一数
+            elif w == "接种" and c == "种":
+                s["alts"].append(3)                                # many say zhǒng
             elif c == "种" and s["tone"] == 3 and x and x in "花树地菜瓜田豆草粮果茶棉稻麦" and not (p and p in _ONE_OF | frozenset("各某品此同")):
                 r = ("zhong", 4)                                   # 种花; but 这种花
             elif c == "干" and s["base"] == "gan" and p and (p in "晒擦吹烘晾烤弄拧很太" or p == "喝" and not x):
@@ -536,7 +559,7 @@ class ZhG2P(G2P):
                 r = ("hang", 2)                                    # 第三行, 一行字
             elif c == "弹" and x and x in "吉钢琴奏唱古贝吹跳":
                 r = ("tan", 2)
-            elif c == "中" and x and (x in "彩奖标毒弹枪暑邪" or x == "大" and i + 2 < len(S) and S[i + 2]["ch"] == "奖"):
+            elif c == "中" and s["ci"] == s["wl"] - 1 and p and p in "选击命猜射" and s["wl"] < 3 or c == "中" and x and (x in "彩奖标毒弹枪暑邪" or x == "大" and i + 2 < len(S) and S[i + 2]["ch"] == "奖"):
                 r = ("zhong", 4)                                   # 中奖, 中彩票
             if r:
                 s["base"], s["lex"], s["tone"] = r[0], r[1], r[1]
@@ -549,6 +572,10 @@ class ZhG2P(G2P):
                 cb, ct = self.citation(s["ch"])
                 if cb == s["base"] and ct != 5:
                     s["lex"] = ct
+        for s in S:                       # 子 inside a longer word is not the ending: 电子商务, 子公司
+            if (s["ch"] == "子" and s["base"] == "zi" and s["wl"] > 1 and s["word"] not in self.neutral and s["word"] not in _WORDS
+                    and (s["ci"] == 0 or s["ci"] < s["wl"] - 1 and s["word"][s["ci"] - 1] in _ZI_FULL or s["word"] == "之子")):
+                s["lex"] = s["tone"] = 3
         # neutral tone (surface)
         n = len(S)
         for i, s in enumerate(S):
@@ -595,6 +622,20 @@ class ZhG2P(G2P):
                 s["neutral"] = True
         yibu_sandhi(S)
         freq = self._freq
+        for i, s in enumerate(S[:-1]):    # 这一, 同一: a determiner, not a number
+            if s["ch"] == "一" and s["wl"] == 2 and s["ci"] == 1 and s["word"][0] in "这那同某每另任哪上下":
+                y = S[i + 1]
+                s["tone"] = 2 if (y["lex"] if y["tone"] == 5 else y["tone"]) == 4 else 4
+        for s in S:                       # a word with a light last syllable inside a longer one: 男朋友, 爸爸妈妈
+            w, ci = s["word"], s["ci"]
+            if s["wl"] < 3 or w in self.neutral or s["tone"] == 5:
+                continue
+            for k in (2, 3):
+                a = ci + 1 - k
+                u = w[a:ci + 1] if a >= 0 else ""
+                if len(u) == k < len(w) and u in self.neutral and self.neutral[u] is None \
+                        and all(len(q) == 1 or freq.get(q, 0) or q in self.neutral for q in (w[:a], w[ci + 1:]) if q):
+                    s["alts"].append(5)
 
         def split3(seg):                                   # A+BC (小老虎) when BC is the likelier word
             w = "".join(x["ch"] for x in seg)

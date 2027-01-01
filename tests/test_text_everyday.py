@@ -120,3 +120,116 @@ def test_french():
     assert word("fr", "Il est petit. Elle est là.", 2) == "pəti" and word("fr", "un petit enfant", 1) == "pətit"
     assert word("fr", "Bon anniversaire", 0).endswith("n") and word("fr", "Les yeux", 0).endswith("z")
     assert word("fr", "deux éditions", 1).endswith("sjɔ̃")
+
+
+@pytest.mark.parametrize("text, k, other", [
+    ("the 1970’s", 1, "1970s"), ("WWII ended", 0, "world war two"), ("5 sq mi", 1, "square"), ("10 sq km", 2, "kilometers"),
+    ("Ms. Smith", 0, "miz")])
+def test_english_short_forms(text, k, other):
+    assert word("en", text, k) == "".join(said("en", other))
+
+
+@pytest.mark.parametrize("name, sounds", [("GPS", "dʒipiɛs"), ("GDP", "dʒidipi"), ("NGO", "ɛndʒioʊ"), ("SOS", "ɛsoʊɛs"), ("AT&T", "eɪti"), ("ATMs", "eɪtiɛmz"),
+                                          ("coulda", "kʊdə"), ("ChatGPT", "tʃætdʒipiti")])
+def test_english_names(name, sounds):
+    assert word("en", name, 0) == sounds
+
+
+def readings(text, k):
+    from pronunciada import r20
+
+    g = get_g2p("en")
+    r = g(text)
+    return ["".join(p.ipa for p in f.phones) for f in r20.text_fragments(g, "en", r, k, r.words[k].text)]
+
+
+@pytest.mark.parametrize("text, k, other", [
+    ("July 1", 1, "first"), ("July 1", 1, "the first"), ("on 5 August", 1, "fifth"), ("in 2013", 1, "two thousand thirteen"), ("in 1040", 1, "ten forty"),
+    ("1,000 people", 0, "a thousand"), ("2,400 people", 0, "twenty-four hundred"), ("e.g. this", 0, "e, g"), ("50 km/h", 2, "an hour"), ("30 mph", 1, "miles an hour")])
+def test_other_usual_readings(text, k, other):
+    assert "".join(said("en", other)) in readings(text, k)
+
+
+def test_no_other_reading_where_there_is_none():
+    assert readings("3 cats", 0) == [] and readings("the cat", 1) == [] and readings("1,040 people", 0) == ["".join(said("en", "one thousand forty")), *readings("1,040 people", 0)[1:]]
+
+
+def test_russian_prepositions():
+    assert word("ru", "с вами", 0) == "s" and word("ru", "к врачу", 0) == "k" and word("ru", "с другом", 0) == "z"
+    assert word("ru", "под домом", 0).endswith("d") and word("ru", "под столом", 0).endswith("t") and word("ru", "из Африки", 0).endswith("z")
+
+
+@pytest.mark.parametrize("text, want", [
+    ("我肚子疼", "肚4"), ("大夫来了", "大4 夫5"), ("这条河全长五公里", "长2"), ("他调到北京", "调4"), ("把声音调到最大", "调2"), ("把音量调大", "调2"), ("音乐之都", "都1"), ("他们都来", "都1"),
+    ("设为首页", "为2"), ("因为下雨", "为4"), ("电子邮件", "子3"), ("孩子", "子5"), ("他夺得冠军", "得2"), ("个人所得税", "得2"), ("跑得快", "得5"),
+    ("他选中了", "中4"), ("群侠传", "传4"), ("法制宣传", "传2"), ("这一次", "一2"), ("同一天", "一4"), ("埃塞俄比亚", "塞4")])
+def test_mandarin_words_that_hand_written_pinyin_reads_so(text, want):
+    assert all(x in tones(text) for x in want.split())
+
+
+def test_mandarin_wei_over_the_dot_of_a_name():
+    assert "为4" in tones("人们为杰夫·韦斯举行葬礼")
+
+
+def test_mandarin_light_syllable_inside_a_longer_word():
+    r = get_g2p("zh")("男朋友")
+    assert 5 in (r.syllables[2].tone, *r.syllables[2].tone_alts)
+
+
+@pytest.mark.parametrize("text, reading", [("8分です", "happun"), ("八分です", "happun"), ("何曜日ですか", "naŋjoːbi"), ("前下院議長", "zeŋ"), ("氷上競技", "hjoːdʒoː"),
+                                           ("8本", "happoŋ"), ("8月", "hatʃi"), ("8人", "hatʃi")])
+def test_japanese_counters_and_titles(text, reading):
+    assert "".join(said("ja", text)).startswith(reading)
+
+
+@pytest.mark.parametrize("text, k, other", [("今日の世界", 0, "こんにち"), ("寂しくなる", 0, "さみしく"), ("その他の人", 0, "そのほか"), ("既存の", 0, "きぞん"), ("明日は", 0, "あす")])
+def test_japanese_words_with_two_readings(text, k, other):
+    from pronunciada import r20
+
+    g = get_g2p("ja")
+    r = g(text)
+    assert "".join(said("ja", other)) in ["".join(p.ipa for p in f.phones) for f in r20.text_fragments(g, "ja", r, k, r.words[k].text)]
+
+
+@pytest.mark.parametrize("dotted, plain", [("ещё", "еще"), ("самолёт", "самолет"), ("её", "ее"), ("ребёнок", "ребенок"), ("идёт", "идет")])
+def test_russian_yo_is_an_o_with_and_without_the_dots(dotted, plain):
+    for w in (dotted, plain):
+        r = get_g2p("ru")(w)
+        v = next(p for s in r.syllables if s.stress == 1 for p in r.phones[s.phones[0]:s.phones[1]] if p.is_nucleus)
+        assert v.ipa == "o" and "ɛ" not in [a for a, _ in v.alts]
+
+
+def test_russian_word_that_may_be_yo_accepts_both():
+    for w, both in (("все", True), ("небо", True), ("место", False), ("дело", False)):
+        r = get_g2p("ru")(w)
+        v = next(p for s in r.syllables for p in r.phones[s.phones[0]:s.phones[1]] if p.is_nucleus)
+        assert v.ipa != "o" and ("o" in [a for a, _ in v.alts]) == both
+
+
+@pytest.mark.parametrize("name, syllables", [("sair", 2), ("caiu", 2), ("raiz", 2), ("ainda", 3), ("juiz", 2), ("construindo", 4),
+                                             ("pai", 1), ("mais", 1), ("seguiu", 2), ("Joaquim", 3), ("muito", 2), ("quem", 1)])
+def test_portuguese_hiatus(name, syllables):
+    assert len(get_g2p("pt")(name).syllables) == syllables
+
+
+def test_french_hours_and_unknown_verbs():
+    assert word("fr", "à 8 h 00", 2) == "œʁ" and len(get_g2p("fr")("à 8 h 00").words) == 3
+    assert word("fr", "ils twittent", 1) == "twit" and word("fr", "ils se twittent", 2) == "twit"
+    assert word("fr", "le client", 1).endswith("ɑ̃") and word("fr", "un twittent", 1).endswith("ɑ̃")
+
+
+def test_german_umlaut_and_final_ig():
+    for name, sound, other in (("Käse", "ɛː", "eː"), ("nächste", "ɛː", "ɛ"), ("wichtig", "k", "ç"), ("König", "k", "ç")):
+        p = [p for p in get_g2p("de")(name).phones if p.ipa == sound][-1]
+        assert other in [a for a, _ in p.alts]
+
+
+def test_every_sound_of_the_table_can_be_an_alternative():
+    from pronunciada.text import _eu_common as C
+    from pronunciada.text.ipa import token_ids
+
+    for sound in token_ids():
+        if C.is_valid(sound) and sound != "a":
+            p = C.P("a")
+            p.add_alt(sound, -1.0)
+            assert len(p.alts) == 1, sound
