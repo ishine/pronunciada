@@ -49,7 +49,7 @@ zingar nascit vendit crescit rinascit perdit svizzer paol zoppic zuccher zufol
 NOT = frozenset("""divano invano silvano capitano mondano umano romano anziano cristiano italiano lontano generi_ generale
 africano messicano padovano mantovano cubano persiano siciliano veneziano indiano bresciano pisano vaticano
 abbandono perdono suono tuono dono condono frastuono buono trono tono patrono colono corono
-graziano gabbiano murano avellano campano legnano parabolano tendone bandone litigi legami richiami ricami salami pigiami sciami scialo""".split())
+graziano gabbiano murano avellano campano legnano parabolano tendone bandone litigi legami richiami ricami salami pigiami sciami scialo chiami curatela dettami cerami fondami""".split())
 # infinitives stressed on -ere, and other words in -ere stressed there
 _ERE = re.compile("(?:[tv]enere|edere|sedere|cadere|sapere|volere|potere|dovere|manere|valere|piacere|iere|avere|acere|emere|[^l]lere|parere|suadere|[^i]sfere|godere)$")
 ERE = frozenset("severe sincere intere austere bufere galere primavere pantere chimere megere cratere ingegnere vere pere sere cere mere mestiere".split())
@@ -61,8 +61,8 @@ _TAIL = re.compile("h?[aeio]$")
 _LINKED = re.compile("^(.{2,}er)(?:si|mi|ti|ci|vi|ne|lo|la|li|le)$")
 
 
-_ORDER = re.compile("^(.{2,}a)(?:mi|lo|((?:me|te|ce|ve|glie|se)(?:lo|la|li|le|ne)))$")
-_ORDERS = frozenset("siediti siedimi dimmelo dimmela dammelo dammela dammeli dammele fammelo fammela diglielo daglielo sentimi senti_ credimi prendilo prendila mettilo mettila "
+_ORDER = re.compile("^(.{3,}a)(?:mi|lo|te(?:lo|la|li|le|ne)|((?:me|ce|ve|glie|se)(?:lo|la|li|le|ne)))$")
+_ORDERS = frozenset("siediti siedimi amami dimmelo dimmela dammelo dammela dammeli dammele fammelo fammela diglielo daglielo sentimi senti_ credimi prendilo prendila mettilo mettila "
                     "chiamami ascoltami aspettami scusami aiutami lasciami guardami accomodati".split())
 
 
@@ -90,7 +90,7 @@ def from_end(w: str, known: Callable[[str], bool]) -> int | None:
             and not (w.endswith("iono") and not re.search("(?:ai|oi|cci|gli|pi)ono$", w)):               # prendono, finiscono; ragiono, appassiono
         return 2
     m = _ORDER.match(w)
-    if m and known(m[1] + "re"):                          # scusami, aspettalo, mangiatelo
+    if m and known(m[1] + "re") and not known(w[:-1] + "are"):            # scusami, mangiatelo; segnalo is of segnalare
         return 3 if m[2] else 2
     if w in _ORDERS:
         return 2

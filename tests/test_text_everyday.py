@@ -427,7 +427,7 @@ def test_rules_that_were_too_broad(lang, text, other):
     assert "".join(said(lang, text)) == "".join(said(lang, other))
 
 
-@pytest.mark.parametrize("word, syllable", [("capito", 1), ("ragiono", 1), ("gabbiano", 1), ("capitano", 2), ("vendita", 0), ("Svizzera", 0), ("macchina", 0), ("mangialo", 0),
+@pytest.mark.parametrize("word, syllable", [("capito", 1), ("ragiono", 1), ("gabbiano", 1), ("capitano", 2), ("vendita", 0), ("Svizzera", 0), ("macchina", 0), ("mangialo", 0), ("mangiatelo", 1), ("segnalo", 1), ("chiami", 0), ("salami", 1), ("scusami", 0), ("petalo", 0),
                                             ("Dimmelo", 0), ("prendono", 0), ("vogliono", 0), ("appaiono", 1), ("telefonano", 1)])
 def test_italian_stress_of_words_that_look_alike(word, syllable):
     assert next(k for k, y in enumerate(get_g2p("it")(word).syllables) if y.stress == 1) == syllable
