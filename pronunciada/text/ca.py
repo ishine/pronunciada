@@ -447,7 +447,7 @@ class Catalan(RuleG2P):
                 if t[-1:].isdigit() and ws else ws) for k, (t, x, ws) in enumerate(out)]
         for k, (t, span, words) in enumerate(out):
             v = roman(t.lower()) if words and t.isupper() else 0
-            if v and (len(t) > 1 and t.lower() not in ("xi", "vi") or k and out[k - 1][0].lower() in _ROMAN_AFTER):
+            if v and (len(t) > 1 and t.lower() not in ("xi", "vi") or k and out[k - 1][0].lower() in _ROMAN_AFTER and text[out[k - 1][1][1]:span[0]].isspace()):
                 woman = k and out[k - 1][0].lower() in ("isabel", "elisabet", "elisabeth", "elizabeth", "caterina", "margarida")
                 out[k] = (t, span, [("segona" if v == 2 else "primera") if woman and v < 3 else _ORDINAL[v - 1]] if v <= 10 else self.number(str(v)))
         out = names.rates(out, text, _UNITS, _PER, "per", {"1/2": "mig", "1/3": "un terç", "1/4": "un quart", "1/5": "un cinquè", "2/3": "dos terços", "3/4": "tres quarts"})

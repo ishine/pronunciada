@@ -11,6 +11,7 @@ import unicodedata
 
 from ..types import Reference
 from . import _zh_ja_ko_latin as SIGN
+from ._codes import codes
 from ._cjk_common import Ph, Syl, Wd, assemble, is_latin, nfkc_digit
 from ._ko_latin import readings as latin_readings
 from .base import G2P
@@ -200,6 +201,7 @@ def _signs(text: str) -> dict[int, tuple[int, str, str]]:
     """start -> (end, Hangul, how it joins) for numbers written with signs: 1/2 이분의 일, $100 백 달러, -5 마이너스 오.
     "in": part of the word; "after": closes the word before it; "own": a word of its own."""
     out: dict[int, tuple[int, str, str]] = {}
+    runs, whole = codes(text)
     for m in _CLOCK.finditer(text):
         h, mm = int(m[1]), int(m[2])
         out[m.start()] = m.start(2) if mm else m.end(), (_native_int(h) if 0 < h <= 12 else _sino_int(h)) + "시", "after" if mm else "in"
@@ -229,7 +231,8 @@ def _signs(text: str) -> dict[int, tuple[int, str, str]]:
             out[m.start()] = m.end(), "플러스" if letter else said, "in" if letter else join
     if "=" in text or "＝" in text:
         out |= {m.start(): (m.end(), "곱하기", "own") for m in SIGN.TIMES.finditer(text)}
-    return out
+    out = {k: v for k, v in out.items() if not any(a <= k < b for a, b in whole)}
+    return out | {a: (b, "".join("공" if int(c) == 0 else SINO[int(c)] for c in text[a:b]), "in") for a, b in runs}
 
 
 class KoG2P(G2P):

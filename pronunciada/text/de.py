@@ -51,6 +51,7 @@ FUNC_PRON = {
 
 # German words whose dictionary entry leads with an English or another wrong reading
 LEX_FIX = {
+    "weg": ["v ɛ k", "v eː k"],                 # geh weg, der Weg
     "kilometer": ["k i2 l o m eː1 t ɐ", "k i1 l o m eː2 t ɐ"],
     "kilometern": ["k i2 l o m eː1 t ɐ n", "k i1 l o m eː2 t ɐ n"],
     "kilometers": ["k i2 l o m eː1 t ɐ s", "k i1 l o m eː2 t ɐ s"],

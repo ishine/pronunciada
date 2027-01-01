@@ -20,6 +20,7 @@ import unicodedata
 
 from ..types import Reference
 from . import _count
+from ._codes import codes
 from . import _eu_common as C
 from .base import G2P, shouted
 from ._respelled import respelled
@@ -27,6 +28,7 @@ from .generic import word_from_ipa
 
 _JOINERS = "'’ʼ`´ʻ‘-‐‑·״׳\u200c\u200d"
 _NUM = re.compile(r"\d{1,3}(?:[.,\u00a0\u202f\u2009\u2007 ]\d{3})+(?:[.,]\d+)?(?!\d)|\d+(?:[.,]\d+)?")
+_MONEY = frozenset("$€£¥₺₴₹₪₫฿")
 _SIGNS = frozenset("%°$€£¥₺₴₹₪₫฿&+=@§½×")
 MINUS = {"nl": "min", "sv": "minus", "da": "minus", "nb": "minus", "pl": "minus", "cs": "minus", "sk": "mínus",
          "uk": "мінус", "bg": "минус", "hr": "minus", "ro": "minus", "ca": "menys", "el": "μείον", "hu": "mínusz",
@@ -184,10 +186,20 @@ class RuleG2P(G2P):
                     else _count.count(int(rest), self.lang)[0].split()
         return out
 
+    def _number(self, digits: str) -> list[str] | None:
+        both = re.fullmatch(r"(\d{1,3}(?:([.,])\d{3})+)([.,])(\d+)", digits)
+        if both and both[2] != both[3]:                         # $1,234.56 and €1.234,56 in any language
+            digits = both[1].replace(both[2], "") + ("," if self.decimal_comma else ".") + both[4]
+        try:
+            return self.number(digits)
+        except ValueError:                                      # not a number after all ("1.234,567.8")
+            return None
+
     def _tokens(self, text: str) -> list[tuple[str, tuple[int, int], list[str] | None]]:
         """Every token with the words it is read as (None: cannot be read)."""
         toks, out, k = _hours(tokens(text), text) if self.HOURS else tokens(text), [], 0
         split = lambda s: [p for p in re.split(r"[\s-]+", s.lower()) if p]
+        ones = codes(text)[0]
         while k < len(toks):
             t, span, kind = toks[k]
             part = text[span[0]:toks[k + 1][1][1]] if kind == "num" and k + 1 < len(toks) else ""
@@ -195,10 +207,8 @@ class RuleG2P(G2P):
                 out.append((part, (span[0], toks[k + 1][1][1]), split(self.PARTS[part])))
                 k += 1
             elif kind == "num":
-                try:
-                    ws = self.number(t)
-                except ValueError:                              # not a number after all ("1.234,567.8")
-                    ws = None
+                ws = [w for d in t for w in RuleG2P.number(self, d) or ()] if span in ones else \
+                    self._number(re.sub(r"(?<=\d)[.,]00$", "", t) if re.search(r"[.,]\d+[.,]", t) or k + 1 < len(toks) and toks[k + 1][0] in _MONEY else t)
                 out.append((t, span, [p for w in ws for p in split(w)] if ws else None))
                 if k + 1 < len(toks) and toks[k + 1][2] == "word" and toks[k + 1][0] in self.UNIT \
                         and "," not in text[span[1]:toks[k + 1][1][0]] \
@@ -216,9 +226,9 @@ class RuleG2P(G2P):
                     out.append((t, (span[0], toks[k][1][1]), split(said)))
             elif kind == "sign":
                 ws = split(self.SIGN.get(t, ""))
-                if ws and t in "$€£¥₺₴₹₪₫฿" and k + 1 < len(toks) and toks[k + 1][2] == "num" \
-                        and not (k and toks[k - 1][2] == "num"):                # "5 € 3 %": the euro is the 5's
-                    n = self.number(toks[k + 1][0])             # "$5" is said "five dollars"
+                if ws and t in _MONEY and k + 1 < len(toks) and toks[k + 1][2] == "num" \
+                        and not (k and toks[k - 1][2] == "num" and (toks[k - 1][1][1] == span[0] or toks[k + 1][1][0] > span[1])):   # "5 € 3 %": the euro is the 5's; "2020 $5": the 5's
+                    n = self._number(re.sub(r"(?<=\d)[.,]00$", "", toks[k + 1][0]))            # "$5" is said "five dollars"
                     k += 1
                     big = toks[k + 1] if k + 1 < len(toks) and _BIG.match(toks[k + 1][0].lower()) and text[toks[k][1][1]:toks[k + 1][1][0]].isspace() else None
                     said = [p for w in n or () for p in split(w)]

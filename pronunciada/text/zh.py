@@ -20,6 +20,7 @@ from ..reading.zh import ERHUA_NOT as _ERHUA_NOT  # noqa: F401
 from ..reading.zh import REDUP_SANDHI as _REDUP_SANDHI  # noqa: F401
 from ..types import Reference
 from . import _zh_ja_ko_latin as SIGN
+from ._codes import codes
 from ._cjk_common import Wd, assemble, data_lines, is_han, is_latin, nfkc_digit
 from ._zh_latin import readings as latin_readings
 from .base import G2P
@@ -124,6 +125,7 @@ def number_reading(tok: str, nxt: str, prev: str, after: str = "", before: str =
 def _signs(text: str) -> dict[int, tuple[int, str]]:
     """start -> (end, reading) for numbers written with signs, in simplified text: 1/2 二分之一, $100 一百美元, -5 负五."""
     out: dict[int, tuple[int, str]] = {}
+    runs, whole = codes(text)
     for m in SIGN.GROUPED.finditer(text):
         out[m.start()] = m.end(), number_reading(re.sub("[ .]", "", m[0]), text[m.end():].lstrip()[:1], "", text[m.end():m.end() + 12])
     for m in SIGN.fractions(text):
@@ -140,12 +142,13 @@ def _signs(text: str) -> dict[int, tuple[int, str]]:
         out[m.start()] = m.end() + pct, ("零下" if cold else "负") + number_reading(m[1] + "%" * pct, "", "")
     for pat, said in ((SIGN.LESS, "减"), (SIGN.PLUS, "加"), (SIGN.EQUALS, "等于"), (SIGN.TIMES, "乘")):
         out |= {m.start(1): (m.end(1), said) for m in pat.finditer(text)}
-    return out
+    out = {k: v for k, v in out.items() if not any(a <= k < b for a, b in whole)}
+    return out | {a: (b, "".join(_DIG[int(c)] for c in text[a:b])) for a, b in runs}
 
 
 # --------------------------------------------------------------------------- tone tables
 
-_ZI_FULL = set("原电分质中离光粒量因孔老庄孟荀墨韩君男女天太王弟学有丙戊庚壬游才赤甲臣公仙骄棋种瓜莲")  # X子 with full tone 3
+_ZI_FULL = set("原电分质中离光粒量因孔老庄孟荀墨韩君男女天太王弟学有丙戊庚壬游才赤甲臣公仙骄棋瓜莲")  # X子 with full tone 3
 _ZHU = {"著名", "著作", "显著", "著称", "著述", "卓著", "土著", "编著", "名著", "原著", "巨著", "专著", "论著",
         "著者", "昭著", "著录", "拙著", "遗著", "新著", "译著", "合著", "所著", "大著",
         "彰著", "撰著", "杰著", "近著", "著译"}
@@ -153,6 +156,7 @@ _ZHU = {"著名", "著作", "显著", "著称", "著述", "卓著", "土著", "�
 
 # Words that the phrase table reads wrongly or that must not be split greedily.
 _WORDS = {w: r.split() for w, r in (x.split("=") for x in """
+不得不=bu4 de2 bu4|不得了=bu4 de2 liao3|不得已=bu4 de2 yi3|数不清=shu3 bu5 qing1|数一数二=shu3 yi1 shu3 er4|还给=huan2 gei3|还清=huan2 qing1
 满头大汗=man3 tou2 da4 han4|大汗淋漓=da4 han4 lin2 li2|大汗=da4 han4|大都市=da4 du1 shi4|都市=du1 shi4|都市人=du1 shi4 ren2
 很长=hen3 chang2|长时间=chang2 shi2 jian1|较长=jiao4 chang2|长文=chang2 wen2|视为=shi4 wei2|仅为=jin3 wei2|最为=zui4 wei2|名为=ming2 wei2
 变为=bian4 wei2|称之为=cheng1 zhi1 wei2|更为=geng4 wei2|以此为荣=yi3 ci3 wei2 rong2|为荣=wei2 rong2|白头发=bai2 tou2 fa4|照片=zhao4 pian4
@@ -177,6 +181,8 @@ _WORDS = {w: r.split() for w, r in (x.split("=") for x in """
 藏南=zang4 nan2|藏北=zang4 bei3|藏东=zang4 dong1|藏书=cang2 shu1|朝鲜=chao2 xian3|北朝鲜=bei3 chao2 xian3|朝鲜人=chao2 xian3 ren2
 朝鲜半岛=chao2 xian3 ban4 dao3|朝鲜战争=chao2 xian3 zhan4 zheng1|朝鲜语=chao2 xian3 yu3|朝鲜王朝=chao2 xian3 wang2 chao2
 葛根=ge2 gen1|葛布=ge2 bu4|葛城=ge2 cheng2|僧伽=seng1 qie2|僧伽罗=seng1 qie2 luo2|甸=dian4|似=si4|佛=fo2|勒=le4|帖=tie3|尽=jin4|葛=ge3|伽=jia1|茄=qie2|泊=bo2|萎=wei3|椎=zhui1|脊=ji3|肋=lei4|囤=tun2|龈=yin2|耶=ye1|靓=liang4""".replace("\n", "|").split("|") if x)}
+_ONE_OF = frozenset("一二两三四五六七八九十百千万几半每这那哪整单多少")
+_AGAIN = frozenset("写做来启建试装考选买拍画学读打新复申返演组排印播映逢")
 _GET = frozenset("彼得 乍得 塞得 圣彼得 亚得 哈得 汉得 免得了 取得 获得 赢得 难得 心得 博得 求得 夺得 应得 只得 不得 自得 贪得 摘得 荣获得 赚得 "
                  "喜得 购得 习得".split())                  # 得 is dé here
 _FOR = frozenset("能 能够 必须 专 专门 曾 曾经 可 可以 会 要 将 来 并 并且 还 而 是 就 特 特地 都 也 又 去 想 愿 愿意 只 一直 正在 在 主要".split())
@@ -453,11 +459,20 @@ class ZhG2P(G2P):
         return self._build(syls, wl, text, trad)
 
     # ----------------------------------------------------------------- context
+    @staticmethod
+    def _returned(p: str, x: str, x2: str) -> bool:
+        """Is 还 between p and x x2 huán, to give back, and not hái, still?"""
+        if not x:
+            return bool(p) and p in "没要得想能会来去该"            # 还没还
+        if x == "我" and x2 and x2 in "钱书的" or x == "你" and x2 and x2 in "钱书的" and p not in "你我他她" or x in "我你" and not x2:
+            return True
+        return x in "了钱书债账帐贷给清款"
+
     def _context(self, S: list[dict]) -> None:
         """Characters with several readings that the words around them decide."""
         for i, s in enumerate(S):
             c, w = s["ch"], s["word"]
-            if c not in "得地率藏勒什塞长教朝为":
+            if c not in "得地率藏勒什塞长教朝为只还重数干行弹中种":
                 continue
             p, x = S[i - 1]["ch"] if i else "", S[i + 1]["ch"] if i + 1 < len(S) else ""
             r = None
@@ -499,8 +514,30 @@ class ZhG2P(G2P):
                 r = ("zhang", 3) if grow or p and p in "队部校院局厅科班组船馆厂社团连排村镇乡县区州" else ("chang", 2)
             elif w == "朝阳" and c == "朝" and i + 2 < len(S) and S[i + 2]["ch"] not in "升初下照洒东般光里的似映正刚已" and p not in tuple("着向迎在的轮"):
                 r = ("chao", 2)                                    # 朝阳轮胎; 迎着朝阳 is the morning sun
-            elif c == "教" and s["wl"] == 1:
+            elif c == "教" and (s["wl"] == 1 or w == "教得"):
                 r = ("jiao", 1)
+            elif c == "只" and p and p in _ONE_OF and w not in _WORDS and not (x and x in "有是要能会想好见剩为顾需许得不怕求管凭"):
+                r = ("zhi", 1)                                     # 两只猫, 那只鸟; 他那只是 stays the adverb
+            elif c == "还" and s["base"] == "hai" and self._returned(p, x, S[i + 2]["ch"] if i + 2 < len(S) else ""):
+                r = ("huan", 2)                                    # 还钱, 还了, 还给你
+            elif c == "重" and s["base"] == "zhong" and x and x in _AGAIN and p not in tuple("体严很太更较最偏超双比负过轻多净毛自"):
+                r = ("chong", 2)                                   # 重写, 重做
+            elif c == "数" and w in ("数数", "数一数"):
+                r = ("shu", 4) if w == "数数" and s["ci"] else ("shu", 3)
+            elif c == "数" and (s["wl"] == 1 and x and x in "完着钱星一了" and (not p or p in "你我他她它们来再请去要能会不先也一在" or x in "完着钱星")
+                                or x == "到" and p not in tuple("人次总分岁系指函参整小多少点度个")):
+                r = ("shu", 3)                                     # 数到十, 数一数
+            elif c == "种" and s["tone"] == 3 and x and x in "花树地菜瓜田豆草粮果茶棉稻麦" and not (p and p in _ONE_OF | frozenset("各某品此同")):
+                r = ("zhong", 4)                                   # 种花; but 这种花
+            elif c == "干" and s["base"] == "gan" and p and (p in "晒擦吹烘晾烤弄拧很太" or p == "喝" and not x):
+                r = ("gan", 1)                                     # 晒干, 太干
+            elif c == "行" and s["base"] == "xing" and p and p in "一二两三四五六七八九十几每半" and x != "人" and (
+                    i > 1 and S[i - 2]["ch"] in "第前后写这那" or x and x in "字诗代文泪热树脚"):
+                r = ("hang", 2)                                    # 第三行, 一行字
+            elif c == "弹" and x and x in "吉钢琴奏唱古贝吹跳":
+                r = ("tan", 2)
+            elif c == "中" and x and (x in "彩奖标毒弹枪暑邪" or x == "大" and i + 2 < len(S) and S[i + 2]["ch"] == "奖"):
+                r = ("zhong", 4)                                   # 中奖, 中彩票
             if r:
                 s["base"], s["lex"], s["tone"] = r[0], r[1], r[1]
 
@@ -538,7 +575,7 @@ class ZhG2P(G2P):
             elif ch == "们" or (ch == "子" and ci == wl - 1 and wl >= 2 and w[ci - 1] not in _ZI_FULL
                                 and s["base"] == "zi"):
                 neutral = True
-            elif ch == "得" and s["base"] == "de" and 0 < ci < wl - 1:
+            elif ch == "得" and s["base"] == "de" and 0 < ci < wl - 1 and w not in _WORDS:
                 neutral = True            # V得C complement
             elif ch == "不" and wl == 3 and ci == 1:
                 neutral = True            # V不C potential complement / A不A

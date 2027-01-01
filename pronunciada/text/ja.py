@@ -17,7 +17,7 @@ import re
 import threading
 import unicodedata
 
-from ..reading.ja import (CONS, SPLIT, VOICELESS, VOW, build_words, kana_moras,  # noqa: F401
+from ..reading.ja import (CONS, SPLIT, VOICELESS, VOW, build_words, geminate, kana_moras,  # noqa: F401
                           kana_ph_fallback)
 from ..reading.ja import SMALL as _SMALL  # noqa: F401
 from ..types import Reference
@@ -257,6 +257,10 @@ class JaG2P(G2P):
                 for syl in w.syls[_UNITS[w.text][1]:]:
                     for p in syl.phones:
                         p.alt("", -0.3)
+            if w.text.startswith("日本"):                              # ニホン and ニッポン
+                ph = [p for syl in w.syls for p in syl.phones]
+                if len(ph) > 2 and ph[2].ipa in ("h", geminate("p")):
+                    ph[2].alt(geminate("p") if ph[2].ipa == "h" else "h", -0.3)
         return assemble("ja", text, words, warnings)
 
     def _last_word(self, kanji: str) -> tuple[str, str]:

@@ -11,6 +11,7 @@ import unicodedata
 
 from ..types import Reference
 from . import _eu_common as C
+from ._codes import codes
 from ._eu_lts import LTS, StressModel
 from .base import G2P, shouted
 
@@ -159,6 +160,10 @@ class EuG2P(G2P):
         for i in prim[1:]:
             out[i] = C.parse_phone(out[i])[0] + "2"
         return out
+
+    def _stop_between(self, w: C.W, nx: C.W) -> bool:
+        """A mark between two words at which the speaker stops."""
+        return bool(re.search(r"[.!?…:;]", self._reading.text[w.span[1]:nx.span[0]]))
 
     def connected(self, words: list[C.W]) -> None:
         """Cross-word optional processes: add alts in place."""
@@ -354,6 +359,9 @@ class EuG2P(G2P):
             self.word_alts(w, prons_first[0])
         return w
 
+    def digits_said(self, w: C.W, items: list[str]) -> None:
+        """Other usual ways to say single digits, as alternatives in place."""
+
     def _optional(self, w: C.W, items: list[str]) -> None:
         """The sounds of a number word that is often left out may be missing."""
         for word, after in self.optional_words.items():      # written as one word: "einhundert"
@@ -389,17 +397,21 @@ class EuG2P(G2P):
             if t.kind != "word" or i in out:
                 continue
             w = low[i]
-            if (self.roman or self.regnal) and t.text.isupper() and not set(t.text) - set("IVX"):
+            letters = t.text[:-1] if len(t.text) == 2 and t.text[1] == "." else t.text                  # Chapter I.
+            last = letters == t.text or not text[t.span[1]:].strip(" \"'”’»)")
+            if (self.roman or self.regnal) and letters.isupper() and not set(letters) - set("IVX"):
                 for k in (i - 1, i + 1):             # siglo XVIII, XV secolo, World War II
                     said = self.roman.get(low[k]) if 0 <= k < len(toks) else None
-                    n = roman_value(t.text) if said else 0
+                    n = roman_value(letters) if said and not text[toks[min(i, k)].span[1]:toks[max(i, k)].span[0]].strip(C.GAP + "-") else 0
                     if 0 < n <= len(said or ()):
-                        out[i] = ("say", said[n - 1])
-                        break
-                if i not in out and self.regnal and i > 0 and text[toks[i - 1].span[1]:t.span[0]] == " ":
-                    name, n = toks[i - 1].text, roman_value(t.text)         # Luis XIV, Elizabeth II
+                        sure = self._numeral(toks, text, i, k)
+                        if sure is not None:
+                            out[i] = ("say" if sure else "or", said[n - 1])
+                            break
+                if i not in out and self.regnal and i > 0 and last and text[toks[i - 1].span[1]:t.span[0]] == " ":
+                    name, n = toks[i - 1].text, roman_value(letters)         # Luis XIV, Elizabeth II
                     if name[:1].isupper() and name[1:].islower() and 0 < n <= len(self.regnal) \
-                            and (len(t.text) > 1 or t.text in self.regnal_single):
+                            and (len(letters) > 1 or letters in self.regnal_single):
                         out[i] = ("say", self.regnal[n - 1])
                 if i in out:
                     continue
@@ -427,12 +439,18 @@ class EuG2P(G2P):
                 out[i] = ("say", self.abbrev[w]) if t.text.rstrip(".").isupper() else ("word", "")
         return out
 
+    def _numeral(self, toks: list[C.Tok], text: str, i: int, k: int) -> bool | None:
+        """Is the capital at i, beside the word at k that takes a Roman numeral, one? None: no, False: perhaps (the word it
+        also is stays, and the number is accepted too)."""
+        return True
+
     def _money(self, toks: list[C.Tok], text: str, low: list[str], num: list[bool], i: int, near: bool,
                out: dict[int, tuple[str, str]]) -> None:
         """A currency sign is said after the amount wherever it is written: $5, $2 million, 5.50 €."""
         name = " ".join(self.expand_token(toks[i], []) or [])
         first = i + 1 < len(toks) and num[i + 1] and not text[toks[i].span[1]:toks[i + 1].span[0]].strip(C.GAP)
-        if near and num[i - 1]:
+        mine = first and toks[i].span[1] == toks[i + 1].span[0] and not (near and toks[i - 1].span[1] == toks[i].span[0])
+        if near and num[i - 1] and not mine:                   # "In 2020 $5 million": the sign is written onto the 5
             k = i - 1
         elif first:
             k = i + 1
@@ -444,13 +462,14 @@ class EuG2P(G2P):
         j = k
         while k > i and j + 1 < len(toks) and low[j + 1] in self.scales:
             j += 1
-        m = re.fullmatch(r"(\d+)[.,](\d\d)", toks[k].text) if self.cents and j == k else None
-        amount = self.expand_token(C.Tok(m.group(1), toks[k].span, "num"), []) if m else None
-        whole = m.group(1) if m else toks[k].text
+        m = re.fullmatch(r"(\d{1,3}(?:,\d{3})+|\d+)\.(\d\d)|(\d{1,3}(?:[.\s]\d{3})+|\d+),(\d\d)", toks[k].text) if self.cents and j == k else None
+        whole, c = (re.sub(r"\D", "", m[1] or m[3]), int(m[2] or m[4])) if m else (toks[k].text, 0)        # $1,234.50
+        grouped = f"{int(whole):,}".replace(",", "." if self.decimal_comma else ",") if m else ""       # never a year
+        amount = self.expand_token(C.Tok(grouped, toks[k].span, "num"), []) if m else None
         if j == k and whole == "1" and self.one:
             amount, name = [self.one.get("1", "1")], " ".join(self.one.get(x, x) for x in name.split())
         if amount:
-            c = self.expand_token(C.Tok(str(int(m.group(2))), toks[k].span, "num"), []) if m and int(m.group(2)) else None
+            c = self.expand_token(C.Tok(str(c), toks[k].span, "num"), []) if c else None
             out[k] = ("say", " ".join(amount + [name] + ([self.cents.format(" ".join(c))] if c else [])))
             out[i] = ("drop", "")
         elif k > i:
@@ -465,17 +484,21 @@ class EuG2P(G2P):
         return getattr(self._reading, "capitals", False)
 
     def words(self, text: str, warnings: list[str]) -> list[C.W]:
-        self._reading.capitals = shouted(text)
+        self._reading.capitals, self._reading.text = shouted(text), text
         out: list[C.W] = []
         seen = bytearray(len(text))
         toks = C.tokenize(text, self.rx, self._abbr_dot)
         if self.months:
             toks = C.dates(toks, text, self.months)
         plan = self.in_context(toks, text)
+        ones = codes(text)[0]
         for k, tok in enumerate(toks):
             a, b = tok.span
             seen[a:b] = b"\x01" * (b - a)
             how = plan.get(k)
+            digits = tok.kind == "num" and (a, b) in ones and not tok.ordinal       # 555-1234, 0151: one digit after the other
+            if digits:
+                how = ("say", " ".join(w for d in tok.text for w in self.expand_token(C.Tok(str(int(d)), tok.span, "num"), []) or []))
             if how is not None and how[0] == "drop":
                 continue
             if how is not None and how[0] == "word":     # not an abbreviation here: the full stop ends the sentence
@@ -486,7 +509,7 @@ class EuG2P(G2P):
                 items = [self.normalise_word(x) for x in how[1].split()]
             else:
                 items = self.expand_token(tok, warnings)
-                if items and how is not None:            # "add": said after this token
+                if items and how is not None and how[0] == "add":            # said after this token
                     items = items + [self.normalise_word(x) for x in how[1].split()]
             if not items:
                 if tok.kind != "sym":
@@ -494,6 +517,12 @@ class EuG2P(G2P):
                 continue
             n_warn = len(warnings)
             w = self.build_word(tok, items, warnings)
+            if digits:
+                self.digits_said(w, items)
+            if how is not None and how[0] == "or" and w.phones:
+                other = self.build_word(tok, [self.normalise_word(x) for x in how[1].split()], [])
+                if other.phones:
+                    C.add_word_variant(w, [p.ipa for p in other.phones], C.P_MED)
             if tok.ordinal == "month":
                 w.text = text[a:b]
             if w.phones:

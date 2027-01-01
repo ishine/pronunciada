@@ -10,7 +10,8 @@ _OPENS = frozenset("ドア 窓 店 お店 戸 扉 門 口 目 蓋 ふた シャ�
 _THIS = frozenset("この その あの どの 同じ 同 各 別の ある".split())
 _FEELING = frozenset("野望 夢 疑問 疑い 感情 希望 不満 期待 関心 興味 思い 印象 不安 幻想 理想 恐怖 好意 志".split())
 _PLACE = frozenset("学校 大学 高校 塾 病院 ジム 教室 幼稚園 保育園 道場 会社 スクール 図書館 小学校 中学校 教会".split())
-_STOMACH = ("お腹", "おなか", "腹")
+_STOMACH = ("お腹", "おなか", "腹", "道", "道路", "電車", "バス", "車内", "店内", "高速", "高速道路")        # these get すい, a seat あい
+_HARM = frozenset("損害 被害 損失 迷惑 影響 打撃 不利益 恩恵 災害 災難 痛手 損".split())                     # 被る: コウムル
 _END = frozenset(("", "。", "、", "！", "？", "."))
 _PARTICLE = _END | frozenset("は が を に で の も と へ や から".split())
 
@@ -83,6 +84,13 @@ def _reading(w: str, now: str, i: int, words: list[str], numeral: bool) -> str |
         return "カタ"
     if w == "辛い" and now == "ツライ" and (len(words) <= 2 or _FOOD.search("".join(words))):
         return "カライ"
+    if w == "方" and now == "ホー" and a in ("この", "その", "あの", "どの", "どちら の") and (
+            b in ("は", "も", "を", "に", "と", "です", "で", "の", "たち", "々") or b == "が" and b2 and b2[-1] not in "いくだ"):
+        return "カタ"                                        # あの方は; but この方がいい
+    if w[:1] == "被" and now.startswith("コーム") and a2 not in _HARM:
+        return "カブ" + {"る": "ル", "り": "リ", "ら": "ラ", "っ": "ッ", "れ": "レ", "ろ": "ロ"}.get(w[1:2], now[3:])
+    if w in ("辛く", "辛かっ", "辛けれ", "辛さ", "辛そう") and now.startswith("カラ") and not _FOOD.search("".join(words)):
+        return "ツラ" + now[2:]
     if w == "空い" and a in ("が", "も") and a2 in _STOMACH:
         return "スイ"
     if w == "空く" and a2 not in _STOMACH:

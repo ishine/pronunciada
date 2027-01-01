@@ -316,7 +316,7 @@ class CodeG2P(EuG2P):
             k = i + step
             while 0 <= k < len(toks) and abs(k - i) < 7:
                 x = C.fold_apos(toks[k].text).rpartition("'")[2]
-                if low[k] in self.century:
+                if low[k] in self.century and not (t.text == "I" and step > 0 and low[k] == "secoli"):       # i secoli
                     out[i] = ("say", (head.lower() + "' " if head else "") + self._century[n - 1])
                     return True
                 if not (low[k] in self.century_links or _ROMAN.fullmatch(x)):

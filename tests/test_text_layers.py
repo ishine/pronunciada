@@ -70,7 +70,7 @@ def test_text_path_loads_only_its_own_layer_two(lang):
         if other != lang:
             assert not mods & set(pkgs), (other, sorted(mods & set(pkgs)))
     langs_loaded = {m.split(".")[2] for m in rep["pron"] if m.count(".") == 2} - {
-        "base", "ipa", "_cjk_common", "_ja_context", "_eu_common", "_eu_base", "_eu_lts", "_borrowed", "numbers"}
+        "base", "ipa", "_codes", "_cjk_common", "_ja_context", "_eu_common", "_eu_base", "_eu_lts", "_borrowed", "numbers"}
     own = {lang} | ({"en"} if lang == "de" else set())
     helpers = {m for m in langs_loaded if m.startswith("_") and own & set(m.split("_"))}         # _es_fr_it_pt, _ru_latin
     assert langs_loaded - helpers <= own, langs_loaded

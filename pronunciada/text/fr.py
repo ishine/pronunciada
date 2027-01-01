@@ -27,7 +27,7 @@ LATENT = {"s": "z", "x": "z", "z": "z", "t": "t", "d": "t", "n": "n", "p": "p", 
 OBLIGATORY = {"les", "des", "ces", "mes", "tes", "ses", "nos", "vos", "leurs", "aux", "un", "aucun", "mon",
               "ton", "son", "quels", "quelles", "certains", "certaines", "plusieurs", "deux", "trois",
               "six", "dix", "nous", "vous", "ils", "elles", "on", "en", "dans", "chez", "sans", "sous",
-              "très", "tout", "quand", "dont", "bien", "rien", "aucuns", "toutes", "tous", "grands",
+              "très", "tout", "quand", "dont", "bien", "rien", "aucuns", "toutes", "tous", "grands", "bon",
               "petits", "grand", "petit", "gros", "premier", "dernier", "vingt", "cent", "c'est", "lesquels"}
 OPTIONAL = {"est", "sont", "ont", "était", "étaient", "avait", "avaient", "sera", "seront", "pas", "plus",
             "mais", "toujours", "jamais", "après", "avant", "depuis", "assez", "trop", "beaucoup", "souvent",
@@ -162,6 +162,10 @@ class French(CodeG2P):
             prons = super().lookup(w.replace("oe", "œ"))
         if prons and w.endswith("iennent"):         # viennent: no nasal vowel before a spoken n
             prons = [p[:-2] + [p[-2].replace("ɛ̃", "ɛ"), "n"] if len(p) > 2 and p[-1] == "n" else p for p in prons]
+        if prons and w.endswith("tions") and prons[0][-3:] == ["t", "j", "ɔ̃"]:       # listed as a verb (nous éditions): the noun first
+            noun = super().lookup(w[:-1])
+            if noun and noun[0][-3:] == ["s", "j", "ɔ̃"]:
+                prons = [noun[0], prons[0]]
         # Lexicon compounds ending in -un / 'un (vingt-et-un, trente-et-un, quelqu'un, ...)
         # bypass FUNC_PRON["un"] = "y n", while ZIPA still emits [y n] for the final "un" piece.
         if prons and w.endswith(("-un", "'un")):
@@ -281,6 +285,8 @@ class French(CodeG2P):
         for i in range(len(words) - 1):
             w, nx = words[i], words[i + 1]
             latent = w.info.get("latent")
+            if self._stop_between(w, nx):                                   # Il est petit. Elle
+                continue
             if not latent or w.info.get("figure") and nx.info.get("figure"):         # 2:1 has no liaison
                 continue
             first_item = (nx.info.get("items") or [""])[0]
@@ -288,7 +294,7 @@ class French(CodeG2P):
                 continue
             f0 = nx.phones[0]
             starts_v = f0.nucleus or (f0.ipa in ("j", "w", "ɥ") and first_item[:1] in VOWEL_LETTERS) or (f0.ipa == "ɥ" and first_item[0] == "h")
-            if not starts_v or first_item[:1] in ("y",) and f0.ipa == "j" and first_item != "y":
+            if not starts_v or first_item[:1] in ("y",) and f0.ipa == "j" and first_item not in ("y", "yeux"):
                 continue
             word = w.info.get("last_item", "")
             if word in OBLIGATORY:

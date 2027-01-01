@@ -84,6 +84,7 @@ SONORANT_CODA = {"ɹ", "ɜ˞", "l", "l̴", "n"}
 # apostrophe were looked up one by one, so "bless'd" came out as "bless" + the letter name "dee".
 # Reported by a user of the library, November 2026.
 ELIDED = {"o'er": "ɔ1 ɹ", "e'er": "ɛ1 ɹ", "e'en": "i1 n", "ta'en": "t eɪ1 n", "th'": "ð ə", "o'": "ə", "i'": "ɪ"}
+_BEFORE_NOUN = frozenset("the a an this that every each my your his her its our their one some any no first last next best only".split())
 VOICELESS = ("p", "k", "f", "θ", "s", "ʃ", "tʃ")
 PREFIXES = (("un", "ʌ2 n"), ("mis", "m ɪ2 s"), ("non", "n ɑ2 n"), ("out", "aʊ2 t"), ("over", "oʊ2 v ə˞"), ("under", "ʌ2 n d ə˞"))
 SHIRE = {"shire": "ʃ ə˞", "borough": "b ə˞ oʊ", "brough": "b ɹ ə"}
@@ -123,7 +124,10 @@ class English(EuG2P):
            "megabytes": "megabyte", "terabytes": "terabyte", "minutes": "minute", "seconds": "second", "hours": "hour", "dollars": "dollar", "euros": "euro"}
     cents = "and {} cents"
     degrees = {"c": "celsius", "f": "fahrenheit"}
-    own = {"covid": "k oʊ1 v ɪ2 d", "résumé": "ɹ ɛ1 z ə0 m eɪ2"}
+    own = {"miz": "m ɪ1 z", "shoulda": "ʃ ʊ1 d ə", "coulda": "k ʊ1 d ə", "woulda": "w ʊ1 d ə", "outta": "aʊ1 t ə", "uber": "u1 b ə˞",
+           "emoji": "ɪ0 m oʊ1 dʒ i0", "emojis": "ɪ0 m oʊ1 dʒ i0 z", "chatgpt": "tʃ æ2 t dʒ i2 p i2 t i1", "segue": "s ɛ1 g w eɪ2",
+           "déjà": "d eɪ2 ʒ ɑ1", "fajita": "f ə h i1 t ə", "fajitas": "f ə h i1 t ə z",
+           "covid": "k oʊ1 v ɪ2 d", "résumé": "ɹ ɛ1 z ə0 m eɪ2"}
     abbrev_num = frozenset({"no"})
     after_km = {"h": "per hour"}
     times = "by"
@@ -138,6 +142,33 @@ class English(EuG2P):
     regnal_single = ""
     optional_words = {"and": "one two three four five six seven eight nine ten"}
     scales = frozenset({"hundred", "thousand", "million", "billion", "trillion"})
+
+    def digits_said(self, w, items):
+        """Oh one five one: a zero is often said like the letter."""
+        at = 0
+        for it in items:
+            n = len(self._cache(it)[0][0])
+            if it == "zero":
+                for p in w.phones[at:at + n - 1]:
+                    p.add_alt("", C.P_COMMON)
+            at += n
+
+    def _numeral(self, toks, text, i, k):
+        """"Part I", "World War I", "type I diabetes", but "the part I like", "This book. I like it", "I book a flight"."""
+        if toks[i].text.rstrip(".") != "I":
+            return True
+        if k > i:
+            return None
+        cue, rest = toks[k].text, text[toks[i].span[1]:]
+        if re.match(r"['’ʼ]", rest):                          # I'm, I'll
+            return None
+        if cue.lower() == "war":
+            return k > 0 and toks[k - 1].text.lower() == "world" or None
+        nxt = toks[i + 1] if i + 1 < len(toks) and rest[:1] == " " and toks[i + 1].span[0] == toks[i].span[1] + 1 else None
+        if nxt is None or nxt.kind != "word" or toks[i].text[-1] == ".":                  # at the end, before a comma or a number
+            return True
+        titled = cue[:1].isupper() and not (k and toks[k - 1].text.lower() in _BEFORE_NOUN)
+        return True if nxt.text.lower() in ("of", "and", "or") else titled and nxt.text[:1].isupper()
 
     def in_context(self, toks, text):
         """"St" and "Dr" are saint and doctor before a name, with or without the dot, else street and drive."""

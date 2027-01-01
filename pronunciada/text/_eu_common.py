@@ -186,13 +186,17 @@ def number_words(tok: Tok, lang: str, decimal_comma: bool, warnings: list[str]) 
     """Digits -> list of words in `lang` (None if the number cannot be read)."""
     _n2w = _num2words()
     s = re.sub(rf"[{GAP}]", "", tok.num or tok.text)
+    bare = s.isdigit()                          # 1,234 is never a year
     if lang == "es":        # 10.000 and 1.234,5 in most countries, 10,000 and 1,234.5 in Mexico
         decimal_comma = bool(re.fullmatch(r"[1-9]\d{0,2}(\.\d{3})+(,\d+)?", s)) or (
             "," in s and not re.fullmatch(r"[1-9]\d{0,2}(,\d{3})+(\.\d+)?", s))
     dec = "," if decimal_comma else "."
     grp = "." if decimal_comma else ","
+    both = re.fullmatch(r"(\d{1,3}(?:([.,])\d{3})+)([.,])(\d+)", s)
     # a lone group separator followed by exactly 3 digits is a thousands separator
-    if re.fullmatch(rf"[1-9]\d{{0,2}}(\{grp}\d{{3}})+", s):
+    if both and both[2] != both[3]:             # €1.234,56 and $1,234.56 in any language
+        s = both[1].replace(both[2], "") + dec + both[4]
+    elif re.fullmatch(rf"[1-9]\d{{0,2}}(\{grp}\d{{3}})+", s):
         s = s.replace(grp, "")
     elif dec in s and grp in s:
         s = s.replace(grp, "")
@@ -217,7 +221,7 @@ def number_words(tok: Tok, lang: str, decimal_comma: bool, warnings: list[str]) 
             out = " ".join(_n2w(int(d), lang=lang) for d in s)
         else:
             val = int(s)
-            if tok.ordinal == "s" and lang == "en":          # 1990s, 80s
+            if tok.ordinal in ("s", "'s") and lang == "en":  # 1990s, 80s, 1990's
                 base = _n2w(val, lang=lang, to="year") if len(s) == 4 else _n2w(val, lang=lang)
                 out = re.sub(r"y$", "ies", base) if base.endswith("y") else base + "s"
             elif tok.ordinal:
@@ -226,9 +230,9 @@ def number_words(tok: Tok, lang: str, decimal_comma: bool, warnings: list[str]) 
                     out = re.sub(r"o\b", "a", out)                 # 1ª: primera
                 elif tok.ordinal in ("er", "r") and lang == "es":
                     out = re.sub(r"ero$", "er", out)               # 1er: primer
-            elif lang == "en" and len(s) == 4 and (1100 <= val <= 1999 or 2010 <= val <= 2099):
+            elif lang == "en" and len(s) == 4 and bare and (1100 <= val <= 1999 or 2010 <= val <= 2099):
                 out = _n2w(val, lang=lang, to="year")
-            elif lang == "de" and len(s) == 4 and 1100 <= val <= 1999:
+            elif lang == "de" and len(s) == 4 and bare and 1100 <= val <= 1999:
                 out = _n2w(val // 100, lang="de") + "hundert" + (_n2w(val % 100, lang="de") if val % 100 else "")
             else:
                 out = _n2w(val, lang=lang)
