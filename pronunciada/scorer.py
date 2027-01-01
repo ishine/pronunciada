@@ -1142,15 +1142,23 @@ class Scorer:
         from . import r20 as _R20
 
         res = self._assemble_padded(c, strictness)
+        for i, read in ((c.get("r20") or {}).get("read") or {}).items():      # words that were read another way (r20.py)
+            other = self._assemble(read, strictness)
+            _R20.take(res.words[i], other.words[i])
+        whole = (c.get("r20") or {}).get("whole")
+        if whole:                                # ... and then the sentence was said with them in it
+            other = self._assemble(whole, strictness)
+            if len(res.words) == 1 or other.prob > res.prob:
+                res.prob, res.scores, res.completeness = other.prob, other.scores, other.completeness
+            for i, w in enumerate(other.words):  # the words beside it were weighed against the wrong sounds
+                if i not in c["r20"]["read"] and w.prob > res.words[i].prob:
+                    res.words[i] = w
+            if res.completeness is not None:
+                res.completeness = 1.0 - float(np.mean([w.omitted for w in res.words]))
         if c.get("edge"):                       # silence was added at an edge: back to the clip's own times
             lead, clip_s = c["edge"]
             for x in (x for w in res.words for x in (w, *w.syllables, *w.phones)):
                 x.start, x.end = (round(min(max(v - lead, 0.0), clip_s), 3) for v in (x.start, x.end))
-        for i, read in ((c.get("r20") or {}).get("read") or {}).items():      # words that were read another way (r20.py)
-            other = self._assemble(read, strictness)
-            _R20.take(res.words[i], other.words[i])
-            if len(res.words) == 1:              # one word: the sentence is that word
-                res.prob, res.scores, res.completeness = other.prob, other.scores, other.completeness
         return res
 
     def _assemble_padded(self, c: dict, strictness: float) -> SentenceResult:
@@ -1471,6 +1479,7 @@ class Scorer:
             sp, flu, comp, scores = float(C.P_CLIP), 0.0, 0.0, {k: 0.0 for k in scores}
             for w in words:
                 w.prob, w.omitted, w.present_prob = float(C.P_CLIP), True, 0.0
+                w.stress_prob, w.tone_prob = (None if q is None else float(C.P_CLIP) for q in (w.stress_prob, w.tone_prob))
                 if w.sounds_prob is not None:
                     w.sounds_prob = float(C.P_CLIP)
                 if w.score is not None:
@@ -1492,6 +1501,8 @@ class Scorer:
                     w.sounds_prob = min(w.sounds_prob, w.prob)
                 if w.stress_prob is not None:
                     w.stress_prob = min(w.stress_prob, w.prob)
+                if w.tone_prob is not None:
+                    w.tone_prob = min(w.tone_prob, w.prob)
                 for x in w.phones:
                     x.length_prob = None
                     x.prob = min(x.prob, w.prob)

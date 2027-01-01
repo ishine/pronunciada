@@ -220,3 +220,27 @@ def test_live_refuses_integers_it_would_misread(scorers):
         live.feed(np.full(160, 2**30, np.int32))
     with pytest.raises(ValueError):
         scorers("en").live("😀")
+
+
+@pytest.mark.parametrize("said, text", [("We leave on July first", "We leave on July 1"), ("It costs three fifty", "It costs $3.50"), ("room two oh five", "room 205"),
+                                        ("The dates are May first, June sixth and July tenth", "The dates are May 1, June 6 and July 10")])
+def test_the_sentence_passes_with_a_number_read_in_another_way(scorers, tts, said, text):
+    r = scorers("en").score(tts(said), text)
+    assert all(w.prob > 0.5 and not w.omitted for w in r.words)
+    assert r.prob > 0.5 and r.completeness == 1.0 and r.scores["accuracy"] > 0.6
+    again = scorers("en").rescore(r, 0.5) if hasattr(scorers("en"), "rescore") else r
+    assert abs(again.prob - r.prob) < 1e-6
+
+
+def test_a_wrong_number_still_fails_the_sentence(scorers, tts):
+    r = scorers("en").score(tts("It costs four eighty"), "It costs $3.50")
+    assert r.prob < 0.5
+
+
+def test_silence_has_no_good_tone_or_stress(scorers):
+    for lang, text in (("en", "banana"), ("zh", "你好"), ("es", "mañana por la noche")):
+        r = scorers(lang).score(np.zeros(32000, np.float32), text)
+        for w in r.words:
+            assert w.omitted
+            for x in (w, *(w.syllables or [])):
+                assert all(q is None or q < 0.01 for q in (x.stress_prob, x.tone_prob))

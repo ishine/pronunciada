@@ -86,7 +86,8 @@ class PronunciationScorer::Impl {
                     float strictness, bool second) const;
   // Both results put together, the words read another way in their place.
   std::vector<bool> Skipped(const AcousticOutput &ac, const Target &target) const;
-  void SettleBoth(const Target &target, const std::vector<Started::Read> &read, Pass *x) const;
+  void SettleBoth(const Target &target, const std::vector<Started::Read> &read, Pass *x,
+                  const Started::Read *whole = nullptr) const;
   // Words of a first pass that are said as another of their readings.
   void ReadAnotherWay(const Prepared &p, const Target &target, float strictness,
                       Started *st) const;

@@ -270,8 +270,9 @@ def put_back(res: SentenceResult) -> SentenceResult:
             sounds_prob=low, present_prob=0.0, omitted=True, score=0.0 if graded else None))
     share = sum(said) / len(said)
     # the sentence cannot pass on the part that was read; the grades of the reading as a whole count what is missing as nothing
-    # (a word or two skipped counts less than a passage: one of ten words leaves 0.68, one of five 0.46)
-    least = 1e-4 if _long_gap(said) else SKIPPED_WORD
+    # (a word or two skipped counts less than a passage: one of ten words leaves 0.68, one of five 0.46; of several
+    # each counts more: one in every six words left out does not pass)
+    least = 1e-4 if _long_gap(said) else SKIPPED_WORD / max(1, len(said) - sum(said))
     p = min(res.prob, float(np.exp(np.mean([np.log(max(w.prob, least) if not on else max(w.prob, 1e-4)) for w, on in zip(words, said)]))))
     out = replace(res, text=ref.text, prob=p, words=words, completeness=None if res.completeness is None else res.completeness * share,
                   scores={k: v * share if k in ("accuracy", "total") else v for k, v in res.scores.items()})

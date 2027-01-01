@@ -1368,7 +1368,7 @@ PronunciationResult PronunciationScorer::Impl::End(const Prepared &p, Started st
       }
     }
   }
-  SettleBoth(target, st.read, &x);
+  SettleBoth(target, st.read, &x, st.has_all_read ? &st.all_read : nullptr);
   Close(p, &x.result);
   HeardTones(target, &x.result);
   if (!st.said.empty()) PutBack(whole, st.said, &x.result);
@@ -1414,6 +1414,7 @@ void PronunciationScorer::Impl::ReadAnotherWay(const Prepared &p, const Target &
       if (x.half.words[wi].prob > best && x.half.words[wi].prob >= from) {
         best = x.half.words[wi].prob;
         read.word = wi;
+        read.reading = &rd;
         read.result = std::move(x.result);
         read.half = std::move(x.half);
         better = true;
@@ -1422,11 +1423,21 @@ void PronunciationScorer::Impl::ReadAnotherWay(const Prepared &p, const Target &
     if (better) st->read.push_back(std::move(read));
     ++done;
   }
+  if (st->read.size() < 2) return;
+  // the sentence with every winning reading in it
+  Target all = target;
+  for (const Started::Read &rd : st->read) all = ReplaceWord(all, rd.word, *rd.reading);
+  Pass x = EvaluateRows(p, st->acoustic, all, strictness, true);
+  if (!x.result.error.empty()) return;
+  SettleBoth(all, {}, &x);
+  st->all_read.result = std::move(x.result);
+  st->all_read.half = std::move(x.half);
+  st->has_all_read = true;
 }
 
 void PronunciationScorer::Impl::SettleBoth(const Target &target,
                                            const std::vector<Started::Read> &read,
-                                           Pass *x) const {
+                                           Pass *x, const Started::Read *whole) const {
   Settle(target, WordProbs(x->half), &x->half);
   Settle(target, WordProbs(x->half), &x->result);
   for (const Started::Read &rd : read) {
@@ -1443,15 +1454,42 @@ void PronunciationScorer::Impl::SettleBoth(const Target &target,
       w.omitted = best.omitted;
       w.length_prob = best.length_prob;
       w.score = best.score;
-      if (r.words.size() == 1) {  // one word: the sentence is that word
-        r.prob = other.prob;
-        r.completeness = other.completeness;
-        r.accuracy = other.accuracy;
-        r.fluency = other.fluency;
-        r.prosodic = other.prosodic;
-        r.total = other.total;
-      }
     }
+  }
+  if (read.empty()) return;
+  // and then the sentence was said with them in it
+  if (!whole) whole = &read[0];
+  for (bool half : {true, false}) {
+    PronunciationResult &r = half ? x->half : x->result;
+    const PronunciationResult &other = half ? whole->half : whole->result;
+    // the words beside it were weighed against the wrong sounds
+    for (size_t i = 0; i < r.words.size() && i < other.words.size(); ++i) {
+      bool replaced = false;
+      for (const Started::Read &rd : read) replaced = replaced || rd.word == static_cast<int32_t>(i);
+      WordScore &w = r.words[i];
+      const WordScore &o = other.words[i];
+      if (replaced || !(o.prob > w.prob) || o.num_sounds != w.num_sounds || o.num_syllables != w.num_syllables) continue;
+      for (int32_t k = 0; k != w.num_sounds; ++k) r.sounds[w.first_sound + k] = other.sounds[o.first_sound + k];
+      for (int32_t k = 0; k != w.num_syllables; ++k) {
+        SyllableScore &q = r.syllables[w.first_syllable + k];
+        const int32_t kept = q.first_sound;
+        q = other.syllables[o.first_syllable + k];
+        q.first_sound = kept;
+      }
+      const int32_t first_sound = w.first_sound, first_syllable = w.first_syllable;
+      w = o;
+      w.first_sound = first_sound;
+      w.first_syllable = first_syllable;
+    }
+    int32_t gone = 0;
+    for (const WordScore &w : r.words) gone += w.omitted;
+    r.completeness = 1.0 - static_cast<double>(gone) / r.words.size();
+    if (r.words.size() != 1 && !(other.prob > r.prob)) continue;
+    r.prob = other.prob;
+    r.accuracy = other.accuracy;
+    r.fluency = other.fluency;
+    r.prosodic = other.prosodic;
+    r.total = other.total;
   }
 }
 
@@ -2819,6 +2857,7 @@ void PronunciationScorer::Impl::Settle(const Target &target, const std::vector<d
     w.length_prob = -1.0;
     w.sounds_prob = std::min(w.sounds_prob, w.prob);
     if (w.stress_prob >= 0.0) w.stress_prob = std::min(w.stress_prob, w.prob);
+    if (w.tone_prob >= 0.0) w.tone_prob = std::min(w.tone_prob, w.prob);
     for (int32_t i = w.first_sound; i != w.first_sound + w.num_sounds; ++i) {
       SoundScore &p = r.sounds[i];
       p.length_prob = -1.0;

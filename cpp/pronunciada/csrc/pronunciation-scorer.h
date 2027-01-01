@@ -238,9 +238,12 @@ class PronunciationScorer {
     // a word that was scored against another way of reading it
     struct Read {
       int32_t word = 0;
+      const WordReading *reading = nullptr;
       PronunciationResult result, half;
     };
     std::vector<Read> read;
+    Read all_read;  // the sentence with all of them, where there are several
+    bool has_all_read = false;
     // the target without the words that were not read, and whether each was
     Target part;
     std::vector<bool> said;
