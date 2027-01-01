@@ -172,3 +172,19 @@ def test_a_sentence_of_five_words_does_not_pass_with_one_missing(scorers, tts):
     r = scorers("en").score(tts("My sister likes coffee"), "My younger sister likes coffee")
     assert [w.text for w in r.words if w.omitted] == ["younger"] and r.prob < 0.5
     assert all(w.prob > 0.5 for w in r.words if w.text != "younger")
+
+
+def test_a_word_that_was_not_said_has_no_good_stress(scorers, tts):
+    r = scorers("en").score(tts("My sister likes coffee very much"), "My sister Amanda likes coffee very much")
+    w = next(w for w in r.words if w.text == "Amanda")
+    assert w.omitted and (w.stress_prob is None or w.stress_prob < 0.5)
+    assert all(y.stress_prob is None or y.stress_prob < 0.5 for y in w.syllables)
+
+
+def test_loud_float_samples_after_silence_are_no_integers():
+    from pronunciada.audio import load_audio
+
+    x = np.concatenate([np.zeros(5000), 6 * np.sin(np.arange(16000) / 9)]).astype(np.float32)
+    assert abs(np.abs(load_audio(x)).max() - 1) < 0.01
+    y = np.concatenate([np.zeros(5000), np.round(12000 * np.sin(np.arange(16000) / 9))]).astype(np.float32)
+    assert abs(np.abs(load_audio(y)).max() - 12000 / 32768) < 0.01

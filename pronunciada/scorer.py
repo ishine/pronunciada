@@ -1490,6 +1490,8 @@ class Scorer:
                 w.length_prob = None
                 if w.sounds_prob is not None:
                     w.sounds_prob = min(w.sounds_prob, w.prob)
+                if w.stress_prob is not None:
+                    w.stress_prob = min(w.stress_prob, w.prob)
                 for x in w.phones:
                     x.length_prob = None
                     x.prob = min(x.prob, w.prob)
@@ -1500,6 +1502,8 @@ class Scorer:
                         sy.prob = min(sy.prob, w.prob)
                     if sy.tone_prob is not None:
                         sy.tone_prob = min(sy.tone_prob, w.prob)
+                    if sy.stress_prob is not None:
+                        sy.stress_prob = min(sy.stress_prob, w.prob)
         for sy, rs in zip([x for w in words for x in w.syllables or []], ref.syllables):
             # the heard tone is the first network's alone, the probability that of both: where the tone passes, it is the one asked for
             if sy.tone_heard is not None and sy.tone_prob is not None and sy.tone_prob >= 0.5 and sy.tone_heard not in (rs.tone, *(rs.tone_alts or ())):

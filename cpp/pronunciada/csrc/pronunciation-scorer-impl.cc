@@ -98,9 +98,8 @@ float IntegerScale(const std::vector<float> &x) {
   float peak = 0.0f;
   for (float v : x) peak = std::max(peak, std::fabs(v));
   if (peak <= 4.0f) return 1.0f;
-  size_t m = std::min<size_t>(x.size(), 4096);
-  bool whole = true;
-  for (size_t i = 0; i != m && whole; ++i) {
+  bool whole = true;  // all of them: a recording may begin with zeros
+  for (size_t i = 0; i != x.size() && whole; ++i) {
     whole = x[i] == std::nearbyint(x[i]);
   }
   if (whole && peak <= 32768.0f) return 32768.0f;
@@ -2819,6 +2818,7 @@ void PronunciationScorer::Impl::Settle(const Target &target, const std::vector<d
     if (w.score >= 0.0) w.score = 0.0;
     w.length_prob = -1.0;
     w.sounds_prob = std::min(w.sounds_prob, w.prob);
+    if (w.stress_prob >= 0.0) w.stress_prob = std::min(w.stress_prob, w.prob);
     for (int32_t i = w.first_sound; i != w.first_sound + w.num_sounds; ++i) {
       SoundScore &p = r.sounds[i];
       p.length_prob = -1.0;
@@ -2829,6 +2829,7 @@ void PronunciationScorer::Impl::Settle(const Target &target, const std::vector<d
       SyllableScore &sy = r.syllables[i];
       if (sy.prob >= 0.0) sy.prob = std::min(sy.prob, w.prob);
       if (sy.tone_prob >= 0.0) sy.tone_prob = std::min(sy.tone_prob, w.prob);
+      if (sy.stress_prob >= 0.0) sy.stress_prob = std::min(sy.stress_prob, w.prob);
     }
   }
 }

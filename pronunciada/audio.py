@@ -63,7 +63,7 @@ def _to_mono_float(wav: np.ndarray) -> np.ndarray:
         if peak > FLOAT_PCM_PEAK:
             # far outside [-1, 1]: clipping would leave a square wave. Whole numbers are integer PCM
             # cast to float without dividing (int16, then int32); anything else is scaled to its peak
-            whole = bool(np.all(wav[:4096] == np.round(wav[:4096])))
+            whole = bool(np.all(wav == np.round(wav)))          # all of them: a recording may begin with zeros
             wav = wav / (32768.0 if whole and peak <= 32768.0 else
                          2147483648.0 if whole and peak <= 2147483648.0 else peak)
     return wav
