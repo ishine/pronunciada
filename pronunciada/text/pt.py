@@ -127,7 +127,9 @@ X_KS = re.compile(r"sex(?=[aãoiuê])|taxi|táxi|t[oó]xi|[oó]xi(?=[gdc])|fix|f
                   r"|texa[ns]|ortodox|paradox|lex(?=[ie]m|ic)|léxic|hexa|axila|maxil|box(?=[eií])|marx|[ck]onvex|index|toxo|taxon|paralax|p[íi]xel|(?:dr|rb|am|lf|nz|et)oxil|x$")
 X_S = re.compile(r"próxim|proxim|máxim|maxim|auxíli|auxili|troux|sintax")
 # foreign words, and names of things said as a word
-OWN = {"ex": "e s", "e-mail": "i m ej1 l", "e-mails": "i m ej1 l s", "email": "i m ej1 l", "covid": "k o1 v i dʒ i", "fifa": "f i1 f a", "nasa": "n a1 z a", "unesco": "u n ɛ1 s k o", "unicef": "u n i s ɛ1 f i",
+OWN = {"reunir": "ɾ e u n i1 r", "reunião": "ɾ e u n i o1 n", "reuniões": "ɾ e u n i oj1 n s", "reúne": "ɾ e u1 n i", "triunfo": "t ɾ i u1 n f o", "coimbra": "k o i1 m b ɾ a",
+       "luiza": "l u i1 z a", "uivar": "u j v a1 r", "paul": "p ɔ1 w", "este": "e1 s tʃ i", "estes": "e1 s tʃ i s", "fora": "f ɔ1 ɾ a", "bola": "b ɔ1 l a", "bolas": "b ɔ1 l a s",
+       "ex": "e s", "e-mail": "i m ej1 l", "e-mails": "i m ej1 l s", "email": "i m ej1 l", "covid": "k o1 v i dʒ i", "fifa": "f i1 f a", "nasa": "n a1 z a", "unesco": "u n ɛ1 s k o", "unicef": "u n i s ɛ1 f i",
        "câmara": "k a1 m a ɾ a", "câmaras": "k a1 m a ɾ a s", "câmera": "k a1 m e ɾ a", "câmeras": "k a1 m e ɾ a s",
        "site": "s aj1 tʃ i", "sites": "s aj1 tʃ i s", "show": "ʃ o1 w", "shows": "ʃ o1 w s",
        "smartphone": "s m a r t f o1 n i", "smartphones": "s m a r t f o1 n i s",
@@ -164,6 +166,7 @@ _S_FIRST = re.compile("s(?:[bdfgklmnpqtvw]|c[^eiéí])")
 _STOPS = frozenset(("p", "b", "t", "d", "k", "g", "f", "v", "ʃ", "tʃ", "dʒ"))
 
 
+_OSA = re.compile("(?<!esp)(?<!rap)os(?:as?|os)$")
 _ACCENTED = re.compile("[áéíóúâêôãõ]")
 
 
@@ -360,7 +363,7 @@ class Portuguese(CodeG2P):
                "x": "xis", "y": "ípsilon", "z": "zê"}
     symbols = {"%": "por cento", "&": "e", "$": "dólares", "€": "euros", "£": "libras", "R$": "reais", "+": "mais", "=": "igual",
                "@": "arroba", "°": "graus"}
-    abbrev = {"sr": "senhor", "sra": "senhora", "dr": "doutor", "dra": "doutora", "etc": "etcétera",
+    abbrev = {"vc": "você", "vcs": "vocês", "tb": "também", "tbm": "também", "sr": "senhor", "sra": "senhora", "dr": "doutor", "dra": "doutora", "etc": "etcétera",
               "km": "quilômetros", "kg": "quilos", "cm": "centímetros", "av": "avenida", "pág": "página",
               "nº": "número", "eua": "estados unidos", "a.c": "antes de cristo", "d.c": "depois de cristo"}
     after_num = {"h": "horas"}
@@ -440,6 +443,8 @@ class Portuguese(CodeG2P):
                     break
         if v is None:
             return None
+        if v == "" and _OSA.search(w):
+            v = "ɔ"                                    # famosa, famosos; famoso keeps its o
         if v in ("ɛ", "ɔ", "e", "o"):
             return [rules(w, v)]
         if v:

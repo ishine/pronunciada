@@ -415,7 +415,7 @@ class EuG2P(G2P):
                         out[i] = ("say", self.regnal[n - 1])
                 if i in out:
                     continue
-            if t.text.endswith(".") and f"{w}.{nxt}" in self.abbrev and len(w) == len(nxt) == 1 and toks[i + 1].text.endswith("."):
+            if t.text.endswith(".") and f"{w}.{nxt}" in self.abbrev and (len(w) == len(nxt) == 1 and toks[i + 1].text.endswith(".") or len(nxt) > 1 and toks[i + 1].span[0] == t.span[1]):
                 out[i], out[i + 1] = ("say", self.abbrev[f"{w}.{nxt}"]), ("drop", "")      # "a. C." like "a.C."
             elif (w, nxt) in self.before_word:
                 out[i] = ("say", self.before_word[w, nxt])

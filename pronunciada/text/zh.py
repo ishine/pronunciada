@@ -128,6 +128,8 @@ def _signs(text: str) -> dict[int, tuple[int, str]]:
     runs, whole = codes(text)
     for m in SIGN.GROUPED.finditer(text):
         out[m.start()] = m.end(), number_reading(re.sub("[ .]", "", m[0]), text[m.end():].lstrip()[:1], "", text[m.end():m.end() + 12])
+    for m in SIGN.DATE.finditer(text):
+        out[m.start()] = m.end(), "".join(_DIG[int(c)] for c in m[1]) + "年" + _tens(int(m[3])) + "月" + _tens(int(m[4])) + "日"
     for m in SIGN.fractions(text):
         out[m.start()] = m.end(), ("又" if re.search(r"\d $", text[:m.start()]) else "") + _tens(int(m[2])) + "分之" + _tens(int(m[1]))
     for m in SIGN.RATIO.finditer(text):

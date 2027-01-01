@@ -76,7 +76,8 @@ class French(CodeG2P):
     scales = frozenset({"mille", "million", "millions", "milliard", "milliards"})
     amount_of = "de"
     degrees = {"c": "celsius", "f": "fahrenheit"}
-    own = {"covid": "k ɔ v i d", "sœurs": "s œ ʁ", "suffit": "s y f i", "suffisent": "s y f i z", "hongrie": "ɔ̃ g ʁ i",
+    own = {"mail": "m ɛ l", "mails": "m ɛ l", "wifi": "w i f i", "wi-fi": "w i f i", "hamburger": "ɑ̃ b u ʁ g œ ʁ", "hamburgers": "ɑ̃ b u ʁ g œ ʁ", "burger": "b œ ʁ g œ ʁ",
+           "saône": "s o n", "jeans": "dʒ i n", "denim": "d ə n i m", "covid": "k ɔ v i d", "sœurs": "s œ ʁ", "suffit": "s y f i", "suffisent": "s y f i z", "hongrie": "ɔ̃ g ʁ i",
            "hongrois": "ɔ̃ g ʁ w a", "hongroise": "ɔ̃ g ʁ w a z", "fasse": "f a s", "fasses": "f a s", "fassent": "f a s",
            "kong": "k ɔ̃ g", "messieurs": "m e s j ø", "eurent": "y ʁ", "jean": "ʒ ɑ̃", "ier": "p ʁ ə m j e", "xve": "k ɛ̃ z j ɛ m",
            "google": "g u g œ l", "iphone": "a j f ɔ n", "ipad": "a j p a d", "facebook": "f ɛ j s b u k", "whatsapp": "w a t s a p",
@@ -129,6 +130,8 @@ class French(CodeG2P):
                 a, b = toks[i - 1].span[0], t.span[1]
                 toks[i - 1] = C.Tok(text[a:b], (a, b), "num")
                 out[i - 1], out[i] = ("say", "seconde"), ("drop", "")
+            elif t.text == "jean" and prev in ("un", "le", "ce", "mon", "ton", "son", "en", "petit", "nouveau"):          # the trousers
+                out[i] = ("say", "jeans")
             elif t.text == "00" and prev == "h" and i > 1 and toks[i - 2].kind == "num":                       # 8 h 00: huit heures
                 out[i] = ("drop", "")
             elif t.kind == "word" and t.text.endswith("ent") and len(t.text) > 5 and t.text.islower() and i not in out:      # ils twittent

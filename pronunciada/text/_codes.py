@@ -10,6 +10,8 @@ _HYPHENS = re.compile(r"(?<![0-9A-Za-z_.,/+-])(?:1[-‑–])?(?:\(\d{2,5}\) ?|\d
 _DOTS = re.compile(r"(?<![0-9A-Za-z_.,/+-])\d{3}\.\d{3}\.\d{4}(?![0-9A-Za-z_/]|[.,-]\d)")
 # 020 7946 0958, 0171/123 456, 06 12 34 56 78: the first group begins with a zero
 _ZERO = re.compile(r"(?<![0-9A-Za-z_.,/+:-])\(?0\d{1,5}\)?(?:[ \u00a0./‑–-]\d{2,8}){1,5}(?![0-9A-Za-z_/]|[.,:-]\d)")
+# 333 1234567, 347 123 4567: Italian mobile numbers; 612 345 678: Spanish and Polish ones, which groups of three do not tell from a number
+_MOBILE = re.compile(r"(?<![0-9A-Za-z_.,/+:-])3[2-9]\d[ \u00a0./-](?:\d{6,7}|\d{3}[ \u00a0]\d{4}|\d{2}[ \u00a0]\d{2}[ \u00a0]\d{3})(?![0-9A-Za-z_/]|[.,:-]\d)")
 _DATE = re.compile(r"[0-3]?\d([ ./‑–-])[01]?\d\1(?:\d\d|[12]\d{3})")
 _PAIRS = re.compile(r"0\d(?:[ \u00a0.‑–-]\d\d){3,}")
 
@@ -31,7 +33,7 @@ def codes(text: str) -> tuple[set[tuple[int, int]], list[tuple[int, int]]]:
     whole: list[tuple[int, int]] = []
     if not re.search(r"\d{3}|\b0\d", text):
         return runs, whole
-    for pat, good in ((_PLUS, _long_enough), (_HYPHENS, lambda s: _long_enough(s) and _hyphens(s)), (_DOTS, _long_enough),
+    for pat, good in ((_PLUS, _long_enough), (_HYPHENS, lambda s: _long_enough(s) and _hyphens(s)), (_DOTS, _long_enough), (_MOBILE, _long_enough),
                       (_ZERO, lambda s: _long_enough(s) and not _DATE.fullmatch(s))):
         for m in pat.finditer(text):
             if not good(m[0]) or any(a < m.end() and m.start() < b for a, b in whole):

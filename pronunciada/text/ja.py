@@ -115,7 +115,7 @@ def import_pyopenjtalk():
 
 
 # Units after a number, and how many of their moras are always said: キロ(メートル).
-_UNITS = {"km": ("キロメートル", 2), "kg": ("キログラム", 2), "cm": ("センチメートル", 3), "mm": ("ミリメートル", 2), "m": ("メートル", 4),
+_UNITS = {"km/h": ("キロメートル", 2), "km": ("キロメートル", 2), "kg": ("キログラム", 2), "cm": ("センチメートル", 3), "mm": ("ミリメートル", 2), "m": ("メートル", 4),
           "g": ("グラム", 3), "°C": ("度", 2), "℃": ("度", 2), "°": ("度", 2), "mg": ("ミリグラム", 9), "ml": ("ミリリットル", 9),
           "mL": ("ミリリットル", 9), "L": ("リットル", 9), "ha": ("ヘクタール", 9), "GB": ("ギガバイト", 9), "MB": ("メガバイト", 9),
           "TB": ("テラバイト", 9), "GHz": ("ギガヘルツ", 9), "MHz": ("メガヘルツ", 9), "kHz": ("キロヘルツ", 9), "Hz": ("ヘルツ", 9),
@@ -156,6 +156,8 @@ def _modern(text: str) -> str:
 def _signs(text: str) -> list[tuple[int, int, str]]:
     """(start, end, words) of the numbers written with signs: 1/2 -> 2分の1, $100 -> 100ドル, -5 -> マイナス5."""
     out = [(*m.span(), re.sub("[ .]", "", m[0])) for m in SIGN.GROUPED.finditer(text)]
+    dates = [(*m.span(), f"{m[1]}年{int(m[3])}月{int(m[4])}日") for m in SIGN.DATE.finditer(text)]
+    out = dates + [x for x in out if not any(a < x[1] and x[0] < b for a, b, _ in dates)]
     for m in SIGN.fractions(text):
         out.append((*m.span(), ("と" if re.search(r"\d $", text[:m.start()]) else "") + f"{m[2]}分の{m[1]}"))
     out += [(*m.span(), f"{m[1]}対{m[2]}") for m in SIGN.RATIO.finditer(text) if not _WRITTEN.match(text, m.start())]

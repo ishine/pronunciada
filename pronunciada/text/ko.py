@@ -186,7 +186,7 @@ def _possessive(word: str) -> bool:
 
 
 # units after a number
-_UNIT_NAMES = {"km": "킬로미터", "kg": "킬로그램", "cm": "센티미터", "mm": "밀리미터", "m": "미터", "g": "그램", "°C": "도", "℃": "도", "°F": "도", "°": "도",
+_UNIT_NAMES = {"km/h": "킬로미터", "km": "킬로미터", "kg": "킬로그램", "cm": "센티미터", "mm": "밀리미터", "m": "미터", "g": "그램", "°C": "도", "℃": "도", "°F": "도", "°": "도",
                "mg": "밀리그램", "ml": "밀리리터", "mL": "밀리리터", "L": "리터", "ha": "헥타르", "GB": "기가바이트", "MB": "메가바이트", "TB": "테라바이트",
                "GHz": "기가헤르츠", "MHz": "메가헤르츠", "kHz": "킬로헤르츠", "Hz": "헤르츠", "kW": "킬로와트", "W": "와트", "V": "볼트",
                "$": "달러", "＄": "달러", "€": "유로", "£": "파운드", "¥": "엔", "￥": "엔", "₩": "원", "￦": "원"}
@@ -209,6 +209,9 @@ def _signs(text: str) -> dict[int, tuple[int, str, str]]:
             out[m.start(2)] = m.end(), _sino_int(mm) + ("" if text[m.end():].startswith("분") else "분"), "in"
     for m in SIGN.GROUPED.finditer(text):
         out[m.start()] = m.end(), number_reading(re.sub("[ .]", "", m[0]), text[m.end():m.end() + 8]), "in"
+    for m in SIGN.DATE.finditer(text):
+        month = {6: "유", 10: "시"}.get(int(m[3]), _sino_int(int(m[3])))
+        out[m.start()] = m.end(), f"{_sino_int(int(m[1]))}년{month}월{_sino_int(int(m[4]))}일", "in"
     for m in SIGN.fractions(text):
         more = "과" if re.search(r"\d $", text[:m.start()]) else ""
         out[m.start()] = m.end(), f"{more}{_sino_int(int(m[2]))}분의{_sino_int(int(m[1]))}", "in"

@@ -301,3 +301,17 @@ def test_english_short_forms_of_every_day(text, k, other):
 def test_room_numbers():
     assert "".join(said("en", "two oh five")) in readings("room 205", 1) and "".join(said("en", "nine one one")) in readings("call 911", 1)
     assert "".join(said("en", "one seventeen")) in readings("flight 117", 1)
+
+
+@pytest.mark.parametrize("lang, text, k, sounds", [
+    ("fr", "un jean bleu", 1, "dʒin"), ("fr", "Jean arrive", 0, "ʒɑ̃"), ("fr", "le wifi", 1, "wifi"), ("it", "P.zza Roma", 0, "pjatsa"), ("pt", "Coimbra", 0, "koimbɾa"),
+    ("pt", "famosa", 0, "famɔza"), ("pt", "esposa", 0, "espoza"), ("ko", "2024.3.15에", 0, "itʃʰɔniʃipsanjɔnsamwɔlʃiboire")])
+def test_everyday_words_of_other_core_languages(lang, text, k, sounds):
+    assert word(lang, text, k) == sounds
+
+
+def test_dates_with_dots_are_dates():
+    for lang, year in (("ja", "nisennidʒuːjoneŋsaŋgatsu"), ("zh", "ɑɻliŋɑɻsɯnjɛnsanɥœ")):
+        for text in ("2024.3.15", "2024/03/15", "2024-3-15"):
+            assert "".join(said(lang, text)).startswith(year)
+    assert "njɛn" not in "".join(said("zh", "3.15"))

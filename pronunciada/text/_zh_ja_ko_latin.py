@@ -82,6 +82,7 @@ def find(text: str, names) -> list[Latin]:
 NUM = r"\d+(?:,\d{3})*(?:\.\d+)?"
 GROUPED = re.compile(r"(?<![\d.,])(?:\d{1,3}(?: \d{3})* 000|\d{1,3}(?:\.\d{3}){2,})(?![\d.,]?\d)")          # 10 000, 1.000.000
 _FRACTION = re.compile(r"(?<![\d/／.,:：-])(\d{1,2})[/／](\d{1,4})(?![\d/／]|[.,]\d|\s?[月日号號])")
+DATE = re.compile(r"(?<![\d./-])((?:19|20)\d\d)([./-])(0?[1-9]|1[0-2])\2(0?[1-9]|[12]\d|3[01])(?![\d/]|[.-]\d)")        # 2024.3.15, 2024/03/15
 RATIO = re.compile(r"(?<![\d:：./-])(\d{1,3}) ?[:：] ?(\d{1,3})(?![\d:：/-]|[.,]\d)")
 # a minus sign: nothing but a space, a bracket or a sign before it, or a word if degrees or per cent follow
 MINUS = re.compile(r"(?:(?<![^\s(（「“\"=＝:：,，、。])|(?<=[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3])(?=.[\d.]+ ?[°℃%％度도]))[-−–]("

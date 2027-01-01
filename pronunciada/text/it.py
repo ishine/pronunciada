@@ -145,7 +145,7 @@ class Italian(CodeG2P):
                "w": "doppia vu", "x": "ics", "y": "ipsilon", "z": "zeta"}
     symbols = {"%": "per cento", "&": "e", "$": "dollari", "€": "euro", "£": "sterline", "+": "più", "=": "uguale",
                "@": "chiocciola", "°": "gradi"}
-    abbrev = {"sig": "signor", "sigg": "signori", "sig.ra": "signora", "dott": "dottor", "prof": "professor",
+    abbrev = {"p.zza": "piazza", "p.za": "piazza", "c.so": "corso", "v.le": "viale", "f.lli": "fratelli", "sig": "signor", "sigg": "signori", "sig.ra": "signora", "dott": "dottor", "prof": "professor",
               "ecc": "eccetera", "etc": "eccetera", "km": "chilometri", "kg": "chilogrammi", "cm": "centimetri",
               "n": "numero", "pag": "pagina", "st": "san", "s": "san", "usa": "u esse a",
               "a.c": "avanti cristo", "d.c": "dopo cristo"}
