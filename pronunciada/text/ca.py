@@ -423,6 +423,7 @@ class Catalan(RuleG2P):
 
     def _tokens(self, text):
         """Roman numerals: ordinals up to ten (Felip II, segle V), plain numbers above (segle XIX)."""
+        text = re.sub("(?<=[a-zà-ú]l)[•.‧](?=l[a-zà-ú])", "·", text)            # col•legi, col.legi
         out = super()._tokens(text)
         for k in range(len(out) - 1, 0, -1):                    # 1r, 2n, 7a, 37è, 190a: ordinals
             t, span, said = out[k - 1]

@@ -305,6 +305,7 @@ def _sounds(v: str) -> list[Slot]:
     return out
 
 
+_LETTER_NAMES = dict(zip("אבגדהוזחטיכלמנסעפצק", "alef bet gimel dalet hey vav zayin xet tet yud kaf lamed mem nun samex ayin pey cadik kuf".split()))
 _NAMES = dict(zip("abcdefghijklmnopqrstuvwxyz", "ey bi si di i ef ji eC ay jey key el em en o pi kyu ar es ti yu vi dabelyu eks vay zi".split()))
 _BRAND = {"new": "nyu", "york": "york", "youtube": "yutub", "tom": "tom"}
 _LATIN = (("sch|sh", "$"), ("tch|ch", "C"), ("th", "t"), ("ph", "f"), ("ck|q|c(?![eiy])", "k"), ("c", "s"), ("x", "ks"), ("oo|ou", "u"), ("ee|ea", "i"), ("w", "v"),
@@ -387,6 +388,10 @@ class Hebrew(RuleG2P):
                 if rest:
                     return ["=" + "|".join(_joined(p, w[len(p):], first) if p else [first])] + ["=" + x for x in rest]
                 return ["=" + "|".join(y for x in full for y in (_joined(p, w[len(p):], x) if p else [x]))]
+            n = re.fullmatch('([טיכלמנסעפצק])"([א-ט])', w[len(p):]) if w.startswith(p) and len(p) < 2 else None
+            if n:                                                  # כיתה י"ב: a number, letter by letter
+                first = _LETTER_NAMES[n[1]]
+                return ["=" + "|".join(_joined(p, n[1], first) if p else [first]), "=" + _LETTER_NAMES[n[2]]]
         return None
 
     def readings(self, word: str, before: str = "", after: str = "") -> list[str]:

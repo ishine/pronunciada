@@ -605,7 +605,7 @@ class Scorer:
             else realign(before, outputs, ref, where, insertion=(ins, False))
         ev, *plain = evs
         if _rows is None and _edge and len(ref.words) > 2 and self.omit_cal and np.isfinite(ev.L_can) and ev.L_can > -1e5:
-            on = _U.skipped(lpa, ref, ev, lambda x: _present_prob(self.omit_cal, x), _U.read_otherwise(ref, self.lang))
+            on = _U.skipped(lpa, ref, ev, lambda x: _present_prob(self.omit_cal, x))
             if on:                               # a word or two skipped: the others are scored without them
                 left = iter(on)
                 said = [a and next(left) for a in said or [True] * len(on)]
@@ -1412,7 +1412,7 @@ class Scorer:
                             jd["sound"] - _J.stricter("sound", self.lang, self.tier), 0.0, _J.weight(self.lang))
                 p5 = np.clip(p5, 1e-4, 1 - 1e-4)
                 scores["total"] = float(np.clip(scores["total"] + _NV.learner_step(
-                    c["learner_u"], float(np.mean(np.log(p5 / (1 - p5)))), self.learner_adjust), 0.0, 1.0))
+                    c["learner_u"], float(np.mean(np.log(p5 / (1 - p5)))), self.learner_adjust, len(ref.phones)), 0.0, 1.0))
             if _J.GRADES.get(self.lang):
                 flu = scores["fluency"]
             if self.lang == "zh":
@@ -1500,6 +1500,10 @@ class Scorer:
                         sy.prob = min(sy.prob, w.prob)
                     if sy.tone_prob is not None:
                         sy.tone_prob = min(sy.tone_prob, w.prob)
+        for sy, rs in zip([x for w in words for x in w.syllables or []], ref.syllables):
+            # the heard tone is the first network's alone, the probability that of both: where the tone passes, it is the one asked for
+            if sy.tone_heard is not None and sy.tone_prob is not None and sy.tone_prob >= 0.5 and sy.tone_heard not in (rs.tone, *(rs.tone_alts or ())):
+                sy.tone_heard = rs.tone
         res = SentenceResult(self.lang, ref.text, sp, s, words, fluency=flu, completeness=comp,
                              warnings=list(c["warnings"]), scores=scores, tier=self.tier)
         if self.nativeness is not None:

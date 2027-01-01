@@ -8,7 +8,8 @@ they should not be averaged or compared with each other.
 | `prob` | sentence, word, sound | probability that a rater would accept it | yes |
 | `score` | word, sound | a grade, on the experts' scale divided by its top mark | no |
 | `scores["accuracy"]`, `["fluency"]`, `["prosodic"]`, `["total"]` | sentence | the experts' four 0 to 10 sentence ratings, divided by 10 | no |
-| `tone_prob` | word, syllable (Mandarin) | probability that the tone was right | no |
+| `tone_prob`, `stress_prob` | syllable | probability that the tone or the stress was right | no |
+| `tone_prob`, `stress_prob`, `length_prob` | word | the same for the whole word | yes |
 | `completeness` | sentence | share of the words that were said | no |
 
 ## Pass or fail: `prob`
@@ -54,7 +55,8 @@ do not mislead:
 
 ## Strictness
 
-`strictness` changes every `prob` and nothing else (`tone_prob` stays). An app that finds too many words marked in natural,
+`strictness` changes every `prob`, and the word's `tone_prob`, `stress_prob` and `length_prob` with it. The grades and the
+values of single syllables stay. An app that finds too many words marked in natural,
 connected speech can lower it: dropped or unreleased final consonants and reduced function words are
 judged against the full form of the word, and a lower strictness is the setting for accepting them.
 `scorer.rescore(result, strictness)` gives the result at another setting without running the model

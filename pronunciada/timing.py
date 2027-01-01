@@ -186,9 +186,9 @@ def _said(scorer, wav: np.ndarray, ref, dur: float, warnings: list):
         warnings.append("the text is too long for the audio (the expected sounds cannot all fit)")
         return False, [False] * n_words, aq, read
     if scorer.omit_cal and len(ref.words) > 2:
-        from .unread import part, read_otherwise, skipped
+        from .unread import part, skipped
 
-        on = skipped(lpa, ref, ev, lambda x: S._present_prob(scorer.omit_cal, x), read_otherwise(ref, scorer.lang))
+        on = skipped(lpa, ref, ev, lambda x: S._present_prob(scorer.omit_cal, x))
         if on:                  # as in Scorer.score: a word or two skipped
             left = iter(on)
             read = [a and next(left) for a in read]

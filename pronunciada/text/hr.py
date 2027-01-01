@@ -237,8 +237,8 @@ class CroatianG2P(SlavicG2P):
         w = word.replace("’", "'")
         s = []
         for part in re.split("[-‐‑']", w):
-            part = re.sub("yj(?=a$|u$|em$)", "y", part)
-            m = re.match(r"(.{3,}?)(a|u|om|ov\w{0,3}|em|e|i|ima)$", part)
+            part = re.sub(r"yj(?=a$|u$|em$|ev\w{0,3}$)", "y", part)
+            m = re.match(r"(.{3,}?)(a|u|om|[oe]v\w{0,3}|em|e|i|ima)$", part)
             if len(part) > 1 and not re.search("[aeiour]", part):
                 part = "".join(self.LETTERS.get(c, c) for c in part)            # http
             if part in WORDS:

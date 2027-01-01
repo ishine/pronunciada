@@ -119,37 +119,77 @@ def _others(steps: Sequence[int]) -> int:
 # recording as a whole fits the text better without it, by at least GAIN in log-probability; one word at a time, the best first.
 GAIN = 2.0
 SHORT = 4           # a word of fewer sounds (的, れ, son) is often only swallowed, and takes no room from the others
+OTHERS = 1 / 3      # sounds heard in the place of a word that are no other word's, for each of its own, from which on another word was said there
 MOST = 6            # words taken out of one reading, and candidates looked at each time
 
 
-def skipped(lp: np.ndarray, ref: Reference, ev, present, stay: Sequence[bool] = ()) -> list[bool] | None:
+def skipped(lp: np.ndarray, ref: Reference, ev, present) -> list[bool] | None:
     """Whether each word of `ref` was read, None when no word was skipped. ev: the evidence of align.score_reference for `ref`
-    and `lp`; present: the probability that a word was said, from the deletion evidence of its sounds; stay: words that are not
-    taken out (numbers and others that may have been read another way)."""
+    and `lp`; present: the probability that a word was said, from the deletion evidence of its sounds."""
     from .align import score_reference
 
     on = [True] * len(ref.words)
-    now, score = ref, ev
+    now, score, heard = ref, ev, None
     for _ in range(MOST):
         said = [present([s.llr_del for s in score.slots[slice(*w.phones)]]) for w in now.words]
         gone = sorted((p, k) for k, p in enumerate(said) if p < 0.5)
         if not gone or len(now.words) < 3 or len(gone) > len(ref.words) / 2:      # half of the text: another text, or noise
             break
+        if heard is None:
+            heard = _onsets(lp)
         place = [i for i, x in enumerate(on) if x]
-        gone = [(p, k) for p, k in gone if not (len(stay) and stay[place[k]])
-                and now.words[k].phones[1] - now.words[k].phones[0] >= SHORT][:MOST]
-        if not gone:
-            break
-        ways = []
+        free = {k for _, k in gone}
+        ways, tried = [], 0
         for _, k in gone:
-            less = part(now, [i != k for i in range(len(now.words))])
-            ways.append((score_reference(lp, less), less, k))
-        best, less, k = max(ways, key=lambda w: w[0].L_can)
+            w = now.words[k]
+            if w.phones[1] - w.phones[0] < SHORT :
+                continue
+            less = _without(now, {k})
+            fit = score_reference(lp, less)
+            if _share_of_others(heard, score, fit, w) < OTHERS:
+                ways.append((fit, less, {k}))
+            tried += 1
+            if tried == MOST:
+                break
+        if not ways:
+            break
+        best, less, out = max(ways, key=lambda w: w[0].L_can)
         if not best.L_can - score.L_can >= GAIN:
             break
-        on[place[k]] = False
+        # a short word beside it that was missing too (over the | lazy) would now find room and pass
+        for step in (-1, 1):
+            k = next(iter(out)) + step if step < 0 else max(out) + 1
+            while k in free and now.words[k].phones[1] - now.words[k].phones[0] < SHORT and len(now.words) - len(out) > 2:
+                fewer = _without(now, out | {k})
+                more = score_reference(lp, fewer)
+                if not more.L_can >= best.L_can:
+                    break
+                best, less, out = more, fewer, out | {k}
+                k += step
+        for k in out:
+            on[place[k]] = False
         now, score = less, best
     return None if all(on) else on
+
+
+def _without(ref: Reference, out: set[int]) -> Reference:
+    return part(ref, [i not in out for i in range(len(ref.words))])
+
+
+def _onsets(lp: np.ndarray) -> np.ndarray:
+    """1 at every row in which the speech model begins to hear a sound."""
+    from .acoustic import NON_SPEECH
+
+    ids = np.asarray(lp).argmax(-1)
+    return (np.concatenate([[True], ids[1:] != ids[:-1]]) & (ids >= NON_SPEECH)).astype(np.int64)
+
+
+def _share_of_others(heard: np.ndarray, ev, without, w) -> float:
+    """The sounds heard where the alignment has the word `w`, less those that the text without the word puts there, for each
+    sound of the word. Many: another word was said there, which is no skipped one, and its sounds must not fall to the neighbors."""
+    at = ev.slots[slice(*w.phones)]
+    a, b = min(x.start_frame for x in at), max(x.end_frame for x in at)
+    return float(heard[a:b].sum() - sum(a <= x.start_frame < b for x in without.slots)) / (w.phones[1] - w.phones[0])
 
 
 SKIPPED_WORD = 0.05
@@ -191,16 +231,6 @@ def part(ref: Reference, said: Sequence[bool]) -> Reference:
         place = {i: k for k, i in enumerate(i for i, on in enumerate(said) if on)}
         out.word_alternatives = {place[i]: v for i, v in more.items() if i in place}
     return out
-
-
-def read_otherwise(ref: Reference, lang: str) -> list[bool]:
-    """The words that may have been said another way than the reference has them: numbers, abbreviations, 今日."""
-    from .r20 import OTHER_START, _DIGIT, other_readings
-
-    given = getattr(ref, "word_alternatives", None) or {}
-    at = [(w.char_span or (0, 0)) for w in ref.words]
-    return [i in given or bool(_DIGIT.search(w.text)) or any(w.text.startswith(x) for x in OTHER_START.get(lang, ()))
-            or bool(other_readings(lang, w.text, ref.text[max(0, a - 12):a], ref.text[b:b + 12])) for i, (w, (a, b)) in enumerate(zip(ref.words, at))]
 
 
 def put_back(res: SentenceResult) -> SentenceResult:

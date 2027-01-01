@@ -409,6 +409,8 @@ class ThaiG2P(RuleG2P):
                         run[-1] = "แ"
                     elif c == "า" and run and run[-1] == "ํ":
                         run[-1] = "ำ"
+                    elif c == "า" and len(run) > 1 and run[-2] == "ํ" and run[-1] in TONE_MARKS:       # นํ้า: the ring typed before the tone
+                        run[-2:] = [run[-1], "ำ"]
                     else:
                         run.append(c)
                         at.append(a + m.start() + k)

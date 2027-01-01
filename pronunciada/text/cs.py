@@ -82,7 +82,7 @@ university junyversity;vancouver venkúvr;vasco vasko;versailles versaj;virgin v
 wales vejls;wall vól;washington vošinkton;web veb;weekend víkend;weise vajz;west vest;whisky visky;white vajt;who hú;
 wi-fi vifi;william viljam;williams viljams;wilson vilson;windows vindous;women vimen;women's vimens;world vorld;
 xinhua sinhua;yahoo jahú;york jork;young jang;youtube jůtůb;zhangjiakou džangďakou;zuckerberg cukrberk""".replace("\n", "").split(";"))
-ENDINGS = ("ových", "ovými", "ovým", "ovi", "ova", "ovo", "ovy", "ové", "ů", "em", "ům", "ech", "a", "u", "y", "e", "s", "m")
+ENDINGS = ("ův", "ových", "ovými", "ovým", "ovi", "ova", "ovo", "ovy", "ové", "ů", "em", "ům", "ech", "a", "u", "y", "e", "s", "m")
 MUTE_E = frozenset(("google", "apple", "iphone", "youtube", "steve"))
 
 # frequent words said otherwise than they are spelled, respelled (the usual way first)
@@ -222,7 +222,7 @@ CK = r"ck(?=$|[bdfghilmnpstvwz]|e[rty])"
 CT = r"(?<=[aei])ct(?![inív])"
 SCH = r"^sch(?=m|w|nei|nit|rod|red|les|oss)|sch$"
 LATIN = re.compile(rf"sh(?=[aeuo]\w|i|nu|$)|th|ph|kh|gh|{DH}|{CK}|{OO}|(?<!^n)(?<!^pr)(?<!^r)ee|[aeou]y|^y[aeou]|qu|^wh|tion|"
-                   rf"^ca(?!r|f|p[aá]|nd|nc)|^co(?=[lmnorstvw])(?!si|ln)|^cu(?=[beors])|{SCH}|sc[aou]\w|(.)\1$|{CT}|^c[rl](?!o|iv|on)")
+                   rf"^ca(?!r|f|p[aá]|nd|nc)|^co(?=[lmnorstvw])(?!si|ln)|^cu(?=[beors])|{SCH}|sc[aou]\w|(.)\1$|{CT}|^c[rl](?!o|iv|on|(?:a|u|em|y|ech|ům|ách|ami|ám)$)")
 NATIVE_SH = re.compile(r"^(?:ne)?s?sh(?:od|oř|ov|oz|on|or|r|án|ůr|ýb)")
 GROUPS = tuple((re.compile(a), b) for a, b in (
     ("skool|school", "skúl"), (SCH, "š"), ("tch", "č"), ("sh", "š"), ("ph", "f"), ("ght", "jt"), ("gh", "g"), (CK, "k"), ("kh", "k"), (DH, "d"), ("th", "t"), (OO, "u"),

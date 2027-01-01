@@ -21,6 +21,7 @@ import unicodedata
 from ..types import Reference
 from . import _count
 from ._codes import codes
+from ._dates import back, written_out
 from . import _eu_common as C
 from .base import G2P, shouted
 from ._respelled import respelled
@@ -53,6 +54,14 @@ LETTERS = {
     "ms": "e bi si di i ef ji ec ai je ke el em en o pi kiu ar es ti yu vi dabelyu eks wai zet",
     "fil": "ey bi si di i ef dyi eyts ay dyey key el em en o pi kyu ar es ti yu vi dobolyu eks way zi"}
 _CLUMP = re.compile("[B-DF-HJ-NP-TV-XZ]{3}|[A-Z]*[B-DF-HJ-NP-TV-XZ]{4}")
+# The forms of 1 and 2 (and of some others) that a figure may stand for. The count gives one of them; the others are accepted.
+_FIGURE = "\x01"
+EITHER = {
+    "cs": ("dva dvě", "jedna jeden jedno jednu"), "sk": ("dva dve", "jeden jedna jedno jednu"), "uk": ("два дві", "один одна одне одну"),
+    "bg": ("два две", "един една едно"), "hr": ("dva dvije", "jedan jedna jedno"), "pl": ("dwa dwie", "jeden jedna jedno"), "ro": ("doi două", "unu un o una"),
+    "sv": ("ett en",), "nb": ("en et ett", "sju syv", "tjue tyve", "tretti tredve", "sjuende syvende"), "da": ("en et",), "ca": ("un una u", "dos dues"),
+    "el": ("ένα ένας μία", "τρία τρεις", "τέσσερα τέσσερις")}
+EITHER = {lang: {w: tuple(dict.fromkeys([w, *row.split()])) for row in rows for w in row.split()} for lang, rows in EITHER.items()}
 # A figure like 11.00 is a time beside one of these words.
 _CLOCK_BEFORE = frozenset("kl klo klockan klokka klokken kello pukul jam godz godzina godzinie saat ora ore orele klukken στις часа".split())
 _CLOCK_AFTER = frozenset("uur hod hodin hodín óra órakor gmt utc h sati часа часов година години годині годин බජේ बजे wib wita cet est pst".split())
@@ -251,6 +260,8 @@ class RuleG2P(G2P):
 
     @functools.lru_cache(maxsize=20000)
     def _ways(self, word: str, before: str, after: str) -> tuple[str, ...]:
+        if word[:1] == _FIGURE:                 # a figure does not say which gender: 2 šestky is dvě
+            return tuple(dict.fromkeys(x for w in EITHER[self.lang][word[1:]] for x in self._ways(w, before, after)[:1]))
         own = respelled(self.lang, word.lower().replace("’", "'"))
         r = [x for v in own for x in ([v[1:]] if v[0] == "/" else self._said(v, before, after))] or self._said(word, before, after)
         r = [r] if isinstance(r, str) else list(r or ())
@@ -281,12 +292,19 @@ class RuleG2P(G2P):
             out.syls += [(a + k, b + k, s) for a, b, s in w.syls]
         return out
 
+    def _all_tokens(self, text: str) -> list:
+        """_tokens, with dates as if the month were written out, and the numbers that have a gender marked."""
+        out, places = written_out(text, self.lang, self.decimal_comma)
+        toks = back(self._tokens(out), places, text) if places else self._tokens(text)
+        either = EITHER.get(self.lang, {})
+        return [(t, span, [_FIGURE + w if w in either else w for w in words] if words and t[:1].isdecimal() else words) for t, span, words, *_ in toks]
+
     def __call__(self, text: str) -> Reference:
         # 'word': quotation marks, not the apostrophe of a short form
         shown = _ONE_QUOTED.sub(r'"\1"', unicodedata.normalize("NFC", text))
         warnings, dropped, items = [], [], []
         shout = shouted(shown)
-        for t, span, parts in self._tokens(shown):
+        for t, span, parts in self._all_tokens(shown):
             if parts == [t.lower()] and not shout and len(t) < 7 and t.isascii() and t.isalpha() and t.isupper() \
                     and _CLUMP.match(t):                        # "RSPCA" is spelled
                 own = LETTERS.get(self.lang, "a b c d e f g h i j k l m n o p q r s t u v w x y z").split()

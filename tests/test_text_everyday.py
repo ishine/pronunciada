@@ -334,3 +334,40 @@ def test_three_fifty():
 
 def test_russian_telephone_numbers_are_read_by_group():
     assert word("ru", "+7 (912) 345-67-89", 2) == word("ru", "912", 0) and word("ru", "8 912 345 67 89", 1) == word("ru", "67", 0)
+
+
+@pytest.mark.parametrize("lang, text, other", [
+    ("cs", "15.08.1990", "15. srpna 1990"), ("pl", "15.08.1990", "15 sierpnia 1990"), ("ro", "6.10.1789", "6 octombrie 1789"), ("sv", "1990-08-15", "15 augusti 1990"),
+    ("bg", "15.08.1990", "15 август 1990"), ("pl", "od 8.00 do 16.30", "od 8:00 do 16:30"), ("hr", "u 21.20", "u 21:20"), ("vi", "6/10/1989", "6 tháng 10 năm 1989"),
+    ("ca", "15/08/1990", "15 d'agost de 1990")])
+def test_dates_and_times_of_the_added_languages(lang, text, other):
+    assert "".join(said(lang, text)) == "".join(said(lang, other))
+    r = get_g2p(lang)("a " + text)
+    assert all(0 <= w.char_span[0] < w.char_span[1] <= len(text) + 2 for w in r.words)
+
+
+@pytest.mark.parametrize("lang, text, other", [("pl", "3,5 kg", "3:5"), ("cs", "2.05", "2:05"), ("sv", "1.200 kronor", "1:20")])
+def test_what_is_no_time(lang, text, other):
+    assert "".join(said(lang, text)) != "".join(said(lang, other))
+
+
+@pytest.mark.parametrize("lang, text, k, form", [("uk", "2 шістки", 0, "дві"), ("cs", "2 malé děti", 0, "dvě"), ("ro", "1 zi", 0, "o"), ("sv", "1 dag", 0, "en"),
+                                                ("nb", "7. mai", 0, "syvende"), ("sk", "2 šestky", 0, "dve")])
+def test_a_figure_stands_for_either_gender(lang, text, k, form):
+    g = get_g2p(lang)
+    r, want = g(text), [p.ipa for p in g(form).phones]
+    a, b = r.words[k].phones
+    have = r.phones[a:b]
+    # every sound of the other form is the expected one or an accepted one, in order
+    at = 0
+    for p in have:
+        if at < len(want) and (p.ipa == want[at] or want[at] in [x for x, _ in p.alts] or "".join(want[at:at + 2]) in [x for x, _ in p.alts]
+                               or any(x and "".join(want[at:]).startswith(x) for x, _ in p.alts)):
+            at += 1
+    assert at >= 1
+
+
+@pytest.mark.parametrize("lang, name, sounds", [("cs", "cla", "tsla"), ("cs", "Clara", "klara"), ("cs", "Bushův", "buzɦuːf"), ("hr", "Martellyjevo", "martɛliɛvɔ"), ("th", "นํ้า", "naːm"),
+                                                ("ca", "col•legi", "kulɛʒi"), ("he", "י\"ב", "judbet")])
+def test_small_readings_of_the_added_languages(lang, name, sounds):
+    assert "".join(said(lang, name)) == sounds

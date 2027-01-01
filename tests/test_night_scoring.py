@@ -76,16 +76,15 @@ def test_a_right_reading_loses_no_word(scorers, tts):
     c = r._pronunciada
     assert not any(w.omitted for w in r.words) and not c.get("unread")
     assert skipped(c["lpa"], c["ref"], c["ev"], lambda x: 1.0) is None
-    stay = [True] * len(r.words)
-    assert skipped(c["lpa"], c["ref"], c["ev"], lambda x: 0.0, stay) is None      # words that may have been read another way stay
+    assert skipped(c["lpa"], c["ref"], c["ev"], lambda x: 0.0) is None            # all of them missing: another text, which is not this rule's
 
 
-def test_words_that_may_be_read_another_way():
-    from pronunciada.text import get_g2p
-    from pronunciada.unread import read_otherwise
-
-    assert read_otherwise(get_g2p("en")("in 2013 e.g. the cat"), "en") == [False, True, True, False, False]
-    assert read_otherwise(get_g2p("ja")("今日は寂しい"), "ja")[0]
+def test_a_number_said_another_way_is_not_skipped_and_one_left_out_is(scorers, tts):
+    s = scorers("en")
+    r = s.score(tts("We moved to the city in two thousand thirteen with the children"), "We moved to the city in 2013 with the children")
+    assert not any(w.omitted for w in r.words) and all(w.prob > 0.5 for w in r.words)
+    r = s.score(tts("We moved to the city with the children"), "We moved to the city 2013 with the children")
+    assert [w.text for w in r.words if w.omitted] == ["2013"]
 
 
 def test_syllable_stress_passes_where_the_word_does():
@@ -133,3 +132,37 @@ def test_an_upload_that_was_cut_off_is_refused(chunked):
         srv.shutdown()
         srv.server_close()
     assert got.startswith(b"HTTP/1.1 400") and b"incomplete" in got
+
+
+def test_a_short_word_skipped_with_a_long_one_is_missing_too(scorers, tts):
+    r = scorers("en").score(tts("The quick brown fox jumps dog"), "The quick brown fox jumps over the lazy dog")
+    gone = [w.text for w in r.words if w.omitted]
+    assert "the" in gone and "dog" not in gone and "jumps" not in gone
+
+
+def test_another_word_in_its_place_is_wrong_and_not_skipped(scorers, tts):
+    s = scorers("en")
+    r = s.score(tts("The quick brown elephant jumps over the lazy dog"), "The quick brown kangaroo jumps over the lazy dog")
+    w = {x.text: x for x in r.words}
+    assert w["kangaroo"].prob < 0.5 and w["kangaroo"].end - w["kangaroo"].start > 0.1          # its time is still shown
+    assert all(x.prob > 0.5 for x in r.words if x.text != "kangaroo")
+
+
+def test_the_heard_tone_agrees_with_the_verdict(scorers):
+    from pronunciada.types import SyllableResult
+
+    assert SyllableResult.__dataclass_fields__["tone_heard"]
+    s = scorers("zh")
+    r = s.score(np.zeros(32000, np.float32), "你好")
+    assert all(y.tone_prob is None or y.tone_prob < 0.5 for w in r.words for y in w.syllables)
+
+
+def test_the_total_of_a_short_prompt_is_not_taken_for_an_accent():
+    from pronunciada.nativeness import learner_step
+
+    a = {"accent": 0.2, "sounds": 0.04, "median": 5.98, "spread": 0.41}
+    short = learner_step(-6.0, 4.0, a, 8)                       # a native "es Colombia"
+    assert short > learner_step(-6.0, 4.0, a) + 0.05
+    for count in (60, 90, 400):
+        assert learner_step(-6.0, 4.0, a, count) == learner_step(-6.0, 4.0, a)
+    assert learner_step(-6.0, 4.0, a, 20) > learner_step(-6.0, 4.0, a, 40)

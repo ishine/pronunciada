@@ -59,11 +59,21 @@ def penalty(u: float, start: float, width: float, max_points: float) -> float:
     return float(max_points * np.clip((start - u) / width, 0.0, 1.0))
 
 
-def learner_step(u: float, sounds: float, a: dict) -> float:
+# Both values fall with the length of the prompt alone: the model was taught on sentences, and a native Spanish "es Colombia" looked as
+# foreign as a strong accent in a sentence. So much is given back, for each 1/sounds above that of FULL sounds: fitted on native
+# Common Voice clips, checked on FLEURS (under 15 sounds, 85 of 283 native readings had a total below 0.5, now 19) and on native
+# against non-native German (AUC of the total 0.730, now 0.774).
+SHORT_U, SHORT_Z, FULL = 29.6, 29.2, 60
+
+
+def learner_step(u: float, sounds: float, a: dict, count: int = FULL) -> float:
     """What the second model (config "learner_accent") adds to the 0-1 sentence total. It was taught on rated
     learners as well, so it also tells a strong accent from a light one. u: its score in units of the language's
-    native speakers. sounds: the mean log-odds of the sentence's sounds, brought to the same kind of units."""
-    z = (sounds - a["median"]) / a["spread"]
+    native speakers. sounds: the mean log-odds of the sentence's sounds, brought to the same kind of units. count: how many
+    sounds the sentence has."""
+    short = max(0.0, 1.0 / max(count, 5) - 1.0 / FULL)
+    u += SHORT_U * short
+    z = (sounds - a["median"]) / a["spread"] + SHORT_Z * short
     return float(a["accent"] * np.clip(u, -30.0, 1.0) / 8.0 + a["sounds"] * np.clip(z, -6.0, 1.0))
 
 

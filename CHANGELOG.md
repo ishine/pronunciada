@@ -3,6 +3,30 @@
 Each release has full notes, with the measurements behind every change, on the
 [releases page](https://github.com/moglearn/pronunciada/releases). This file is the short version.
 
+## Unreleased
+
+Found in a night of testing against real recordings and everyday texts in all 35 languages.
+
+- One skipped word no longer fails the words beside it. Of the right words next to a word that was left out, 28 % failed in English and
+  33 % in German; now 0.5 % and 4.5 %. The same goes for `timings()`. A wrong word said in its place is still marked as wrong.
+- Digital silence never passes. Some one-word prompts in German and Portuguese could (`man` 0.90).
+- Mandarin: a tone that the text accepts besides the usual one (Taiwan readings of 危险, 研究, 星期) is judged as it was said. Of 57 words
+  with such a tone, 2 fail where 13 did. `tone_heard` no longer contradicts a tone that passes.
+- A last word that was clearly heard is no longer reported as missing.
+- Outside English, a word that fails for its tone or its stress no longer shows a `score` near the top.
+- `syllable.stress_prob` is under 0.5 for about 1 % of right words, where it was for 16 %.
+- English numbers and dates pass in the other usual ways of saying them: 2013 as two thousand thirteen, July 1 as July first, 1,000 as a thousand,
+  room 205 as two oh five, $3.50 as three fifty. Also WWII, e.g., km/h, and in Japanese 今日, 寂しい and その他.
+- Telephone numbers, codes and years with letters are read as people say them in every language, as are $2.5B, 1990's, II Guerra Mundial,
+  2024.3.15, and, in the added languages, dates such as 15.08.1990 and times such as 8.30. A figure 1 or 2 is accepted in any gender.
+- English: contractions of any word (I'd've, these're), names of letters (GPS, LED, an IT job), Tues and Dept.
+- Italian: macchina, numero, prendere and parlano are stressed on the right syllable.
+- Russian: ё is an o, and е said for it no longer passes; с and к before в are not voiced.
+- German: Käse and nächste with a long e, and wichtig with either ending, are accepted. Portuguese: ainda, sair and caiu have all their syllables.
+- Mandarin and Japanese: a few hundred words with more than one reading (种子, 两只猫, 还钱, 数一数; 何曜日, 8分, 前下院議長).
+- Thai words with ฤ, Hebrew ג׳ and י"ב, Turkish XX. yüzyıl, and names with Czech and Croatian endings.
+- The HTTP server refuses an upload that was cut off. It scored the part that arrived.
+
 ## 2.1.0 (2026-12-30)
 
 - The same recording with a little more or less silence in front gets nearly the same score

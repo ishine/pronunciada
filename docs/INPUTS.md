@@ -39,8 +39,9 @@ res.audio["retry_recommended"]  # True -> ask for another take instead of showin
 ```
 
 `not_heard` means the recording holds none of the text's sounds (noise, silence, a cough). Every
-score is then 0 and every word is `omitted`. A clean recording with a voiced sound in it is never
-called `not_heard`; it is scored against the text.
+score is then 0 and every word is `omitted`. A prompt of one syllable that
+was said clearly is scored even where the speech model hears little of it. Short words are the hard case: of
+2,205 words cut out of sentences, 0.8 % came back as `not_heard`, and another take is the answer there too.
 
 ## Text
 

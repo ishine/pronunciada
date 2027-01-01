@@ -14,6 +14,7 @@
 #include <numeric>
 #include <map>
 #include <stdexcept>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -945,6 +946,7 @@ std::vector<bool> PronunciationScorer::Impl::Skipped(const AcousticOutput &ac,
                                                      const Target &target) const {
   static const double kGain = 2.0;  // in log-probability
   static const int32_t kMost = 6, kShort = 4;
+  static const double kOthers = 1.0 / 3.0;
   const size_t num_words = target.words.size();
   if (num_words < 3) return {};
   std::vector<bool> on(num_words, true);
@@ -958,6 +960,20 @@ std::vector<bool> PronunciationScorer::Impl::Skipped(const AcousticOutput &ac,
   Target now = target;
   Evidence score;
   if (!align(now, &score)) return {};
+  // the rows in which the speech model begins to hear a sound
+  std::vector<bool> heard(ac.num_frames, false);
+  int32_t previous = -1;
+  for (int32_t t = 0; t != ac.num_frames; ++t) {
+    const float *row = ac.log_probs.data() + static_cast<size_t>(t) * ac.vocab;
+    int32_t id = static_cast<int32_t>(std::max_element(row, row + ac.vocab) - row);
+    heard[t] = id != previous && id >= 4;  // ids 0-3 are not speech
+    previous = id;
+  }
+  auto without = [&](const std::set<int32_t> &out) {
+    std::vector<bool> keep(now.words.size(), true);
+    for (int32_t k : out) keep[k] = false;
+    return PartOf(now, keep);
+  };
   for (int32_t round = 0; round != kMost; ++round) {
     std::vector<double> del;
     for (const SlotEvidence &s : score.slots) del.push_back(s.llr_del);
@@ -969,33 +985,57 @@ std::vector<bool> PronunciationScorer::Impl::Skipped(const AcousticOutput &ac,
     // half of the text missing: another text, or noise
     if (gone.empty() || now.words.size() < 3 || gone.size() * 2 > num_words) break;
     std::sort(gone.begin(), gone.end());
-    Target best_target;
+    std::set<int32_t> free;
+    for (const auto &g : gone) free.insert(g.second);
+    Target less;
     Evidence best;
     best.l_can = kNegInf;
-    int32_t best_word = -1, tried = 0;
+    std::set<int32_t> out;
+    int32_t tried = 0;
     for (const auto &g : gone) {
       const TargetWord &w = now.words[g.second];
-      // numbers and others that may have been read another way stay
-      if (!w.alternatives.empty() || w.text.find_first_of("0123456789") != std::string::npos) continue;
-      if (w.end_sound - w.first_sound < kShort) continue;  // often only swallowed
+      const int32_t sounds = w.end_sound - w.first_sound;
+      if (sounds < kShort) continue;  // a short word is often only swallowed
       if (tried++ == kMost) break;
-      std::vector<bool> keep(now.words.size(), true);
-      keep[g.second] = false;
-      Target less = PartOf(now, keep);
+      Target t = without({g.second});
       Evidence ev;
-      if (!align(less, &ev) || !(ev.l_can > best.l_can)) continue;
+      if (!align(t, &ev)) continue;
+      // sounds in its place that are no other word's: another word was said
+      // there, and its sounds must not fall to the neighbors
+      int32_t a = ac.num_frames, b = 0, others = 0;
+      for (int32_t i = w.first_sound; i != w.end_sound; ++i) {
+        a = std::min<int32_t>(a, score.slots[i].start_frame);
+        b = std::max<int32_t>(b, score.slots[i].end_frame);
+      }
+      for (int32_t r = std::max(a, 0); r < std::min(b, ac.num_frames); ++r) others += heard[r];
+      for (const SlotEvidence &q : ev.slots) others -= q.start_frame >= a && q.start_frame < b;
+      if (static_cast<double>(others) / sounds >= kOthers) continue;
+      if (!(ev.l_can > best.l_can)) continue;
       best = std::move(ev);
-      best_target = std::move(less);
-      best_word = g.second;
+      less = std::move(t);
+      out = {g.second};
     }
-    if (best_word < 0 || !(best.l_can - score.l_can >= kGain)) break;
-    for (size_t i = 0, k = 0; i != num_words; ++i) {
-      if (on[i] && static_cast<int32_t>(k++) == best_word) {
-        on[i] = false;
-        break;
+    if (out.empty() || !(best.l_can - score.l_can >= kGain)) break;
+    // a short word beside it that was missing too would now find room and pass
+    for (int32_t step : {-1, 1}) {
+      int32_t k = step < 0 ? *out.begin() - 1 : *out.rbegin() + 1;
+      while (free.count(k) && now.words[k].end_sound - now.words[k].first_sound < kShort &&
+             now.words.size() - out.size() > 2) {
+        std::set<int32_t> more = out;
+        more.insert(k);
+        Target t = without(more);
+        Evidence ev;
+        if (!align(t, &ev) || !(ev.l_can >= best.l_can)) break;
+        best = std::move(ev);
+        less = std::move(t);
+        out = std::move(more);
+        k += step;
       }
     }
-    now = std::move(best_target);
+    for (size_t i = 0, k = 0; i != num_words; ++i) {
+      if (on[i] && out.count(static_cast<int32_t>(k++))) on[i] = false;
+    }
+    now = std::move(less);
     score = std::move(best);
   }
   if (std::count(on.begin(), on.end(), false) == 0) return {};
@@ -1262,6 +1302,8 @@ void PronunciationScorer::Impl::ListenAgain(const Prepared &p,
   PlanAgain(p, target, st);
 }
 
+static void HeardTones(const Target &target, PronunciationResult *r);
+
 PronunciationResult PronunciationScorer::Impl::End(const Prepared &p, Started st,
                                                    const Target &whole) const {
   const Target &target = st.said.empty() ? whole : st.part;
@@ -1319,6 +1361,7 @@ PronunciationResult PronunciationScorer::Impl::End(const Prepared &p, Started st
   }
   SettleBoth(target, st.read, &x);
   Close(p, &x.result);
+  HeardTones(target, &x.result);
   if (!st.said.empty()) PutBack(whole, st.said, &x.result);
   return std::move(x.result);
 }
@@ -2651,8 +2694,10 @@ PronunciationScorer::Impl::Pass PronunciationScorer::Impl::Evaluate(
           p = Clip(judge_->Mix(p, jd.sound[i] - judge_->SoundShift()), 1e-4, 1 - 1e-4);
           sum += std::log(p / (1 - p));
         }
-        double z = (sum / n - lrn_step_[2]) / lrn_step_[3];
-        sc[3] = Clip(sc[3] + lrn_step_[0] * Clip(learner_u, -30.0, 1.0) / 8 +
+        // both fall with the length of the prompt alone (nativeness.py SHORT_U)
+        const double brief = std::max(0.0, 1.0 / std::max(n, 5) - 1.0 / 60);
+        double z = (sum / n - lrn_step_[2]) / lrn_step_[3] + 29.2 * brief;
+        sc[3] = Clip(sc[3] + lrn_step_[0] * Clip(learner_u + 29.6 * brief, -30.0, 1.0) / 8 +
                          lrn_step_[1] * Clip(z, -6.0, 1.0),
                      0.0, 1.0);
       }
@@ -2774,6 +2819,19 @@ void PronunciationScorer::Impl::Settle(const Target &target, const std::vector<d
       SyllableScore &sy = r.syllables[i];
       if (sy.prob >= 0.0) sy.prob = std::min(sy.prob, w.prob);
       if (sy.tone_prob >= 0.0) sy.tone_prob = std::min(sy.tone_prob, w.prob);
+    }
+  }
+}
+
+// The heard tone is the first network's alone, the probability that of both:
+// where the tone passes, it is the one asked for.
+static void HeardTones(const Target &target, PronunciationResult *r) {
+  for (size_t i = 0; i < r->syllables.size() && i < target.syllables.size(); ++i) {
+    SyllableScore &y = r->syllables[i];
+    const TargetSyllable &t = target.syllables[i];
+    if (y.tone_heard > 0 && y.tone_prob >= 0.5 && y.tone_heard != t.tone &&
+        std::find(t.tone_alts.begin(), t.tone_alts.end(), y.tone_heard) == t.tone_alts.end()) {
+      y.tone_heard = t.tone;
     }
   }
 }
