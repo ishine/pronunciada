@@ -273,7 +273,7 @@
   "area": "swap benchmark",
   "lang": "fr",
   "measure": "native false alarms",
-  "cat": "ahead (not significant)"
+  "cat": "ahead (significant)"
  },
  {
   "area": "swap benchmark",
@@ -441,7 +441,7 @@
   "area": "cv-real test A",
   "lang": "zh",
   "measure": "zh-CN/A",
-  "cat": "behind (not significant)"
+  "cat": "level"
  },
  {
   "area": "cv-real test A",
