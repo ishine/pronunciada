@@ -98,6 +98,22 @@ def _limit(samples: int, rate: int, max_s: float | None) -> None:
                          "length). Score it in sentences, or set PRONUNCIADA_MAX_AUDIO_S")
 
 
+def _finished(data: bytes) -> bytes | None:
+    """A WAV whose recorder never went back to write the sizes (0 for the samples), with the sizes put in; None for any other."""
+    if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        return None
+    at = 12
+    while at + 8 <= len(data):
+        size = int.from_bytes(data[at + 4:at + 8], "little")
+        if data[at:at + 4] == b"data":
+            left = len(data) - at - 8
+            if size or not left:
+                return None
+            return data[:4] + (len(data) - 8).to_bytes(4, "little") + data[8:at + 4] + left.to_bytes(4, "little") + data[at + 8:]
+        at += 8 + size + size % 2
+    return None
+
+
 def _read_file(src, max_s: float | None = None):
     import soundfile as sf
 
@@ -122,8 +138,19 @@ def _read_file(src, max_s: float | None = None):
     elif not hasattr(src, "read"):
         raise AudioError(
             f"audio must be a path, file bytes, a file object, a NumPy array or (array, sample_rate); got {type(src).__name__}")
+    start = 0 if isinstance(src, (str, bytes)) or not hasattr(src, "tell") else src.tell()
     try:
         with sf.SoundFile(src) as f:
+            if not f.frames and f.format == "WAV":
+                if isinstance(src, str):
+                    with open(src, "rb") as g:
+                        whole = g.read()
+                else:
+                    src.seek(start)
+                    whole = src.read()
+                whole = _finished(whole) if isinstance(whole, bytes) else None
+                if whole:
+                    return _read_file(whole, max_s)
             _limit(f.frames, f.samplerate, max_s)               # before a small file that holds hours is unpacked
             return f.read(dtype="float32", always_2d=False), f.samplerate
     except AudioError:

@@ -306,6 +306,21 @@ def test_server_errors(server):
     assert c.getresponse().status == 411
 
 
+def test_a_kept_connection_survives_a_refused_request(server):
+    import http.client
+
+    c = http.client.HTTPConnection("127.0.0.1", server, timeout=30)
+    for _ in range(3):
+        c.request("POST", "/v1/score", _wav_bytes(), {"Content-Type": "audio/wav"})       # no text
+        r = c.getresponse()
+        assert r.status == 400 and r.getheader("Connection") == "close"
+        r.read()
+        c.request("GET", "/healthz")                                                         # the client connects again by itself
+        r = c.getresponse()
+        assert r.status == 200
+        r.read()
+
+
 def test_server_azure_compat(server):
     wav = _wav_bytes()
     hdr = base64.b64encode(json.dumps({"ReferenceText": WRONG, "GradingSystem": "HundredMark",

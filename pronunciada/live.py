@@ -131,6 +131,8 @@ class LiveScorer:
                 raise ValueError("this Scorer has no text front-end (frontend=False): pass a Reference")
             self.ref = scorer.g2p(prepare_text(text, scorer.lang))
         self.ref.validate()
+        if not self.ref.phones:
+            raise ValueError(f"no scorable sounds in {self.ref.text!r}")
         tid = token_ids()
         self._tokens, owner = [], []
         for p in self.ref.phones:
@@ -166,6 +168,8 @@ class LiveScorer:
         if x.ndim != 1:
             raise ValueError("feed() takes mono samples (a 1-D array)")
         if x.size:
+            if x.dtype.kind in "iu" and (x.dtype.kind == "u" or x.dtype.itemsize > 2) and not -32768 <= int(x.min()) <= int(x.max()) <= 32767:
+                raise ValueError(f"feed() takes float samples in [-1, 1] or 16-bit integers, got {x.dtype} up to {int(np.abs(x.astype(np.float64)).max())}")
             self._chunks.append(x.astype(np.float32) / 32768.0 if x.dtype.kind in "iu" else x.astype(np.float32))
             self._n += x.size
         self.result.duration = self._n / self.sample_rate

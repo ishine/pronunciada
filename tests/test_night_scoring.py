@@ -188,3 +188,35 @@ def test_loud_float_samples_after_silence_are_no_integers():
     assert abs(np.abs(load_audio(x)).max() - 1) < 0.01
     y = np.concatenate([np.zeros(5000), np.round(12000 * np.sin(np.arange(16000) / 9))]).astype(np.float32)
     assert abs(np.abs(load_audio(y)).max() - 12000 / 32768) < 0.01
+
+
+def test_a_wav_whose_header_was_never_finished(tmp_path):
+    import io
+
+    import soundfile as sf
+
+    from pronunciada.audio import load_audio
+
+    x = (0.3 * np.sin(np.arange(16000) / 9)).astype(np.float32)
+    for kind in ("PCM_16", "FLOAT"):
+        f = io.BytesIO()
+        sf.write(f, x, 16000, format="WAV", subtype=kind)
+        whole = f.getvalue()
+        at = whole.index(b"data") + 4
+        broken = whole[:at] + b"\0\0\0\0" + whole[at + 4:]
+        (tmp_path / "a.wav").write_bytes(broken)
+        for src in (broken, str(tmp_path / "a.wav"), io.BytesIO(broken)):
+            assert np.allclose(load_audio(src), load_audio(whole), atol=1e-4)
+    f = io.BytesIO()
+    sf.write(f, x[:0], 16000, format="WAV")
+    assert load_audio(f.getvalue()).size == 0                     # a take that is empty stays empty
+
+
+def test_live_refuses_integers_it_would_misread(scorers):
+    live = scorers("en").live("hello")
+    live.feed(np.zeros(160, np.int16))
+    live.feed([0, 120, -300])
+    with pytest.raises(ValueError, match="16-bit"):
+        live.feed(np.full(160, 2**30, np.int32))
+    with pytest.raises(ValueError):
+        scorers("en").live("😀")

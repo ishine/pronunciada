@@ -25,7 +25,8 @@ teaching (ship / sheep, think / sink): flag the sound when `prob < 0.5`.
   competitor itself. `against` may be any sound written in the model's symbols, also one outside
   the language.
 - Without `against`, the best-fitting other sound of the language is used and `named` is false.
-  This open form is looser: about 2.5 % of native English sounds fall below 0.5.
+  This open form is looser: about 2.5 % of native English sounds fall below 0.5. It needs the sounds of
+  the language and works in the first ten languages; in the others `prob` is `None` unless `against` is named.
 
 What to expect (held-out, rules written beforehand):
 

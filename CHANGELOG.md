@@ -42,7 +42,8 @@ Found in a night of testing against real recordings and everyday texts in all 35
   matter whether they stopped early, started late, or skipped a passage. Before, the words that were said could fail along with the
   others: with one sentence read out of eight, all of them did. A word marked `omitted` never has a passing score. `timings()`
   finds the words that were read in the same way, and gives the others no time.
-- One word asked for and a whole sentence said fails, with a warning, where it could pass before.
+- One word asked for and a whole sentence said fails in most cases, with a warning, where it could pass before. (Measured later:
+  16 % pass where the word is in the sentence, 1 % where it is not.)
 - Only the first or the last half of a word said no longer passes as the word. Of 928 recordings cut in the middle of the word, 8 %
   still pass (31 % before), and one of 516 whole words fails that passed. German phrases of two or three words no longer pass
   with one of the words left out.

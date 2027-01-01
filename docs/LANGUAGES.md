@@ -83,7 +83,7 @@ How the text is read:
 - `(ə)` is a sound that may be left out.
 - Tone letters and tone numbers are ignored: tones are scored only for Mandarin as a core language.
 - A symbol the acoustic model does not have is dropped and named in `result.warnings`
-  (`ipa_dropped:ǃ`). Its inventory is [phones.json](phones.json).
+  (`ipa_dropped:ʭ`). Its inventory is [phones.json](phones.json).
 
 Write what you want to hear. A narrow transcription (`[ˈlaðo]`) is held to its detail, a broad one
 (`/ˈlado/`) is not, and the model was mostly taught broad transcriptions. The tier does not know
