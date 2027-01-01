@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 from . import _eu_common as C
+from . import _it_stress as S
 from ._borrowed import adapted, flat_a, soft_ends
 from ._es_fr_it_pt import CodeG2P
 from ._eu_lts import LADDER, _key
@@ -217,7 +218,10 @@ class Italian(CodeG2P):
             return phones                        # the accent has set it
         out = [C.parse_phone(p)[0] for p in phones]
         nuc = [i for i, p in enumerate(out) if C.is_nucleus_ipa(p)]
-        if nuc and word.endswith("ano") and len(nuc) > 2 and (word[:-2] + "re" in self.lex or word[:-3] + "iare" in self.lex):
+        k = S.from_end(word, self.lex.__contains__) if len(nuc) > 2 and word[-1:] not in "àèéìòóù" else None
+        if k and len(nuc) > k:
+            out[nuc[-1 - k]] += "1"
+        elif nuc and word.endswith("ano") and len(nuc) > 2 and (word[:-2] + "re" in self.lex or word[:-3] + "iare" in self.lex):
             out[nuc[-3]] += "1"                  # trovano from trovare
         elif nuc:
             out[nuc[len(nuc) - 1 - min(len(nuc) - 1, stress_from_end(word, len(nuc)))]] += "1"
@@ -226,7 +230,7 @@ class Italian(CodeG2P):
     def rewrite(self, phones, word):
         """ZIPA conventions on FLEURS it_it: ʎ ɲ ʃ (always long between vowels) are written
         single, geminate affricates as one affricate."""
-        out = []
+        out, phones = [], self._moved(list(phones), word)
         for t in phones:
             ipa, st = C.parse_phone(t)
             if ipa == "ɔ":                       # ZIPA writes o for 62 % of open ɔ
@@ -259,6 +263,18 @@ class Italian(CodeG2P):
                         return [ph]
             return None
         return super().lookup(w)
+
+    def _moved(self, phones, w):
+        """The stress where the written-down words and the rules for verbs have it (_it_stress)."""
+        nuc = [i for i, p in enumerate(phones) if C.is_nucleus_ipa(C.parse_phone(p)[0])]
+        if len(nuc) < 3 or w[-1:] in "àèéìòóù" or w in self.names:
+            return phones
+        k = S.from_end(w, self.lex.__contains__)
+        if k is None or len(nuc) <= k or any(p[-1] == "1" and p[0] in "ɛɔ" for p in phones):           # an open e or o is stressed
+            return phones
+        out = [p.rstrip("1") for p in phones]
+        out[nuc[-1 - k]] += "1"
+        return out
 
     def borrowed(self, w):
         if not self.loan_spelling.search(w) or w[-1] in "lmnr" and any(w + v in self.lex for v in "eoi"):       # signor, minor, final

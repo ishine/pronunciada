@@ -944,7 +944,7 @@ PronunciationResult PronunciationScorer::Impl::Finish(const Prepared &p,
 std::vector<bool> PronunciationScorer::Impl::Skipped(const AcousticOutput &ac,
                                                      const Target &target) const {
   static const double kGain = 2.0;  // in log-probability
-  static const int32_t kMost = 6;
+  static const int32_t kMost = 6, kShort = 4;
   const size_t num_words = target.words.size();
   if (num_words < 3) return {};
   std::vector<bool> on(num_words, true);
@@ -977,6 +977,7 @@ std::vector<bool> PronunciationScorer::Impl::Skipped(const AcousticOutput &ac,
       const TargetWord &w = now.words[g.second];
       // numbers and others that may have been read another way stay
       if (!w.alternatives.empty() || w.text.find_first_of("0123456789") != std::string::npos) continue;
+      if (w.end_sound - w.first_sound < kShort) continue;  // often only swallowed
       if (tried++ == kMost) break;
       std::vector<bool> keep(now.words.size(), true);
       keep[g.second] = false;

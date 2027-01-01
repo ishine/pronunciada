@@ -118,6 +118,7 @@ def _others(steps: Sequence[int]) -> int:
 # of their neighbors, and a third of the neighbors failed with them. So a word that the alignment calls missing is taken out when the
 # recording as a whole fits the text better without it, by at least GAIN in log-probability; one word at a time, the best first.
 GAIN = 2.0
+SHORT = 4           # a word of fewer sounds (的, れ, son) is often only swallowed, and takes no room from the others
 MOST = 6            # words taken out of one reading, and candidates looked at each time
 
 
@@ -135,7 +136,8 @@ def skipped(lp: np.ndarray, ref: Reference, ev, present, stay: Sequence[bool] = 
         if not gone or len(now.words) < 3 or len(gone) > len(ref.words) / 2:      # half of the text: another text, or noise
             break
         place = [i for i, x in enumerate(on) if x]
-        gone = [(p, k) for p, k in gone if not (len(stay) and stay[place[k]])][:MOST]
+        gone = [(p, k) for p, k in gone if not (len(stay) and stay[place[k]])
+                and now.words[k].phones[1] - now.words[k].phones[0] >= SHORT][:MOST]
         if not gone:
             break
         ways = []

@@ -249,3 +249,13 @@ def test_stray_accents_are_read(lang):
             get_g2p(lang)(text)
         except ValueError:                         # a text without a sound is refused, nothing else may happen
             pass
+
+
+@pytest.mark.parametrize("name, after", [
+    ("macchina", 2), ("numero", 2), ("tavolo", 2), ("difficile", 2), ("piccole", 2), ("prendere", 2), ("scrivere", 2), ("vedere", 1), ("quartiere", 1), ("credere", 2),
+    ("parlano", 2), ("prendono", 2), ("telefonano", 3), ("dimenticano", 3), ("italiano", 1), ("lontano", 1), ("africano", 1), ("cubani", 1), ("funziona", 1),
+    ("avevano", 2), ("divano", 1), ("bellissimo", 2), ("metterlo", 2), ("vederlo", 1), ("ottenere", 1), ("edifici", 1), ("bambino", 1), ("telefono", 2),
+    ("felice", 1), ("amici", 1), ("città", 0), ("persero", 2), ("potere", 1), ("scegliere", 2)])
+def test_italian_stress(name, after):
+    s = [y.stress for y in get_g2p("it")(name).syllables]
+    assert len(s) - 1 - s.index(1) == after
