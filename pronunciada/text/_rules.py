@@ -117,7 +117,7 @@ def tokens(text: str) -> list[tuple[str, tuple[int, int], str]]:
             m = _NUM.match(text, i)
             j = m.end() if m else i + 1
             out.append((text[i:j], (i, j), "num"))
-        elif _letter(ch):
+        elif _letter(ch) and unicodedata.category(ch)[0] != "M":          # an accent without a letter is no word
             j = i + 1
             while j < n and (_letter(text[j]) or (text[j] in _JOINERS and j + 1 < n and _letter(text[j + 1]))):
                 j += 1

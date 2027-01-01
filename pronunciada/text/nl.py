@@ -78,7 +78,7 @@ robert robbert; vanwege /vɑnʋeːɣə; vanavond /vɑnaːvənt; vanochtend /vɑn
 AS = dict(x.strip().split(" ", 1) for x in AS.replace("\n", " ").split(";"))
 AS |= dict(x.split("=") for x in """
 appartement=/ɑpɑrtəmɛnt appartementen=/ɑpɑrtəmɛntən evenement=/eːvənəmɛnt evenementen=/eːvənəmɛntən element=/eːləmɛnt
-elementen=/eːləmɛntən ongeacht=/ɔnɣəɑxt cacao=/kaːkɑu fahrenheit=/faːrənhɛit guru=/ɣuːruː bhutan=/buːtɑn smartphone=/smɑrtfoːn
+elementen=/eːləmɛntən ongeacht=/ɔnɣəɑxt champagne=/ʃɑmpɑnjə cacao=/kaːkɑu fahrenheit=/faːrənhɛit guru=/ɣuːruː bhutan=/buːtɑn smartphone=/smɑrtfoːn
 smartphones=/smɑrtfoːns sweater=/sʋɛtər sweaters=/sʋɛtərs facebook=/feːzbuːk youtube=/juːtjuːp cake=/keːk cakes=/keːks
 zoiets=/zoːiːts yoghurt=/jɔxʏrt jacket=/dʒɛkət jus=/ʒyː update=/ʏbdeːt updates=/ʏbdeːts tablet=/tɛblət tablets=/tɛbləts
 menu=/mənyː jam=/ʒɛm clown=/klɑun pizza=/piːtsaː pizza's=/piːtsaːs oma's=/oːmaːs opa's=/oːpaːs erwten=/ɛrtən

@@ -191,12 +191,12 @@ def test_japanese_words_with_two_readings(text, k, other):
     assert "".join(said("ja", other)) in ["".join(p.ipa for p in f.phones) for f in r20.text_fragments(g, "ja", r, k, r.words[k].text)]
 
 
-@pytest.mark.parametrize("dotted, plain", [("ещё", "еще"), ("самолёт", "самолет"), ("её", "ее"), ("ребёнок", "ребенок"), ("идёт", "идет")])
+@pytest.mark.parametrize("dotted, plain", [("ещё", "еще"), ("самолёт", "самолет"), ("её", "ее"), ("ребёнок", "ребенок"), ("идёт", "идет"), ("Алёш", "Алеш")])
 def test_russian_yo_is_an_o_with_and_without_the_dots(dotted, plain):
     for w in (dotted, plain):
         r = get_g2p("ru")(w)
         v = next(p for s in r.syllables if s.stress == 1 for p in r.phones[s.phones[0]:s.phones[1]] if p.is_nucleus)
-        assert v.ipa == "o" and "ɛ" not in [a for a, _ in v.alts]
+        assert v.ipa == "o" and ("ɛ" in [a for a, _ in v.alts]) == (w == plain)         # without the dots it may be meant as written
 
 
 def test_russian_word_that_may_be_yo_accepts_both():
@@ -233,3 +233,19 @@ def test_every_sound_of_the_table_can_be_an_alternative():
             p = C.P("a")
             p.add_alt(sound, -1.0)
             assert len(p.alts) == 1, sound
+
+
+@pytest.mark.parametrize("lang, text, want", [
+    ("th", "ฤดูหนาว", "rɯduːnaːw"), ("th", "โทรศัพท์", "tʰoːrasap"), ("th", "พฤกษา", "rɯk"), ("th", "กฤษณา", "rit"), ("tr", "XX. yüzyıl", "jiɾmindʒi"),
+    ("he", "קולג׳", "koledʒ"), ("he", "סנדוויץ'", "tʃ"), ("hi", "कृपया", "pəj"), ("nl", "champagne", "ʃɑmpɑnjə"), ("ar", "بسم الله", "bism")])
+def test_words_of_other_languages(lang, text, want):
+    assert want in "".join(said(lang, text))
+
+
+@pytest.mark.parametrize("lang", ["ro", "ca", "cs", "sk", "de", "fr", "it", "pt", "es", "en", "pl", "hr", "nl", "sv", "fi", "hu", "tr"])
+def test_stray_accents_are_read(lang):
+    for text in ("a\u0301", "x\u0327y", "ma\u0304s\u030c", "å ñ ç ş ğ ř ő ů", "nin\u0303o", "\u0301", "a\u0301\u0302\u0303"):
+        try:
+            get_g2p(lang)(text)
+        except ValueError:                         # a text without a sound is refused, nothing else may happen
+            pass

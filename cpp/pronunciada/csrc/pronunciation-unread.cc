@@ -181,6 +181,13 @@ void PutBack(const Target &target, const std::vector<bool> &said, PronunciationR
   std::vector<SoundScore> sounds;
   double now = 0, sum = 0;
   size_t next = 0;
+  // a word or two skipped counts less than a passage
+  int32_t run = 0, longest = 0;
+  for (bool on : said) {
+    run = on ? 0 : run + 1;
+    longest = std::max(longest, run);
+  }
+  const double least = longest >= kLeastWords ? kNotSaid : 0.05;
   for (size_t k = 0; k != target.words.size(); ++k) {
     const TargetWord &tw = target.words[k];
     WordScore w;
@@ -228,7 +235,7 @@ void PutBack(const Target &target, const std::vector<bool> &said, PronunciationR
     }
     w.first_syllable = tw.first_syllable;
     w.first_sound = tw.first_sound;
-    sum += std::log(std::max(w.prob, kNotSaid));
+    sum += std::log(std::max(w.prob, said[k] ? kNotSaid : least));
     words.push_back(std::move(w));
   }
   const double share = static_cast<double>(next) / static_cast<double>(words.size());

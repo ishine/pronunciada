@@ -114,6 +114,53 @@ def _others(steps: Sequence[int]) -> int:
     return count
 
 
+# One or two words skipped in the middle of a reading. The alignment finds them, but lays their sounds over the beginning or the end
+# of their neighbors, and a third of the neighbors failed with them. So a word that the alignment calls missing is taken out when the
+# recording as a whole fits the text better without it, by at least GAIN in log-probability; one word at a time, the best first.
+GAIN = 2.0
+MOST = 6            # words taken out of one reading, and candidates looked at each time
+
+
+def skipped(lp: np.ndarray, ref: Reference, ev, present, stay: Sequence[bool] = ()) -> list[bool] | None:
+    """Whether each word of `ref` was read, None when no word was skipped. ev: the evidence of align.score_reference for `ref`
+    and `lp`; present: the probability that a word was said, from the deletion evidence of its sounds; stay: words that are not
+    taken out (numbers and others that may have been read another way)."""
+    from .align import score_reference
+
+    on = [True] * len(ref.words)
+    now, score = ref, ev
+    for _ in range(MOST):
+        said = [present([s.llr_del for s in score.slots[slice(*w.phones)]]) for w in now.words]
+        gone = sorted((p, k) for k, p in enumerate(said) if p < 0.5)
+        if not gone or len(now.words) < 3 or len(gone) > len(ref.words) / 2:      # half of the text: another text, or noise
+            break
+        place = [i for i, x in enumerate(on) if x]
+        gone = [(p, k) for p, k in gone if not (len(stay) and stay[place[k]])][:MOST]
+        if not gone:
+            break
+        ways = []
+        for _, k in gone:
+            less = part(now, [i != k for i in range(len(now.words))])
+            ways.append((score_reference(lp, less), less, k))
+        best, less, k = max(ways, key=lambda w: w[0].L_can)
+        if not best.L_can - score.L_can >= GAIN:
+            break
+        on[place[k]] = False
+        now, score = less, best
+    return None if all(on) else on
+
+
+SKIPPED_WORD = 0.05
+
+
+def _long_gap(said: Sequence[bool]) -> bool:
+    run = most = 0
+    for on in said:
+        run = 0 if on else run + 1
+        most = max(most, run)
+    return most >= LEAST_WORDS
+
+
 def read_part(ref: Reference, heard: Sequence[int]) -> tuple[Reference, list[bool] | None, bool]:
     """The reference with only the words that were read; whether each was, None when no stretch was left out; and whether the
     recording is one of this text, as far as that shows here: of any other text, too, some words fit what was heard."""
@@ -144,6 +191,16 @@ def part(ref: Reference, said: Sequence[bool]) -> Reference:
     return out
 
 
+def read_otherwise(ref: Reference, lang: str) -> list[bool]:
+    """The words that may have been said another way than the reference has them: numbers, abbreviations, 今日."""
+    from .r20 import OTHER_START, _DIGIT, other_readings
+
+    given = getattr(ref, "word_alternatives", None) or {}
+    at = [(w.char_span or (0, 0)) for w in ref.words]
+    return [i in given or bool(_DIGIT.search(w.text)) or any(w.text.startswith(x) for x in OTHER_START.get(lang, ()))
+            or bool(other_readings(lang, w.text, ref.text[max(0, a - 12):a], ref.text[b:b + 12])) for i, (w, (a, b)) in enumerate(zip(ref.words, at))]
+
+
 def put_back(res: SentenceResult) -> SentenceResult:
     """The result for `part(ref, said)` as one for `ref`, where res._pronunciada["unread"] is (ref, said)."""
     from .calibrate import P_CLIP as low
@@ -166,7 +223,9 @@ def put_back(res: SentenceResult) -> SentenceResult:
             sounds_prob=low, present_prob=0.0, omitted=True, score=0.0 if graded else None))
     share = sum(said) / len(said)
     # the sentence cannot pass on the part that was read; the grades of the reading as a whole count what is missing as nothing
-    p = min(res.prob, float(np.exp(np.mean([np.log(max(w.prob, 1e-4)) for w in words]))))
+    # (a word or two skipped counts less than a passage: one of ten words leaves 0.74, one of five 0.55)
+    least = 1e-4 if _long_gap(said) else SKIPPED_WORD
+    p = min(res.prob, float(np.exp(np.mean([np.log(max(w.prob, least) if not on else max(w.prob, 1e-4)) for w, on in zip(words, said)]))))
     out = replace(res, text=ref.text, prob=p, words=words, completeness=None if res.completeness is None else res.completeness * share,
                   scores={k: v * share if k in ("accuracy", "total") else v for k, v in res.scores.items()})
     out.audio = res._pronunciada.get("audio")  # noqa: SLF001  (a recording that may have been cut off keeps that remark)

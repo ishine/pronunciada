@@ -604,6 +604,13 @@ class Scorer:
         evs = score_references(outputs, ref, insertion=(ins, False)) if _rows is None or where is None \
             else realign(before, outputs, ref, where, insertion=(ins, False))
         ev, *plain = evs
+        if _rows is None and _edge and len(ref.words) > 2 and self.omit_cal and np.isfinite(ev.L_can) and ev.L_can > -1e5:
+            on = _U.skipped(lpa, ref, ev, lambda x: _present_prob(self.omit_cal, x), _U.read_otherwise(ref, self.lang))
+            if on:                               # a word or two skipped: the others are scored without them
+                left = iter(on)
+                said = [a and next(left) for a in said or [True] * len(on)]
+                ref = _U.part(ref, on)
+                ev, *plain = evs = score_references(outputs, ref, insertion=(ins, False))
         timing["align"] = (time.perf_counter() - t) * 1e3
         if not np.isfinite(ev.L_can) or ev.L_can <= -1e5:
             warnings.append("the text is too long for the audio (the expected sounds cannot all fit)")
@@ -1248,7 +1255,7 @@ class Scorer:
                 syls.append(SyllableResult(
                     sy.text, min(x for x, _ in sp) if sp else at, max(y for _, y in sp) if sp else at,
                     tone_expected=sy.tone, tone_heard=d.get("tone_heard"), tone_prob=d.get("tone_prob"),
-                    stress_expected=sy.stress, stress_prob=d.get("stress_prob")))
+                    stress_expected=sy.stress, stress_prob=_syllable_stress(d.get("stress_prob"))))
                 for lst, k in ((tone_p, "tone_prob"), (stress_p, "stress_prob")):
                     if d.get(k) is not None:
                         lst.append(float(d[k]))
@@ -1628,6 +1635,17 @@ def _sentence_recal(cal: dict, scores: dict, tone_probs) -> dict:
         c = np.asarray(m["coef"], np.float64)
         out[k] = float(np.clip((c[0] + c[1:] @ f - 1) / 4, 0.0, 1.0))
     return out
+
+
+# The stress model's own value is under 0.5 for one right word in six; the word's value is calibrated on it, the syllable's was
+# shown as it was. Shown moved by this much in log-odds, 0.5 is where the model's value is 0.1.
+SYLLABLE_STRESS = 2.2
+
+
+def _syllable_stress(p: float | None) -> float | None:
+    if p is None:
+        return None
+    return float(C.sigmoid(C.logit(p) + SYLLABLE_STRESS))
 
 
 def _present_prob(cal: dict, llr_del) -> float:

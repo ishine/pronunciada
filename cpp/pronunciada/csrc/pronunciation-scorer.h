@@ -145,6 +145,7 @@ struct PronunciationResult {
     bool not_heard = false;  // none of the text was heard
     double heads = 0.0;      // the sentence heads' probability
     double word_score = -1.0, accuracy = -1.0, total = -1.0;  // of a one-word prompt, before its probability counts
+    std::vector<double> word_scores;  // of a sentence outside English, likewise
   } parts;
 
   std::string ToJson() const;
@@ -240,6 +241,9 @@ class PronunciationScorer {
       PronunciationResult result, half;
     };
     std::vector<Read> read;
+    // the target without the words that were not read, and whether each was
+    Target part;
+    std::vector<bool> said;
     AcousticOutput acoustic;
     ModelPlan plan;
     std::vector<int32_t> words;                      // the words heard next

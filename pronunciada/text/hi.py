@@ -70,6 +70,7 @@ WORDS = {
     "है": "ɦɛː", "कि": ("kɪ", "kiː"), "और": ("ɔːr", "oːr"), "कुछ": ("kʊtʃʰ", "kʊtʃ"), "न": ("nə", "naː"), "व": ("ʋə", "ʋaː"), "पर": "pər",
     "नहीं": ("nəɦĩː", "nəĩː", "nɛɦĩː"), "बहुत": ("bəɦʊt̪", "bɔɦ(ɔ)t̪"), "छह": ("tʃʰɛː", "tʃʰəɦ"), "छः": ("tʃʰɛː", "tʃʰəɦ"), "छ": "tʃʰɛː",
     "एवं": "eːʋəm", "स्वयं": "sʋəjəm", "ॐ": "oːm", "श्री": "ʃriː", "सिंह": ("sɪŋɦ", "sɪŋgʰ"), "दुःख": "d̪ʊkʰ",
+    "कृपया": ("krɪpəjaː", "krɪpjaː"),
 }
 # letters of the alphabet as they are named in Hindi, for abbreviations in Latin letters
 LETTER = dict(zip("abcdefghijklmnopqrstuvwxyz", (

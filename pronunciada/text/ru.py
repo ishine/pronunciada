@@ -675,7 +675,7 @@ class Russian(EuG2P):
             elif p.ipa == "j" and 0 < k < len(w.phones) - 1 and w.phones[k - 1].nucleus and w.phones[k + 1].nucleus:
                 p.add_alt("", C.P_MED)
         if self.measured_targets and self.vowel_table and len(items) == 1 and self._src.get(items[0]) in KNOWN_STRESS:
-            self._measured_targets(w, self._resp.get(items[0], items[0]), origin)
+            self._measured_targets(w, self._resp.get(items[0], items[0]), origin, "ё" in tok.text.lower())
         return w
 
     def _set_target(self, p, key) -> bool:
@@ -691,7 +691,7 @@ class Russian(EuG2P):
                   if a != prim and a and s >= self.vowel_min] + keep_drop
         return True
 
-    def _measured_targets(self, w, word: str, origin: dict) -> None:
+    def _measured_targets(self, w, word: str, origin: dict, dotted: bool = True) -> None:
         """Round 8: measured primary + alternatives for vowels and t/d (see VOWEL_MIN)."""
         st = [i for i, (_, _, s) in enumerate(w.syls) if s == 1]
         nuc = [p for p in w.phones if p.nucleus]
@@ -699,7 +699,7 @@ class Russian(EuG2P):
         if len(keys) == len(nuc) == len(w.syls):
             for p, key in zip(nuc, keys):
                 if key[0] == "ё":                       # the table's ɛ came from an older speech model; ё is an o
-                    p.ipa, p.alts = "o", [("ʌ", C.P_COMMON), ("ɔ", C.P_COMMON)]
+                    p.ipa, p.alts = "o", [("ʌ", C.P_COMMON), ("ɔ", C.P_COMMON)] + ([] if dotted else [("ɛ", C.P_COMMON)])
                     continue
                 self._set_target(p, key)
                 if key[:2] == ("е", "S") and any(word[:i] + "ё" + word[i + 1:] in self.stress for i, c in enumerate(word) if c == "е"

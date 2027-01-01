@@ -156,7 +156,7 @@ class Turkish(RuleG2P):
                 names = [p for c in low for p in LETTER.get(c, c).split("-")]
             else:
                 return [low + ("'" + tail if tail else "")]
-        elif (len(head) == 1 or len(head) == 2 and head[0] == head[1]) and head.isalpha() and not re.search(f"[{VOWEL}]", low) and low not in WORDS:
+        elif (len(head) == 1 or len(head) == 2 and head[0] == head[1] and head != "XX") and head.isalpha() and not re.search(f"[{VOWEL}]", low) and low not in WORDS:
             names = [p for c in low for p in LETTER.get(c, c).split("-")]                # H, rr
         elif re.fullmatch("I{1,3}|IV|VI{0,3}|IX|XI{0,3}|XIV|XVI{0,3}|XIX|XXI?", head) and (len(head) > 1 or rest.startswith(". Dünya")):
             n = sum(-v if v < w else v for v, w in zip(*(lambda d: (d, d[1:] + [0]))([dict(I=1, V=5, X=10)[c] for c in head])))

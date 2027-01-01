@@ -360,9 +360,12 @@ class Hebrew(RuleG2P):
         # the mark inside a short form keeps it one word; one written twice (""), as in tables, keeps its length
         text = re.sub('(?<=[א-ת])["”“״]{1,2}(?=[א-ת])', lambda m: "״" + "\u034f" * (len(m[0]) - 1), text)
         text = re.sub(r"(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?![\d.]*\d)", r"\1 \2 \3", text)      # a date
+        # קולג׳, סנדוויץ׳, בז׳: the mark at the end belongs to the last letter and is not a closing quotation mark
+        text = re.sub("(?<=[א-ת][א-ת]ג)['’׳](?![א-ת])|(?<=[א-ת][זצץ])['’׳](?![א-ת])", "\u034e", text)
         out = []
         for t, span, words in super()._tokens(text):
-            t = t.replace("\u034f", "")
+            t = t.replace("\u034f", "").replace("\u034e", "׳")
+            words = [w.replace("\u034e", "׳") for w in words] if words else words
             if words and words[0][0] != "=":
                 if re.search("[א-ת]", t):
                     words = self._short(_plain(t), text[span[1] - 1: span[1] + 1]) or ([x for x in re.split("[-‐‑]", t) if x] if words == [t] else words)

@@ -254,7 +254,11 @@ def make_handler(app: App):
                             break
                         left -= len(got)
                 raise HTTPError(413, f"request body larger than {app.max_bytes} bytes")
-            return self.rfile.read(n) if n > 0 else b""
+            got = self.rfile.read(n) if n > 0 else b""
+            if len(got) != n:                      # the client closed the connection mid-body: half a recording is not scored
+                self.close_connection = True
+                raise HTTPError(400, "incomplete request body")
+            return got
 
         def _route(self, method: str):
             u = urlsplit(self.path)

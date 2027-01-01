@@ -48,3 +48,88 @@ def test_judge_is_asked_for_the_tone_that_was_heard():
     assert a["word"][k] == 1 and a["word"].sum() == 1 and a["sound"].sum() == ref.words[k].phones[1] - ref.words[k].phones[0]
     J.better(a, {k: v - 5 for k, v in b.items()}, ref, other)
     assert a["word"][k] == 1                                    # only a likelier reading is taken
+
+
+TEXT = "The quick brown fox jumps over the lazy dog"
+
+
+@pytest.mark.parametrize("text, missing", [("The quick wonderful brown fox jumps over the lazy dog", ["wonderful"]),
+                                           ("The quick brown fox jumps carefully over the lazy dog", ["carefully"]),
+                                           ("The quick brown fox jumps over the extremely lazy dog", ["extremely"])])
+def test_a_skipped_word_leaves_its_neighbors_alone(scorers, tts, text, missing):
+    s, wav = scorers("en"), tts(TEXT)
+    whole = {w.text: w.prob for w in s.score(wav, TEXT).words}
+    r = s.score(wav, text)
+    assert [w.text for w in r.words if w.omitted] == missing
+    assert all(w.prob > 0.5 for w in r.words if not w.omitted and whole.get(w.text, 0) > 0.8)
+    assert [w.text for w in r.words] == text.split() and 0 < r.completeness < 1
+    assert [a.start <= b.start for a, b in zip(r.words, r.words[1:])] == [True] * (len(r.words) - 1)
+    again = s.rescore(r, 0.5)
+    assert [round(w.prob, 9) for w in again.words] == [round(w.prob, 9) for w in r.words]
+    assert [w.text for w in s.timings(wav, text).words if not w.found] == missing
+
+
+def test_a_right_reading_loses_no_word(scorers, tts):
+    from pronunciada.unread import skipped
+
+    r = scorers("en").score(tts(TEXT), TEXT)
+    c = r._pronunciada
+    assert not any(w.omitted for w in r.words) and not c.get("unread")
+    assert skipped(c["lpa"], c["ref"], c["ev"], lambda x: 1.0) is None
+    stay = [True] * len(r.words)
+    assert skipped(c["lpa"], c["ref"], c["ev"], lambda x: 0.0, stay) is None      # words that may have been read another way stay
+
+
+def test_words_that_may_be_read_another_way():
+    from pronunciada.text import get_g2p
+    from pronunciada.unread import read_otherwise
+
+    assert read_otherwise(get_g2p("en")("in 2013 e.g. the cat"), "en") == [False, True, True, False, False]
+    assert read_otherwise(get_g2p("ja")("今日は寂しい"), "ja")[0]
+
+
+def test_syllable_stress_passes_where_the_word_does():
+    from pronunciada.scorer import _syllable_stress
+
+    assert _syllable_stress(None) is None
+    assert _syllable_stress(0.1) == pytest.approx(0.5, abs=0.01) and _syllable_stress(0.24) > 0.5 and _syllable_stress(0.02) < 0.5
+
+
+def test_a_failed_word_has_no_top_grade(scorers, tts):
+    from pronunciada.core import phones_for, reference_from_target
+
+    t = phones_for("Guten Morgen, wie geht es Ihnen?", "de")
+    y = t["words"][1]["syllables"]
+    y[0]["stress"], y[1]["stress"] = 0, 1
+    s = scorers("de")
+    r = s.score(tts("Good morning everybody, how are you doing today?"), reference_from_target(t, "de"))
+    for w in r.words:
+        if w.prob < 0.45 and w.score is not None:
+            assert w.score < 0.94
+
+
+@pytest.mark.parametrize("chunked", [False, True])
+def test_an_upload_that_was_cut_off_is_refused(chunked):
+    import socket
+    import threading
+
+    from pronunciada.server import make_server
+
+    class Never:
+        def score(self, *a, **k):
+            raise AssertionError("half a recording was scored")
+
+    srv = make_server("127.0.0.1", 0, scorer_factory=lambda lang: Never())
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        q = socket.create_connection(srv.server_address, timeout=10)
+        size = b"Transfer-Encoding: chunked\r\n\r\n3e8\r\n" if chunked else b"Content-Length: 1000\r\n\r\n"
+        q.sendall(b"POST /v1/score?text=a HTTP/1.1\r\nHost: x\r\n" + size + b"R" * 400)
+        q.shutdown(socket.SHUT_WR)
+        got = b""
+        while part := q.recv(9999):
+            got += part
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert got.startswith(b"HTTP/1.1 400") and b"incomplete" in got

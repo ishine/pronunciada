@@ -277,7 +277,8 @@ bool Is(const Json *j, double v) { return j && j->kind == Json::kNumber && j->nu
 // finite or does not fit an int32.
 bool OptInt(const Json *j, int32_t fallback, int32_t *out) {
   *out = fallback;
-  if (!j || j->kind != Json::kNumber) return true;
+  if (!j || j->kind == Json::kNull) return true;
+  if (j->kind != Json::kNumber) return false;  // "1" is not a number
   if (!(j->num >= -2147483648.0 && j->num <= 2147483647.0)) return false;
   *out = static_cast<int32_t>(j->num);
   return true;
@@ -335,6 +336,9 @@ bool ParseSyllables(const Json &syls, int32_t wi, std::vector<TargetSyllable> *s
         s.ipa = Str(ph.kind == Json::kObject ? ph.Find("ipa") : nullptr);
         if (s.ipa.empty()) return fail("a sound has no 'ipa'");
         const Json *nuc = ph.Find("nucleus");
+        if (nuc && nuc->kind != Json::kBool && nuc->kind != Json::kNumber && nuc->kind != Json::kNull) {
+          return fail("a sound's 'nucleus' must be true or false");
+        }
         s.nucleus = nuc && ((nuc->kind == Json::kBool && nuc->b) ||
                             (nuc->kind == Json::kNumber && nuc->num != 0));
         nuclei += s.nucleus;

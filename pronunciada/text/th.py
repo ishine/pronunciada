@@ -248,7 +248,16 @@ def _syllables(s: str, i: int):
 @functools.lru_cache(maxsize=8192)
 def _spelled(word: str) -> tuple[Syllable, ...]:
     """The syllables of one word read by the spelling rules alone."""
-    return tuple(y for _, _, ys in _path(word, False) or () for y in ys)
+    return tuple(y for part in word.split("-") for _, _, ys in _path(part, False) or () for y in ys)          # โท-ระ, not โทร-ะ
+
+
+def _ru(s: str, i: int):
+    """Syllables from s[i] on that hold the letter ฤ: ri after ก ต ท ป ศ ส, otherwise rue (ฤทธิ์, กฤษณา; พฤกษา, ฤดู)."""
+    k = i if s[i] == "ฤ" else i + 1
+    t = s[i:k] + "ร" + ("ิ" if s[i] in "กตทปศส" or s[i:i + 3] == "ฤทธ" else "ึ") + s[k + 1:]
+    for e, ys, c in _syllables(t, 0):
+        if e > k - i + 1:
+            yield i + e - 1, ys, c
 
 
 _LEX = dict((w.partition(":")[0], w.partition(":")[2]) for w in _LIST.split())
@@ -269,9 +278,12 @@ def _path(s: str, words: bool) -> list[tuple[int, int, tuple[Syllable, ...]]] | 
         def put(e, ys, c):
             if best[e] is None or cost + c < best[e][0] - 1e-9:
                 best[e] = (cost + c, i, ys)
-        if s[i] in CONS or s[i] in BEFORE:
-            for e, ys, c in _syllables(s, i):
+        if s[i] in CONS or s[i] in BEFORE or s[i] == "ฤ":
+            for e, ys, c in _syllables(s, i) if s[i] != "ฤ" else ():
                 put(e, tuple(ys), c)
+            if s[i] == "ฤ" or s[i] in CONS and s[i + 1:i + 2] == "ฤ":
+                for e, ys, c in _ru(s, i):
+                    put(e, tuple(ys), c)
             if words and s[i:i + 2] in _HEADS:
                 for e in range(min(n, i + _LONGEST), i, -1):
                     w = s[i:e]

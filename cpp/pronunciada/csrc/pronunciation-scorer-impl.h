@@ -85,6 +85,7 @@ class PronunciationScorer::Impl {
   Pass EvaluateRows(const Prepared &p, const AcousticOutput &ac, const Target &target,
                     float strictness, bool second) const;
   // Both results put together, the words read another way in their place.
+  std::vector<bool> Skipped(const AcousticOutput &ac, const Target &target) const;
   void SettleBoth(const Target &target, const std::vector<Started::Read> &read, Pass *x) const;
   // Words of a first pass that are said as another of their readings.
   void ReadAnotherWay(const Prepared &p, const Target &target, float strictness,
@@ -99,7 +100,7 @@ class PronunciationScorer::Impl {
   // lone_prob: the word's probability at strictness 0.5, for a prompt of one word.
   void Sentence(const Target &target, double lone_prob, PronunciationResult *r) const;
   // From the words, sounds and syllables of a pass to a result.
-  void Settle(const Target &target, double lone_prob, PronunciationResult *r) const;
+  void Settle(const Target &target, const std::vector<double> &half, PronunciationResult *r) const;
 
   // A cap on the shown log-odds of one confusable class of sounds
   // (pronunciada/calibrate.py apply_contrast_caps).
