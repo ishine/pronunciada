@@ -465,12 +465,14 @@ class ZhG2P(G2P):
 
     # ----------------------------------------------------------------- context
     @staticmethod
-    def _returned(p: str, x: str, x2: str) -> bool:
+    def _returned(p: str, x: str, x2: str, x3: str = "") -> bool:
         """Is 还 between p and x x2 huán, to give back, and not hái, still?"""
         if not x:
             return bool(p) and p in "没要得想能会来去该"            # 还没还
         if x == "我" and x2 and x2 in "钱书的" or x == "你" and x2 and x2 in "钱书的" and p not in "你我他她" or x in "我你" and not x2:
             return True
+        if x == "了" and x2 == "解" or x == "清" and x2 in tuple("楚醒晰新真理洁凉晨") or x == "给" and x2 and x2 in "我你他她它" and x3 not in tuple("了吧的钱书那这一") + ("",):
+            return False                                           # 还了解, 还清楚, 还给我打电话
         return x in "了钱书债账帐贷给清款"
 
     def _context(self, S: list[dict], text: str) -> None:
@@ -480,7 +482,7 @@ class ZhG2P(G2P):
             if c not in "得地率藏勒什塞长教朝为只还重数干行弹中种都调传片道":
                 continue
             p, x = S[i - 1]["ch"] if i else "", S[i + 1]["ch"] if i + 1 < len(S) else ""
-            r = None
+            r, after = None, S[i + 2]["ch"] if i + 2 < len(S) else ""
             if c == "得" and w not in self.neutral:
                 if s["wl"] == 1 and p:
                     if p not in _MUST:
@@ -499,24 +501,26 @@ class ZhG2P(G2P):
                 r = ("shuai", 4)                                   # 率军
             elif c == "为" and s["wl"] == 1 and p and p in "设降列视称改变成化升转":
                 r = ("wei", 2)                                     # 设为二
-            elif c == "传" and (s["wl"] >= 3 and s["ci"] == s["wl"] - 1 and p not in tuple("宣流祖相遗家失嫡谣盛铭口") or w in ("后传", "前传", "正传", "别传", "小传", "列传")):
+            elif c == "传" and (s["wl"] >= 3 and s["ci"] == s["wl"] - 1 and p and p in "侠列外正别评浒左自史英豪客王子女" or w in ("后传", "前传", "正传", "别传", "小传", "列传")):
                 r = ("zhuan", 4)                                   # 群侠传
             elif c == "片" and s["tone"] == 4 and s["ci"] == s["wl"] - 1 and p and p in "照相影唱匪画事" or c == "道" and p == "报":
                 s["alts"].append(1 if c == "片" else 3)            # said so by many speakers
             elif c == "为" and s["wl"] == 1:
                 rest = self.to_simplified(re.split("[，。！？；\n]", text[s["span"][1]:s["span"][1] + 30])[0])         # over the dot of a name
-                if x and x in "你我他她它您谁了何什此":                # 为你
+                if p == "不" and x == "人":
+                    r = ("wei", 2)                                 # 不为人知
+                elif x and x in "你我他她它您谁了何什此" or x and x + after in ("大家", "自己", "别人", "人民", "祖国", "国家", "孩子"):      # 为你
                     r = ("wei", 4)
                 elif not i or S[i - 1]["word"] in _FOR or _GIVE.search(rest):
                     s["alts"].append(2)                            # 为市民提供; 为 (is) cannot be ruled out
                     r = ("wei", 4)
                 else:
                     r = ("wei", 2)                                 # 年代为清代
-            elif c == "为" and s["ci"] == s["wl"] - 1 and not w.endswith("因为") and w not in ("只为", "专为", "特为", "不为", "正为", "皆为"):
+            elif c == "为" and s["ci"] == s["wl"] - 1 and p and p in "设列称视改变升降转沦评选誉命译尊奉结编华极判封聘增减缩提扩折换跃":
                 r = ("wei", 2)                                     # 设为, 列为, 华为
-            elif c == "都" and p == "之":
+            elif c == "都" and p == "之" and not (i > 1 and S[i - 2]["ch"] in "总换反"):
                 r = ("du", 1)                                      # 音乐之都
-            elif c == "调" and s["ci"] == 0 and x and (x != "到" or any(y["ch"] in "把将音量温度声亮" for y in S[max(0, i - 8):i])) and x in "到至大小高低成整为慢快亮暗强弱响轻":
+            elif c == "调" and s["ci"] == 0 and x and (x != "到" or any(y["ch"] in "音量温声亮频" for y in S[max(0, i - 8):i]) or after in tuple("最高低大小")) and x in "到至大小高低成整为慢快亮暗强弱响轻":
                 r = ("tiao", 2)
             elif c == "教" and s["ci"] == 1 and s["wl"] == 2 and p in "我你他她谁":
                 r = ("jiao", 1)
@@ -528,10 +532,10 @@ class ZhG2P(G2P):
                 r = ("shi", 2)                                     # 布什
             elif c == "塞" and s["wl"] > 1 and (x and x in "尔罗浦纳内舌拉维瓦班德隆万琉格俄" or p and p in "埃" or w in ("巴塞罗那", "巴塞尔")):
                 r = ("sai", 4)
-            elif c == "长" and s["wl"] > 1 and s["ci"] == s["wl"] - 1 and p in "谊腿幽细狭漫修":
+            elif c == "长" and s["wl"] > 1 and s["ci"] == s["wl"] - 1 and p in "谊腿幽细狭漫修太很真更最":
                 r = ("chang", 2)
             elif c == "长" and s["wl"] == 1:
-                grow = x and x in "着出了得大满成高" and not (x == "了" and i and S[i - 1]["wl"] > 1)
+                grow = x and x in "着出了得大满成高" and not (x == "了" and i and (S[i - 1]["wl"] > 1 or p in "太很好真更最这那"))
                 r = ("zhang", 3) if grow or p and p in "队部校院局厅科班组船馆厂社团连排村镇乡县区州" else ("chang", 2)
             elif w == "朝阳" and c == "朝" and i + 2 < len(S) and S[i + 2]["ch"] not in "升初下照洒东般光里的似映正刚已" and p not in tuple("着向迎在的轮"):
                 r = ("chao", 2)                                    # 朝阳轮胎; 迎着朝阳 is the morning sun
@@ -539,27 +543,31 @@ class ZhG2P(G2P):
                 r = ("jiao", 1)
             elif c == "只" and p and p in _ONE_OF and w not in _WORDS and not (x and x in "有是要能会想好见剩为顾需许得不怕求管凭"):
                 r = ("zhi", 1)                                     # 两只猫, 那只鸟; 他那只是 stays the adverb
-            elif c == "还" and s["base"] == "hai" and self._returned(p, x, S[i + 2]["ch"] if i + 2 < len(S) else ""):
+            elif c == "还" and s["base"] == "hai" and self._returned(p, x, after, S[i + 3]["ch"] if i + 3 < len(S) else ""):
                 r = ("huan", 2)                                    # 还钱, 还了, 还给你
-            elif c == "重" and s["base"] == "zhong" and x and x in _AGAIN and p not in tuple("体严很太更较最偏超双比负过轻多净毛自"):
+            elif c == "重" and s["base"] == "zhong" and s["ci"] == 0 and x and (x in _AGAIN or x == "说") and p not in tuple("体严很太更较最偏超双比负过轻多净毛自"):
                 r = ("chong", 2)                                   # 重写, 重做
             elif c == "数" and w in ("数数", "数一数"):
                 r = ("shu", 4) if w == "数数" and s["ci"] else ("shu", 3)
-            elif c == "数" and (s["wl"] == 1 and x and x in "完着钱星一了" and (not p or p in "你我他她它们来再请去要能会不先也一在" or x in "完着钱星")
-                                or x == "到" and p not in tuple("人次总分岁系指函参整小多少点度个")):
+            elif c == "数" and (s["ci"] == 0 and x and x in "完着钱星一了" and (not p or p in "你我他她它们来再请去要能会不先也一在" or x in "完着钱星")
+                                or x == "到" and p not in tuple("悉无多人次总分岁系指函参整小多少点度个")):
                 r = ("shu", 3)                                     # 数到十, 数一数
             elif w == "接种" and c == "种":
                 s["alts"].append(3)                                # many say zhǒng
+            elif c == "种" and s["ci"] == s["wl"] - 1 and w not in self.neutral and x and (x in "了着下上过出在满" and p not in _ONE_OF or x == "的" and p and p in "你我他她它们家民己所亲"):
+                r = ("zhong", 4)                                   # 他种的花, 种了一棵树
             elif c == "种" and s["tone"] == 3 and x and x in "花树地菜瓜田豆草粮果茶棉稻麦" and not (p and p in _ONE_OF | frozenset("各某品此同")):
                 r = ("zhong", 4)                                   # 种花; but 这种花
-            elif c == "干" and s["base"] == "gan" and p and (p in "晒擦吹烘晾烤弄拧很太" or p == "喝" and not x):
+            elif c == "干" and s["base"] == "gan" and p and (p in "晒擦吹烘晾烤弄拧很太" or p == "喝" and not x or x == "了" and p in "服发口嘴地皮杯泪漆裤衫鞋墨") and x not in tuple("练部劲事"):
                 r = ("gan", 1)                                     # 晒干, 太干
-            elif c == "行" and s["base"] == "xing" and p and p in "一二两三四五六七八九十几每半" and x != "人" and (
-                    i > 1 and S[i - 2]["ch"] in "第前后写这那" or x and x in "字诗代文泪热树脚"):
+            elif c == "行" and s["base"] == "xing" and p and p in "一二两三四五六七八九十百几每半" and x not in tuple("人动为政业星驶程走李使车") and (
+                    i > 1 and S[i - 2]["ch"] in "第前后写这那成十" or x and x in "字诗代文泪眼热树脚" or p not in "一半" and not x):
                 r = ("hang", 2)                                    # 第三行, 一行字
-            elif c == "弹" and x and x in "吉钢琴奏唱古贝吹跳":
+            elif c == "弹" and (x and x in "吉钢琴奏唱古贝吹跳" or s["ci"] == s["wl"] - 1 and x and x in "了得着过完会给不掉出起" and p not in tuple("子炸炮导核中投枪颗枚")):
                 r = ("tan", 2)
-            elif c == "中" and s["ci"] == s["wl"] - 1 and p and p in "选击命猜射" and s["wl"] < 3 or c == "中" and x and (x in "彩奖标毒弹枪暑邪" or x == "大" and i + 2 < len(S) and S[i + 2]["ch"] == "奖"):
+            elif c == "中" and s["ci"] == s["wl"] - 1 and p and p in "选击命猜射" and s["wl"] < 3 or c == "中" and s["ci"] == 0 and x and (
+                    x in "彩奖标毒弹枪暑邪" and after not in tuple("准枪题签兵支") or x == "大" and after == "奖"
+                    or x == "了" and any(y["ch"] in "奖标彩毒弹计招邪圈" for y in S[i + 2:i + 7])):
                 r = ("zhong", 4)                                   # 中奖, 中彩票
             if r:
                 s["base"], s["lex"], s["tone"] = r[0], r[1], r[1]

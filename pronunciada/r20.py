@@ -198,12 +198,12 @@ def _zh_number_alternatives(v: int, digits: str) -> list[str]:
 _MONTH = "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Aug|Sept?|Oct|Nov|Dec"
 # other usual ways to read a word, by the word as written (and, after a bar, the sign before it)
 OTHER = {"en": {"e.g": ["e, g"], "i.e": ["i, e"], "wwii": ["w. w. two"], "wwi": ["w. w. one"], "mph": ["miles an hour"], "/|h": ["an hour"]},
-         "ja": {"今日": ["こんにち"], "その他": ["そのほか"], "の|他": ["ほか"], "既存": ["きぞん"], "明日": ["あす", "みょうにち"], "私": ["わたくし"],
+         "ja": {"今日": ["こんにち"], "その他": ["そのほか"], "の|他": ["ほか"], "既存": ["きぞん"], "方": ["かた", "ほう"], "市場": ["いちば", "しじょう"], "辛い": ["つらい"], "明日": ["あす", "みょうにち"], "私": ["わたくし"],
                 "後": ["のち", "あと"], "昨日": ["さくじつ"], "一昨日": ["いっさくじつ"], "昨夜": ["ゆうべ"], "今朝": ["こんちょう"], "昨年": ["さくねん"],
                 "何で": ["なにで"], "依存": ["いぞん"], "共存": ["きょうぞん"], "早急": ["さっきゅう"], "重複": ["じゅうふく"],
                 "他": ["た"], "家": ["うち"], "良い": ["いい"], "良く": ["よく"], "描く": ["えがく"], "描い": ["えがい"], "皆": ["みな", "みんな"]}}
 # the same for the beginning of a word: 寂しい, 寂しく
-OTHER_START = {"ja": {"寂し": "さみし", "淋し": "さみし"}}
+OTHER_START = {"ja": {"寂し": "さみし", "淋し": "さみし", "辛い": "からい", "辛か": "からか", "辛く": "からく", "辛さ": "からさ"}}
 
 
 def other_readings(lang: str, text: str, before: str = "", after: str = "") -> list[str]:

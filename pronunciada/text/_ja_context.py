@@ -85,14 +85,14 @@ def _reading(w: str, now: str, i: int, words: list[str], numeral: bool) -> str |
     if w == "辛い" and now == "ツライ" and (len(words) <= 2 or _FOOD.search("".join(words))):
         return "カライ"
     if w == "方" and now == "ホー" and a in ("この", "その", "あの", "どの", "どちら の") and (
-            b in ("は", "も", "を", "に", "と", "です", "で", "の", "たち", "々") or b == "が" and b2 and b2[-1] not in "いくだ"):
-        return "カタ"                                        # あの方は; but この方がいい
+            b in ("は", "も", "を", "に", "と", "です", "で", "の", "たち", "々") or b == "が" and a == "あの" and b2 and b2[-1] not in "いくだ"):
+        return "カタ"                                        # あの方は; but この方が便利 (the person too is taken, r20.OTHER)
     if w[:1] == "被" and now.startswith("コーム") and a2 not in _HARM:
         return "カブ" + {"る": "ル", "り": "リ", "ら": "ラ", "っ": "ッ", "れ": "レ", "ろ": "ロ"}.get(w[1:2], now[3:])
     if w in ("辛く", "辛かっ", "辛けれ", "辛さ", "辛そう") and now.startswith("カラ") and not _FOOD.search("".join(words)):
         return "ツラ" + now[2:]
-    if w == "空い" and a in ("が", "も") and a2 in _STOMACH:
-        return "スイ"
+    if w in ("空い", "空き", "空く") and (a in ("が", "も", "は") and a2 in _STOMACH or a in ("お腹", "おなか", "腹")):
+        return {"空い": "スイ", "空き": "スキ", "空く": "スク"}[w]
     if w == "空く" and a2 not in _STOMACH:
         return "アク"
     if w in ("開い", "開く") and (a in ("が", "は", "も") and a2 in _OPENS or i == 0 and len(words) <= 4):
@@ -115,7 +115,10 @@ def _reading(w: str, now: str, i: int, words: list[str], numeral: bool) -> str |
         return "トキ"
     if w == "何" and b in ("曜日", "曜"):
         return "ナン"
-    if w == "八" and now == "ハチ" and b in ("分", "分間", "回", "階", "個", "本", "杯", "匹", "歳", "才", "冊", "着", "週", "週間", "世紀", "周", "発", "歩"):
+    eighth = (b2 if w == "八" else b) == "の" and at(i + 3 if w == "八" else i + 2)[:1] in tuple("一二三四五六七123456789")       # 8分の1
+    if eighth and a == "八" and w == "分":
+        return "ブン"
+    if w == "八" and now == "ハチ" and not (eighth and b == "分") and b in ("分", "分間", "回", "階", "個", "本", "杯", "匹", "歳", "才", "冊", "着", "週", "週間", "世紀", "周", "発", "歩"):
         return "ハッ"
     if a == "八" and now[:1] in "フホハヒ" and w in ("分", "分間", "本", "杯", "匹", "発", "歩"):
         return {"フ": "プ", "ホ": "ポ", "ハ": "パ", "ヒ": "ピ"}[now[0]] + now[1:]

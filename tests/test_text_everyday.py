@@ -259,3 +259,26 @@ def test_stray_accents_are_read(lang):
 def test_italian_stress(name, after):
     s = [y.stress for y in get_g2p("it")(name).syllables]
     assert len(s) - 1 - s.index(1) == after
+
+
+@pytest.mark.parametrize("text, want", [
+    ("尊重学生", "重4"), ("注重学习", "重4"), ("隆重启动", "重4"), ("重新开始", "重2"), ("重说一遍", "重2"), ("我还了解他", "还2"), ("他还了钱", "还2"), ("高中标准", "中1"),
+    ("集中弹药", "中1"), ("我中了大奖", "中4"), ("他中奖了", "中4"), ("第一行动小组", "行2"), ("第三行", "行2"), ("把他调到北京", "调4"), ("先为你做", "为4"), ("才为大家服务", "为4"),
+    ("名不虚传", "传2"), ("悉数到场", "数4"), ("他在数钱", "数3"), ("总之都很好", "都1"), ("头发太长了", "长2"), ("他长大了", "长3"), ("衣服干了", "干1"), ("他很干练", "干4"),
+    ("他种的花", "种4"), ("这种的花", "种3"), ("他弹了一首曲子", "弹2"), ("子弹", "弹4")])
+def test_mandarin_rules_do_not_reach_too_far(text, want):
+    assert want in tones(text)
+
+
+def test_mandarin_hai_stays_still():
+    for text in ("我还了解他", "这还清楚", "他还给我打电话"):
+        r = get_g2p("zh")(text)
+        i = next(k for k, s in enumerate(r.syllables) if s.text == "还")
+        assert "".join(p.ipa for p in r.phones[slice(*r.syllables[i].phones)]).endswith("aɪ") or "u" not in "".join(
+            p.ipa for p in r.phones[slice(*r.syllables[i].phones)])
+
+
+@pytest.mark.parametrize("text, reading", [("この方が便利です", "konohoː"), ("その方がよかった", "sonohoː"), ("あの方は先生です", "anokata"), ("8分の1", "hatʃibun"),
+                                           ("お腹空いた", "onakasui"), ("お腹が空きました", "onakagasuki")])
+def test_japanese_readings_by_their_neighbors(text, reading):
+    assert "".join(said("ja", text)).startswith(reading)

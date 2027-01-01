@@ -110,9 +110,11 @@ words: that is the job of the learned variant layer.
 * es: orthographic rule (accent mark, else penultimate for -V/-n/-s, else final) - reliable.
 * pt: orthographic rule (accents, tilde, ending classes) - reliable for native words.
 * it: written final accent; else the syllable with ɛ/ɔ in the WikiPron transcription (only stressed
-  syllables can be open); else penultimate unless a curated antepenultimate suffix applies
-  (-abile, -ibile, -ico/-ica after a consonant, -issimo, -esimo, -ologo ...). Weak for
-  proparoxytone verb forms (parlano) and nouns like macchina.
+  syllables can be open); else `text/_it_stress.py`: about 660 written-down stems (macchin-, numer-,
+  dimentic-) and rules for the forms of verbs (prendere but vedere, parlano, telefonano); else
+  penultimate unless a curated antepenultimate suffix applies (-abile, -ico/-ica after a consonant,
+  -issimo, -ologo ...). On 141 words of native recordings whose stress this moved, the stress check
+  passes 130, where it passed 98.
 * ru: acute accent or ё in the prompt; else the lexicon (unreduced vowel of the Wiktionary
   transcription, majority over variants; 380 k forms); else the stress of lexicon forms sharing
   the stem (when it falls on the stem, >= 70 % agreement); else a suffix model (84.5 % on 5 %
