@@ -187,7 +187,7 @@ void PutBack(const Target &target, const std::vector<bool> &said, PronunciationR
     run = on ? 0 : run + 1;
     longest = std::max(longest, run);
   }
-  const double least = longest >= kLeastWords ? kNotSaid : 0.05;
+  const double least = longest >= kLeastWords ? kNotSaid : 0.02;
   for (size_t k = 0; k != target.words.size(); ++k) {
     const TargetWord &tw = target.words[k];
     WordScore w;

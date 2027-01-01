@@ -946,97 +946,107 @@ std::vector<bool> PronunciationScorer::Impl::Skipped(const AcousticOutput &ac,
                                                      const Target &target) const {
   static const double kGain = 2.0;  // in log-probability
   static const int32_t kMost = 6, kShort = 4;
+  static const int32_t kAround = 12;  // sounds on each side that are weighed with a word
   static const double kOthers = 1.0 / 3.0;
   const size_t num_words = target.words.size();
+  const int32_t rows = ac.num_frames;
   if (num_words < 3) return {};
   std::vector<bool> on(num_words, true);
-  auto align = [&](const Target &t, Evidence *ev) {
+  Target now = target;
+  // the sounds [lo, a) and [b, hi) of `now` against the rows [t0, t1)
+  auto fit = [&](int32_t lo, int32_t a, int32_t b, int32_t hi, int32_t t0, int32_t t1, Evidence *ev) {
+    std::vector<TargetSound> sounds(now.sounds.begin() + lo, now.sounds.begin() + a);
+    sounds.insert(sounds.end(), now.sounds.begin() + b, now.sounds.begin() + hi);
     std::vector<Slot> slots;
     std::string error;
-    if (!CheckTarget(t, &error) || !SlotsFromSounds(t.sounds, token_id_, &slots, &error)) return false;
-    *ev = ScoreSlots(ac.log_probs.data(), ac.num_frames, ac.vocab, slots, tokens_);
+    if (sounds.empty() || !SlotsFromSounds(sounds, token_id_, &slots, &error)) return false;
+    *ev = ScoreSlots(ac.log_probs.data() + static_cast<size_t>(t0) * ac.vocab, t1 - t0, ac.vocab, slots, tokens_);
     return ev->possible;
   };
-  Target now = target;
   Evidence score;
-  if (!align(now, &score)) return {};
+  {
+    std::string error;
+    const int32_t n = static_cast<int32_t>(now.sounds.size());
+    if (!CheckTarget(now, &error) || !fit(0, n, n, n, 0, rows, &score)) return {};
+  }
+  // the sounds and the rows around the sounds a to b: what is further away fits
+  // the same with them and without them
+  struct Window {
+    int32_t lo, hi, t0, t1;
+  };
+  auto around = [&](int32_t a, int32_t b) {
+    const int32_t n = static_cast<int32_t>(now.sounds.size());
+    Window w{std::max(0, a - kAround), std::min(n, b + kAround), 0, rows};
+    if (w.lo > 0) w.t0 = score.slots[w.lo].start_frame;
+    if (w.hi < n) w.t1 = score.slots[w.hi - 1].end_frame;
+    return w;
+  };
   // the rows in which the speech model begins to hear a sound
-  std::vector<bool> heard(ac.num_frames, false);
+  std::vector<bool> heard(rows, false);
   int32_t previous = -1;
-  for (int32_t t = 0; t != ac.num_frames; ++t) {
+  for (int32_t t = 0; t != rows; ++t) {
     const float *row = ac.log_probs.data() + static_cast<size_t>(t) * ac.vocab;
     int32_t id = static_cast<int32_t>(std::max_element(row, row + ac.vocab) - row);
     heard[t] = id != previous && id >= 4;  // ids 0-3 are not speech
     previous = id;
   }
-  auto without = [&](const std::set<int32_t> &out) {
-    std::vector<bool> keep(now.words.size(), true);
-    for (int32_t k : out) keep[k] = false;
-    return PartOf(now, keep);
-  };
   for (int32_t round = 0; round != kMost; ++round) {
     std::vector<double> del;
     for (const SlotEvidence &s : score.slots) del.push_back(s.llr_del);
-    std::vector<std::pair<double, int32_t>> gone;
+    std::set<int32_t> gone;
     for (size_t k = 0; k != now.words.size(); ++k) {
-      double present = PresentProb(del, now.words[k].first_sound, now.words[k].end_sound);
-      if (present < 0.5) gone.emplace_back(present, static_cast<int32_t>(k));
+      if (PresentProb(del, now.words[k].first_sound, now.words[k].end_sound) < 0.5) gone.insert(static_cast<int32_t>(k));
     }
     // half of the text missing: another text, or noise
     if (gone.empty() || now.words.size() < 3 || gone.size() * 2 > num_words) break;
-    std::sort(gone.begin(), gone.end());
-    std::set<int32_t> free;
-    for (const auto &g : gone) free.insert(g.second);
-    Target less;
-    Evidence best;
-    best.l_can = kNegInf;
+    double best = -1;
     std::set<int32_t> out;
-    int32_t tried = 0;
-    for (const auto &g : gone) {
-      const TargetWord &w = now.words[g.second];
-      const int32_t sounds = w.end_sound - w.first_sound;
-      if (sounds < kShort) continue;  // a short word is often only swallowed
-      if (tried++ == kMost) break;
-      Target t = without({g.second});
-      Evidence ev;
-      if (!align(t, &ev)) continue;
+    for (int32_t k : gone) {
+      const int32_t a = now.words[k].first_sound, b = now.words[k].end_sound;
+      if (b - a < kShort) continue;  // a short word is often only swallowed
+      const Window w = around(a, b);
+      if (w.t1 - w.t0 < 4 || w.hi - w.lo == b - a) continue;
+      Evidence has, less;
+      if (!fit(w.lo, w.hi, w.hi, w.hi, w.t0, w.t1, &has) || !fit(w.lo, a, b, w.hi, w.t0, w.t1, &less)) continue;
+      const double gain = less.l_can - has.l_can;
+      if (!(gain >= kGain) || gain < best) continue;
       // sounds in its place that are no other word's: another word was said
       // there, and its sounds must not fall to the neighbors
-      int32_t a = ac.num_frames, b = 0, others = 0;
-      for (int32_t i = w.first_sound; i != w.end_sound; ++i) {
-        a = std::min<int32_t>(a, score.slots[i].start_frame);
-        b = std::max<int32_t>(b, score.slots[i].end_frame);
+      int32_t from = rows, to = 0, others = 0;
+      for (int32_t i = a; i != b; ++i) {
+        from = std::min<int32_t>(from, score.slots[i].start_frame);
+        to = std::max<int32_t>(to, score.slots[i].end_frame);
       }
-      for (int32_t r = std::max(a, 0); r < std::min(b, ac.num_frames); ++r) others += heard[r];
-      for (const SlotEvidence &q : ev.slots) others -= q.start_frame >= a && q.start_frame < b;
-      if (static_cast<double>(others) / sounds >= kOthers) continue;
-      if (!(ev.l_can > best.l_can)) continue;
-      best = std::move(ev);
-      less = std::move(t);
-      out = {g.second};
+      for (int32_t r = std::max(from, 0); r < std::min(to, rows); ++r) others += heard[r];
+      for (const SlotEvidence &q : less.slots) others -= q.start_frame + w.t0 >= from && q.start_frame + w.t0 < to;
+      if (static_cast<double>(others) / (b - a) >= kOthers) continue;
+      best = gain;
+      out = {k};
     }
-    if (out.empty() || !(best.l_can - score.l_can >= kGain)) break;
+    if (out.empty()) break;
     // a short word beside it that was missing too would now find room and pass
     for (int32_t step : {-1, 1}) {
-      int32_t k = step < 0 ? *out.begin() - 1 : *out.rbegin() + 1;
-      while (free.count(k) && now.words[k].end_sound - now.words[k].first_sound < kShort &&
+      int32_t k = (step < 0 ? *out.begin() : *out.rbegin()) + step;
+      while (gone.count(k) && now.words[k].end_sound - now.words[k].first_sound < kShort &&
              now.words.size() - out.size() > 2) {
-        std::set<int32_t> more = out;
-        more.insert(k);
-        Target t = without(more);
-        Evidence ev;
-        if (!align(t, &ev) || !(ev.l_can >= best.l_can)) break;
-        best = std::move(ev);
-        less = std::move(t);
-        out = std::move(more);
+        const int32_t a = now.words[*out.begin()].first_sound, b = now.words[*out.rbegin()].end_sound;
+        const int32_t c = std::min<int32_t>(a, now.words[k].first_sound), d = std::max<int32_t>(b, now.words[k].end_sound);
+        const Window w = around(c, d);
+        if (w.t1 - w.t0 < 4 || w.hi - w.lo == d - c) break;
+        Evidence one, both;
+        if (!fit(w.lo, c, d, w.hi, w.t0, w.t1, &both) || (fit(w.lo, a, b, w.hi, w.t0, w.t1, &one) && both.l_can < one.l_can)) break;
+        out.insert(k);
         k += step;
       }
     }
     for (size_t i = 0, k = 0; i != num_words; ++i) {
       if (on[i] && out.count(static_cast<int32_t>(k++))) on[i] = false;
     }
-    now = std::move(less);
-    score = std::move(best);
+    std::vector<bool> keep(now.words.size(), true);
+    for (int32_t k : out) keep[k] = false;
+    now = PartOf(now, keep);
+    const int32_t n = static_cast<int32_t>(now.sounds.size());
+    if (!fit(0, n, n, n, 0, rows, &score)) break;
   }
   if (std::count(on.begin(), on.end(), false) == 0) return {};
   return on;

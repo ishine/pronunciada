@@ -166,3 +166,9 @@ def test_the_total_of_a_short_prompt_is_not_taken_for_an_accent():
     for count in (60, 90, 400):
         assert learner_step(-6.0, 4.0, a, count) == learner_step(-6.0, 4.0, a)
     assert learner_step(-6.0, 4.0, a, 20) > learner_step(-6.0, 4.0, a, 40)
+
+
+def test_a_sentence_of_five_words_does_not_pass_with_one_missing(scorers, tts):
+    r = scorers("en").score(tts("My sister likes coffee"), "My younger sister likes coffee")
+    assert [w.text for w in r.words if w.omitted] == ["younger"] and r.prob < 0.5
+    assert all(w.prob > 0.5 for w in r.words if w.text != "younger")

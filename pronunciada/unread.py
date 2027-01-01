@@ -120,6 +120,7 @@ def _others(steps: Sequence[int]) -> int:
 GAIN = 2.0
 SHORT = 4           # a word of fewer sounds (的, れ, son) is often only swallowed, and takes no room from the others
 OTHERS = 1 / 3      # sounds heard in the place of a word that are no other word's, for each of its own, from which on another word was said there
+AROUND = 12         # sounds on each side of a word that are weighed with it
 MOST = 6            # words taken out of one reading, and candidates looked at each time
 
 
@@ -132,48 +133,70 @@ def skipped(lp: np.ndarray, ref: Reference, ev, present) -> list[bool] | None:
     now, score, heard = ref, ev, None
     for _ in range(MOST):
         said = [present([s.llr_del for s in score.slots[slice(*w.phones)]]) for w in now.words]
-        gone = sorted((p, k) for k, p in enumerate(said) if p < 0.5)
+        gone = {k for k, p in enumerate(said) if p < 0.5}
         if not gone or len(now.words) < 3 or len(gone) > len(ref.words) / 2:      # half of the text: another text, or noise
             break
         if heard is None:
             heard = _onsets(lp)
-        place = [i for i, x in enumerate(on) if x]
-        free = {k for _, k in gone}
-        ways, tried = [], 0
-        for _, k in gone:
-            w = now.words[k]
-            if w.phones[1] - w.phones[0] < SHORT :
-                continue
-            less = _without(now, {k})
-            fit = score_reference(lp, less)
-            if _share_of_others(heard, score, fit, w) < OTHERS:
-                ways.append((fit, less, {k}))
-            tried += 1
-            if tried == MOST:
-                break
+        ways = []
+        for k in gone:
+            if now.words[k].phones[1] - now.words[k].phones[0] >= SHORT:
+                gain, others = _weigh(lp, now, score, k, heard)
+                if gain >= GAIN and others < OTHERS:
+                    ways.append((gain, k))
         if not ways:
             break
-        best, less, out = max(ways, key=lambda w: w[0].L_can)
-        if not best.L_can - score.L_can >= GAIN:
-            break
+        out = {max(ways)[1]}
         # a short word beside it that was missing too (over the | lazy) would now find room and pass
         for step in (-1, 1):
-            k = next(iter(out)) + step if step < 0 else max(out) + 1
-            while k in free and now.words[k].phones[1] - now.words[k].phones[0] < SHORT and len(now.words) - len(out) > 2:
-                fewer = _without(now, out | {k})
-                more = score_reference(lp, fewer)
-                if not more.L_can >= best.L_can:
-                    break
-                best, less, out = more, fewer, out | {k}
+            k = (min(out) if step < 0 else max(out)) + step
+            while k in gone and now.words[k].phones[1] - now.words[k].phones[0] < SHORT and len(now.words) - len(out) > 2 \
+                    and _no_worse(lp, now, score, out, k):
+                out.add(k)
                 k += step
+        place = [i for i, x in enumerate(on) if x]
         for k in out:
             on[place[k]] = False
-        now, score = less, best
+        now = part(now, [i not in out for i in range(len(now.words))])
+        score = score_reference(lp, now)
     return None if all(on) else on
 
 
-def _without(ref: Reference, out: set[int]) -> Reference:
-    return part(ref, [i not in out for i in range(len(ref.words))])
+def _around(ref: Reference, ev, a: int, b: int, rows: int) -> tuple[int, int, int, int]:
+    """The sounds and the rows around the sounds a to b: what is further away fits the same with them and without them."""
+    lo, hi = max(0, a - AROUND), min(len(ref.phones), b + AROUND)
+    return lo, hi, 0 if lo == 0 else ev.slots[lo].start_frame, rows if hi == len(ref.phones) else ev.slots[hi - 1].end_frame
+
+
+def _fit(lp: np.ndarray, ref: Reference, phones: list):
+    from .align import score_reference
+
+    return score_reference(lp, replace(ref, phones=phones))
+
+
+def _weigh(lp: np.ndarray, ref: Reference, ev, k: int, heard: np.ndarray) -> tuple[float, float]:
+    """How much better the recording fits the text without word k, in nats, and how many sounds were heard in the place of the
+    word that are no other word's, for each of its own. Many: another word was said there, which is no skipped one, and its
+    sounds must not fall to the neighbors."""
+    a, b = ref.words[k].phones
+    lo, hi, t0, t1 = _around(ref, ev, a, b, len(lp))
+    if t1 - t0 < 4 or hi - lo == b - a:
+        return -np.inf, 0.0
+    has, less = _fit(lp[t0:t1], ref, ref.phones[lo:hi]), _fit(lp[t0:t1], ref, ref.phones[lo:a] + ref.phones[b:hi])
+    s, e = min(x.start_frame for x in ev.slots[a:b]), max(x.end_frame for x in ev.slots[a:b])
+    return less.L_can - has.L_can, float(heard[s:e].sum() - sum(s <= x.start_frame + t0 < e for x in less.slots)) / (b - a)
+
+
+def _no_worse(lp: np.ndarray, ref: Reference, ev, out: set[int], k: int) -> bool:
+    """Whether the recording fits as well when word k, beside the words `out`, is left out with them."""
+    w = ref.words
+    a, b = w[min(out)].phones[0], w[max(out)].phones[1]
+    c, d = min(a, w[k].phones[0]), max(b, w[k].phones[1])
+    lo, hi, t0, t1 = _around(ref, ev, c, d, len(lp))
+    if t1 - t0 < 4 or hi - lo == d - c:
+        return False
+    p = ref.phones
+    return _fit(lp[t0:t1], ref, p[lo:c] + p[d:hi]).L_can >= _fit(lp[t0:t1], ref, p[lo:a] + p[b:hi]).L_can
 
 
 def _onsets(lp: np.ndarray) -> np.ndarray:
@@ -184,15 +207,7 @@ def _onsets(lp: np.ndarray) -> np.ndarray:
     return (np.concatenate([[True], ids[1:] != ids[:-1]]) & (ids >= NON_SPEECH)).astype(np.int64)
 
 
-def _share_of_others(heard: np.ndarray, ev, without, w) -> float:
-    """The sounds heard where the alignment has the word `w`, less those that the text without the word puts there, for each
-    sound of the word. Many: another word was said there, which is no skipped one, and its sounds must not fall to the neighbors."""
-    at = ev.slots[slice(*w.phones)]
-    a, b = min(x.start_frame for x in at), max(x.end_frame for x in at)
-    return float(heard[a:b].sum() - sum(a <= x.start_frame < b for x in without.slots)) / (w.phones[1] - w.phones[0])
-
-
-SKIPPED_WORD = 0.05
+SKIPPED_WORD = 0.02         # such sentences then pass about as often as when the whole text was aligned (1,076 readings with one word left out: 60 %, before 62 %)
 
 
 def _long_gap(said: Sequence[bool]) -> bool:
@@ -255,7 +270,7 @@ def put_back(res: SentenceResult) -> SentenceResult:
             sounds_prob=low, present_prob=0.0, omitted=True, score=0.0 if graded else None))
     share = sum(said) / len(said)
     # the sentence cannot pass on the part that was read; the grades of the reading as a whole count what is missing as nothing
-    # (a word or two skipped counts less than a passage: one of ten words leaves 0.74, one of five 0.55)
+    # (a word or two skipped counts less than a passage: one of ten words leaves 0.68, one of five 0.46)
     least = 1e-4 if _long_gap(said) else SKIPPED_WORD
     p = min(res.prob, float(np.exp(np.mean([np.log(max(w.prob, least) if not on else max(w.prob, 1e-4)) for w, on in zip(words, said)]))))
     out = replace(res, text=ref.text, prob=p, words=words, completeness=None if res.completeness is None else res.completeness * share,
