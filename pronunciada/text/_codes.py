@@ -14,8 +14,8 @@ _ZERO = re.compile(r"(?<![0-9A-Za-z_.,/+:-])\(?0\d{1,5}\)?(?:[ \u00a0./‑–-]\
 _MOBILE = re.compile(r"(?<![0-9A-Za-z_.,/+:-])3[2-9]\d[ \u00a0./-](?:\d{6,7}|\d{3}[ \u00a0]\d{4}|\d{2}[ \u00a0]\d{2}[ \u00a0]\d{3})(?![0-9A-Za-z_/]|[.,:-]\d)")
 _DATE = re.compile(r"[0-3]?\d([./‑–-])[0-3]?\d\1(?:\d\d|[12]\d{3})(?![./‑–-]?\d)|[0-3]?\d [01]?\d [12]\d{3}(?! ?\d)")          # 03/25/2024, also with more numbers after it
 # a number of three or more groups, or of two, after a word for a telephone: call 345 6789, llámame al 612 345 678
-_CUE = re.compile(r"phone|\bcall|dial|\btel\b|\bring\b|text me|hotline|telefonní číslo|telefónne číslo|telefon|telef|teléf|móvil|celular|ll[aá]m|número|numero|cellulare|chiam|appel|portable|numéro|"
-                  r"ligu|ligar|handy|rufnummer|anruf|ruf|nummer|звон|телефон|номер|zadzwo|dzwoń|numer|volej|telefón|전화|번호|電話|番号|电话|號碼|号码|拨打|致电|手机", re.I)
+_CUE = re.compile(r"\bphone|telephone|\bcall|dial|\btel\b|\bring\b|text me|hotline|telefonní číslo|telefónne číslo|telefon|telef|teléf|móvil|celular|ll[aá]m|número|numero|cellulare|chiamami|chiamare|chiamate|chiamaci|chiama il|appelez|appeler|appelle le|portable|numéro|"
+                  r"ligu|ligar|handy|rufnummer|anruf|\bruf|nummer|звон|телефон|номер|zadzwo|dzwoń|numer|volej|telefón|전화|번호|電話|番号|电话|號碼|号码|拨打|致电|手机", re.I)
 _GROUPS = re.compile(r"(?<![0-9A-Za-z_.,/+:-])\d{2,4}(?:[ \u00a0-]\d{2,4}){1,5}(?![0-9A-Za-z_/]|[.,:-]\d)")
 # +7 912 345-67-89, 8 (912) 345 67 89
 _RUSSIAN = re.compile(r"(?<![0-9A-Za-z_.,/+:-])8[ \u00a0-]?\(?\d{3}\)?[ \u00a0-]\d{3}[ \u00a0-]\d\d[ \u00a0-]\d\d(?![0-9A-Za-z_/]|[.,:-]\d)")
@@ -70,7 +70,7 @@ def codes(text: str) -> tuple[set[tuple[int, int]], list[tuple[int, int]]]:
         return runs, whole
     for pat, good in ((_PLUS, _long_enough), (_HYPHENS, lambda s: _long_enough(s) and _hyphens(s)), (_DOTS, _long_enough), (_MOBILE, _long_enough),
                       (_ZERO, lambda s: _long_enough(s) and not _DATE.match(s) and not _SPAN.match(s)), (_RUSSIAN, _long_enough),
-                      (_GROUPS, lambda s: _long_enough(s) and not _DATE.match(s))):
+                      (_GROUPS, lambda s: _long_enough(s) and not _DATE.match(s) and not re.fullmatch(r"(?:1\d|20)\d\d[ -](?:1\d|20)\d\d", s))):        # not 1990-1995
         for m in pat.finditer(text):
             gap = _after_cue(text[:m.start()]) if pat is _GROUPS else None
             if not good(m[0]) or pat is _GROUPS and (gap is None or _a_number(m[0], gap, text[m.end():])) or any(a < m.end() and m.start() < b for a, b in whole):

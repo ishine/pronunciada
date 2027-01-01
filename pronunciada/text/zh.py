@@ -189,6 +189,7 @@ _WORDS = {w: r.split() for w, r in (x.split("=") for x in """
 朝鲜半岛=chao2 xian3 ban4 dao3|朝鲜战争=chao2 xian3 zhan4 zheng1|朝鲜语=chao2 xian3 yu3|朝鲜王朝=chao2 xian3 wang2 chao2
 葛根=ge2 gen1|葛布=ge2 bu4|葛城=ge2 cheng2|僧伽=seng1 qie2|僧伽罗=seng1 qie2 luo2|甸=dian4|似=si4|佛=fo2|勒=le4|帖=tie3|尽=jin4|葛=ge3|伽=jia1|茄=qie2|泊=bo2|萎=wei3|椎=zhui1|脊=ji3|肋=lei4|囤=tun2|龈=yin2|耶=ye1|靓=liang4""".replace("\n", "|").split("|") if x)}
 _ONE_OF = frozenset("一二两三四五六七八九十百千万几半每这那哪整单多少")
+_BEASTS = frozenset("猫狗犬鸡鸭鹅鸟兔虎狼熊猪羊牛马鼠蛇鱼龟猴象狮豹鹿狐蝴蜜蚂苍蚊虫蜘燕鹰鹦鸽乌老小大黑白花黄红灰手脚耳眼鞋袜箱船杯碗笔表股袋怪流野宠母公雄雌海恐青蟑螃蟹虾鳄鲨鲸孔企松刺蝙长胖瘦漂美丑")
 _AGAIN = frozenset("写做来启建试装考选买拍画学读打新复申返演组排印播映逢燃塑回振蹈覆温拾现归")
 _GET = frozenset("彼得 乍得 塞得 圣彼得 亚得 哈得 汉得 免得了 取得 获得 赢得 难得 心得 博得 求得 夺得 应得 只得 不得 自得 贪得 摘得 荣获得 赚得 "
                  "喜得 购得 习得".split())                  # 得 is dé here
@@ -524,7 +525,8 @@ class ZhG2P(G2P):
                 r = ("wei", 2)                                     # 设为, 列为, 华为
             elif c == "都" and p == "之" and not (i > 1 and S[i - 2]["ch"] in "总换反"):
                 r = ("du", 1)                                      # 音乐之都
-            elif c == "调" and s["ci"] == 0 and x and (x != "到" or any(y["ch"] in "音量温声亮频" for y in S[max(0, i - 8):i]) or after in tuple("最高低大小")) and x in "到至大小高低成整为慢快亮暗强弱响轻":
+            elif c == "调" and s["ci"] == 0 and x and (x not in "到至" or any(y["ch"] in "音量温声亮频" for y in S[max(0, i - 8):i])
+                                                           or after in tuple("最高低大小") and not (i + 3 < len(S) and S[i + 3]["ch"] in "学中院型公城连市企高" and S[i + 3]["ch"] != after and after + S[i + 3]["ch"] != "最高" or after == "最" and i + 4 < len(S) and S[i + 4]["ch"] in "法人检")) and x in "到至大小高低成整为慢快亮暗强弱响轻":
                 r = ("tiao", 2)
             elif c == "教" and s["ci"] == 1 and s["wl"] == 2 and p in "我你他她谁":
                 r = ("jiao", 1)
@@ -546,9 +548,12 @@ class ZhG2P(G2P):
                 r = ("chao", 2)                                    # 朝阳轮胎; 迎着朝阳 is the morning sun
             elif c == "教" and (s["wl"] == 1 or w == "教得"):
                 r = ("jiao", 1)
-            elif c == "只" and p and p in _ONE_OF and w not in _WORDS and not (x and x in "有是要能会想好见剩为顾需许得不怕求管凭说适占可应用给存作做当对发让允供限针涉属差花记知准买卖吃喝看听在上下"
+            elif c == "只" and p and p in _ONE_OF and w not in _WORDS and not (x and x in "有是要能会想好见剩为顾需许得不怕求管凭说适占可应用给存作做当对发让允供限针涉属差记知准买卖吃喝看听在上下"
                                                                                   or p in "一二三四五六日天" and i > 1 and S[i - 2]["ch"] in "期周"):
-                r = ("zhi", 1)                                     # 两只猫, 那只鸟; 他那只是 stays the adverb
+                if p in "这那哪每" and x and (x not in _BEASTS or x == "花" and after and after in "钱了费时"):
+                    s["alts"].append(1)                            # 这只代表: the adverb; 这只可怜的小猫 is the other one
+                else:
+                    r = ("zhi", 1)                                 # 两只猫, 那只鸟; 他那只是 stays the adverb
             elif c == "还" and w == "还给" and re.match("[^，。！？；]{1,8}?(?:讲|买|做|唱|写|准备|带来|寄|倒了|安排|介绍|留了|送了|送去|拍|打了|打电)", text[s["span"][1] + 1:s["span"][1] + 16]):
                 r = ("hai", 2)                                     # 还给孩子们讲故事: also for them
             elif c == "还" and s["base"] == "hai" and self._returned(p, x, after, S[i + 3]["ch"] if i + 3 < len(S) else ""):
@@ -564,9 +569,10 @@ class ZhG2P(G2P):
                 s["alts"].append(2)                                # 一场雨: both are in use
             elif w == "接种" and c == "种":
                 s["alts"].append(3)                                # many say zhǒng
-            elif c == "种" and s["ci"] == s["wl"] - 1 and w not in self.neutral and x and (x in "了着下上过出在满" and p not in _ONE_OF and p not in tuple("各某此本品物语人变工兵树菌火同特珍稀灭") or x == "的" and p and p in "你我他她它们家民己所亲"):
+            elif c == "种" and s["ci"] == s["wl"] - 1 and w not in self.neutral and x and (x in "了着下满" and p not in _ONE_OF and p not in tuple("各某此本该亚式生品物语人变工兵树菌火同特珍稀灭")
+                                                                                        or x in "上过出在" and (not p or p in "你我他她它们家民农来会去要能刚没未曾也还都就正只可以想花树菜瓜豆草粮茶棉稻麦米") or x == "的" and p and p in "你我他她它们家民己所亲"):
                 r = ("zhong", 4)                                   # 他种的花, 种了一棵树
-            elif c == "种" and s["tone"] == 3 and x and x in "花树地菜瓜田豆草粮果茶棉稻麦" and not (p and p in _ONE_OF | frozenset("各某品此同")):
+            elif c == "种" and s["tone"] == 3 and x and x in "花树地菜瓜田豆草粮果茶棉稻麦" and not (p and p in _ONE_OF | frozenset("各某品此同本该亚")):
                 r = ("zhong", 4)                                   # 种花; but 这种花
             elif c == "干" and s["base"] == "gan" and p and (p in "晒擦吹烘晾烤弄拧很太" or p == "喝" and not x or x == "了" and p in "服发口嘴地皮杯泪漆裤衫鞋墨") and x not in tuple("练部劲事"):
                 r = ("gan", 1)                                     # 晒干, 太干
@@ -576,7 +582,7 @@ class ZhG2P(G2P):
             elif c == "弹" and (x and x in "吉钢琴奏唱古贝吹跳" or s["ci"] == s["wl"] - 1 and x and x in "了得着过完会给不掉出起" and p not in tuple("子炸炮导核中投枪颗枚")):
                 r = ("tan", 2)
             elif c == "中" and s["ci"] == 1 and s["wl"] == 2 and p and p in "选击命猜射" and not (i > 1 and S[i - 2]["ch"] in "大竞革生攻袭发评挑候当初伏普海宿长短一") or c == "中" and s["ci"] == 0 and x and (
-                    x in "彩奖标毒弹枪暑邪" and after not in tuple("准枪题签兵支") and not (p == "年" and after == "金") or x == "大" and after == "奖"
+                    x in "彩奖标毒弹枪暑邪" and after not in tuple("准枪题签兵支牌杯项励药壳片道声械战品贩志") and not (p == "年" and after == "金") or x == "大" and after == "奖"
                     or x == "了" and any(y["ch"] in "奖标彩毒弹计招邪圈" for y in S[i + 2:i + 7])):
                 r = ("zhong", 4)                                   # 中奖, 中彩票
             if r:

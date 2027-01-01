@@ -32,13 +32,13 @@ moltitudin momentane monac mongol monograf monolog morbid mormor morsic munific 
 nevic nitid nobil nocciol nomin notific nubil numer nuvol obblig occup ocean omolog omonim oncolog oper opuscol oracol orbit ordin orefic orfan
 organ origan origin orrid ospit ossigen ostacol otrant ottim pacific padov pagin pallid palpebr palpit pantofol papaver paper paragraf paralis
 parametr parentes parroc partecip particol passer patogen patolog pecor pellicol penetr penisol pentol penultim perfid pergol pericol perimetr
-perpendicol perpetu persever pesar petal pettin piccol piffer pillol pitagor pizzic placid polip politic pollic polver ponder pontefic popol
+perpendicol perpetu persever petal pettin piccol piffer pillol pitagor pizzic placid polip politic pollic polver ponder pontefic popol
 porpor portic posticip pover pratic precipit predic preoccup prestit prezzemol prodrom profug prolog prosper prossim provoc pseudonim psicolog
 pubblic pullul putrid qualific quattordic quindic radiolog rancid rapid recit recuper regol replic residu rettangol revoc ricaric ricover ridicol
 rigid rimprover riverber rondin rosic rotol rover ruggin rustic ruvid ruzzol sabat salic sandal sarcofag satir scandal scapol scaric scatol
 scivol scrupol sdrucciol secol sedan sedic semafor semin semplic semplific sibil signific simbol simil simul simultane sincron sindac sindrom
 singol sinonim sintes sintom sociolog sofocl solid solit solitudin sollecit solletic sordid sotterrane sottotitol spazzol specific spettacol
-spigol spirit splendid spontane squallid stabil statu stefan steril stimol stipul stomac strangol strepit stupid stuzzic subit subordin suocer
+spigol spirit splendid spontane squallid stabil statu stefan steril stimol stipul stomac strangol strepit stupid stuzzic subordin suocer
 super tacit tarant tartar tavol tecnic tecnolog tegol telefon telegraf temper tempor temporane tenebr tentacol teolog termin termometr terzultim
 tesser tessul tever tiepid timid timpan tipic titol toller tombol tonac torbid torrid tortor tragic transit trapan trappol tredic tremol tremul
 trepid triangol tropic tubercol turgid udin ultim ulul umid umil undic unic unific urolog util valid valvol vandal vedov veicol velivol vener
@@ -49,7 +49,8 @@ zingar nascit vendit crescit rinascit perdit svizzer paol zoppic zuccher zufol
 NOT = frozenset("""divano invano silvano capitano mondano umano romano anziano cristiano italiano lontano generi_ generale
 africano messicano padovano mantovano cubano persiano siciliano veneziano indiano bresciano pisano vaticano
 abbandono perdono suono tuono dono condono frastuono buono trono tono patrono colono corono
-graziano gabbiano murano avellano campano legnano parabolano tendone bandone litigi legami richiami ricami salami pigiami sciami scialo chiami curatela dettami cerami fondami""".split())
+graziano gabbiano murano avellano campano legnano parabolano tendone bandone litigi legami richiami ricami salami pigiami sciami scialo chiami curatela dettami cerami fondami
+spiritosi ritagli kimono domenicano mediano lucano marciano ivano agite podere""".split())
 # infinitives stressed on -ere, and other words in -ere stressed there
 _ERE = re.compile("(?:[tv]enere|edere|sedere|cadere|sapere|volere|potere|dovere|manere|valere|piacere|iere|avere|acere|emere|[^l]lere|parere|suadere|[^i]sfere|godere)$")
 ERE = frozenset("severe sincere intere austere bufere galere primavere pantere chimere megere cratere ingegnere vere pere sere cere mere mestiere".split())
@@ -62,7 +63,7 @@ _LINKED = re.compile("^(.{2,}er)(?:si|mi|ti|ci|vi|ne|lo|la|li|le)$")
 
 
 _ORDER = re.compile("^(.{3,}a)(?:mi|lo|te(?:lo|la|li|le|ne)|((?:me|ce|ve|glie|se)(?:lo|la|li|le|ne)))$")
-_ORDERS = frozenset("siediti siedimi amami dimmelo dimmela dammelo dammela dammeli dammele fammelo fammela diglielo daglielo sentimi senti_ credimi prendilo prendila mettilo mettila "
+_ORDERS = frozenset("subito capita siediti siedimi amami dimmelo dimmela dammelo dammela dammeli dammele fammelo fammela diglielo daglielo sentimi senti_ credimi prendilo prendila mettilo mettila "
                     "chiamami ascoltami aspettami scusami aiutami lasciami guardami accomodati".split())
 
 

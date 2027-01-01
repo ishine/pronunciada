@@ -385,7 +385,9 @@ class EuG2P(G2P):
         for i, t in enumerate(toks):
             nxt = low[i + 1] if i + 1 < len(toks) else ""
             near = i > 0 and not text[toks[i - 1].span[1]:t.span[0]].strip(C.GAP)
-            if t.kind == "num" and t.ordinal in ("º", "°") and t.num.isdigit() and int(t.num) > 20 and not re.match(r" ?(?!C\b)[^\W\d_]", text[t.span[1]:]):       # 30º is thirty degrees
+            if t.kind == "num" and t.ordinal in ("º", "°") and t.num.isdigit() and int(t.num) > 20 and (
+                    re.match(r" ?C\b", text[t.span[1]:]) or not re.match(r" ?[^\W\d_]", text[t.span[1]:])
+                    and re.search(r"(?:hace|hacen|faz|fazem|fa|fanno|[aá]ng[uo]l[oa] d[eio]|temperaturas? d[ei]|gira\w*|gir[oa] d[ei]) $", text[:t.span[0]], re.I)):       # 30º is thirty degrees
                 out[i] = ("say", " ".join([*self.expand_token(C.Tok(t.num, t.span, "num"), []), self.symbols.get("°", "")]))
             elif t.text == "00" and i > 1 and low[i - 1] == "h" and num[i - 2] and self.lang in ("es", "pt", "it"):           # 08h00
                 out[i] = ("drop", "")
@@ -475,7 +477,7 @@ class EuG2P(G2P):
             amount, name = [self.one.get("1", "1")], " ".join(self.one.get(x, x) for x in name.split())
         if amount:
             c = self.expand_token(C.Tok(str(c), toks[k].span, "num"), []) if c else None
-            if c and int(whole) == 0:                              # $0.99: ninety-nine cents
+            if c and int(whole) == 0 and self.lang == "en":                              # $0.99: ninety-nine cents
                 out[k], out[i] = ("say", re.sub(r"^(?:and|und|et|e|y|con|и) ", "", self._cents(name).format(" ".join(c)))), ("drop", "")
                 return
             out[k] = ("say", " ".join(amount + [name] + ([self._cents(name).format(" ".join(c))] if c else [])))

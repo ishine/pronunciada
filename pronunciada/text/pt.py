@@ -170,9 +170,12 @@ _OSA = re.compile("(?<!esp)(?<!rap)os(?:as?|os)$")
 _ACCENTED = re.compile("[áéíóúâêôãõ]")
 
 
+_ONE_SYLLABLE = frozenset("air fair blair hair chair clair flair pair affair soul foul paul".split())         # not Portuguese
+
+
 def _hiatus(w: str) -> str:
     """ainda, sair, raiz, Raul, caiu: a second vowel that is a syllable of its own and is not written with an accent."""
-    if _ACCENTED.search(w) or w.endswith(("mail", "our")):
+    if _ACCENTED.search(w) or w.endswith(("mail", "our")) or w in _ONE_SYLLABLE:
         return w
     x = re.sub("(?<=[aeou])i(?=(?:r|l|z|m|n|ns)$)", "í", w)
     x = re.sub("(?<=[ao])u(?=(?:r|l|z|m|n)$)", "ú", x)

@@ -468,3 +468,28 @@ def test_numbers_that_stay_numbers(lang, text, other):
     ("es", "Mi teléfono es 612 345 678", "Mi teléfono es 6 1 2 3 4 5 6 7 8")])
 def test_dates_times_kings_and_telephones_that_are_such(lang, text, other):
     assert "".join(said(lang, text)) == "".join(said(lang, other))
+
+
+@pytest.mark.parametrize("lang, text, other", [
+    ("en", "Well, OK then", "well, o. k. then"), ("en", "John Smith, MD", "john smith, m. d."), ("en", "Tulsa, OK", "tulsa, oklahoma"), ("en", "one, OR else", "one, or else"),
+    ("es", "quedó en el puesto 25º", "quedó en el puesto vigésimo quinto"), ("en", "sales 2015-2020", "sales 2015 2020"), ("en", "my phone 2015-2020", "my phone 2015 2020"),
+    ("de", "Typ 1 Diabetes", "Typ eins Diabetes"), ("de", "Staffel 1 Folge", "Staffel eins Folge"), ("de", "3.50-4.20 Euro", "3.50 4.20 Euro"), ("pt", "Air France", "ár France")])
+def test_what_the_released_version_read_rightly(lang, text, other):
+    a, b = "".join(said(lang, text)), "".join(said(lang, other))
+    assert a == b if lang != "pt" else a.startswith("aj")
+
+
+@pytest.mark.parametrize("word, syllable", [("pesare", 1), ("subiti", 1), ("subito", 0), ("podere", 1), ("spiritosi", 2), ("ritagli", 1), ("kimono", 1), ("domenicano", 3), ("lucano", 1), ("capita", 0)])
+def test_more_italian_stress(word, syllable):
+    y = get_g2p("it")(word).syllables
+    k = next(k for k, x in enumerate(y) if x.stress == 1)
+    assert k == (syllable if word != "domenicano" else len(y) - 2)
+
+
+@pytest.mark.parametrize("text, character, tones", [
+    ("亚种在野外", "种", {3}), ("本种果实", "种", {2, 3}), ("种在地里", "种", {4}), ("他调到大学工作", "调", {4}), ("被调至上海", "调", {4}), ("把音量调到最大", "调", {2}), ("温度调高一点", "调", {2}),
+    ("比赛中奖牌很多", "中", {1}), ("战斗中枪声不断", "中", {1}), ("他中奖了", "中", {4}), ("这只代表一个人", "只", {1, 3}), ("那只花猫", "只", {1}), ("两只鸡", "只", {1})])
+def test_more_characters_whose_neighbors_decide(text, character, tones):
+    r = get_g2p("zh")(text)
+    y = r.syllables[text.index(character)]
+    assert {y.tone, *(y.tone_alts or ())} == tones

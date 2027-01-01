@@ -42,6 +42,18 @@ def _day(t, text: str, a: int, b: int) -> bool:
     return bool(re.match(rf"\.?,? ?\d|\. (?![A-Z])|\.?[–-]{_DAY}\b|\.? ?[/&] ?{_DAY}\b", text[b:]) or re.search(rf"\b{_DAY}\.? ?(?:[/&–-]|and|or|to) ?$", text[:a]))
 
 
+_NO_STATE = frozenset("OK HI OH OR IN ME MD PA LA MS".split())          # words and titles first of all; a state after one of these towns
+_TOWNS = re.compile(r"(?:Tulsa|Norman|Edmond|Oklahoma City|Honolulu|Hilo|Columbus|Cleveland|Cincinnati|Toledo|Akron|Dayton|Portland|Salem|Eugene|Bend|Indianapolis|Bloomington|Fort Wayne|South Bend|"
+                    r"Bangor|Augusta|Baltimore|Annapolis|Bethesda|Rockville|Frederick|Philadelphia|Pittsburgh|Allentown|Erie|Scranton|New Orleans|Baton Rouge|Lafayette|Shreveport|Jackson|Biloxi), $")
+
+
+def _state(code: str, before: str, after: str) -> bool:
+    """Is a pair of capitals after a comma the state of the town before it?"""
+    if not re.match(r"(?:\W|$)", after) or not re.search(r"\b[A-Z][a-z]+, $", before):
+        return False
+    return bool(re.match(r" \d{5}\b", after) or (_TOWNS.search(before) if code in _NO_STATE else not re.search(r"\b(?:Well|Yes|No|Oh|Hey|Mom|Dad|Sir|And|But|So|Then|Please|Thanks), $", before)))
+
+
 def _shout(toks, i: int) -> bool:
     """Is a word beside toks[i] in capitals too (I LOVE IT so much)?"""
     return any(0 <= k < len(toks) and toks[k].kind == "word" and toks[k].text.isupper() and len(toks[k].text) > 1 for k in (i - 1, i + 1))
@@ -81,7 +93,7 @@ def codes(toks, text: str, out: dict) -> None:
                 out[i], out[i + 1] = ("say", "square"), ("say", SQUARE_WORDS[nxt.text.lower().rstrip(".")])
             elif t.text == "AT" and text[b:b + 2] == "&T" and not text[b + 2:b + 3].isalpha() and i + 2 < size:
                 out[i], out[i + 1], out[i + 2] = ("say", "a. t."), ("say", "and"), ("say", "t.")
-            elif t.text in STATES and re.search(r"[a-z], $", text[:a]) and re.match(r"(?:\W|$)", text[b:]):                       # Boston, MA
+            elif t.text in STATES and _state(t.text, text[:a], text[b:]):                                          # Boston, MA
                 out[i] = ("say", STATES[t.text])
             elif t.text in ("Ave", "Ct") and re.search(r"(?:\b[A-Z][a-z]+|\dth|\dst|\dnd|\drd|\b[NSEW]) $", text[:a]) and not text[b:].startswith(" Maria"):   # 5th Ave, 12 Oak Ct.
                 out[i] = ("say", {"Ave": "avenue", "Ct": "court"}[t.text])
