@@ -54,6 +54,9 @@ LETTERS = {
     "ms": "e bi si di i ef ji ec ai je ke el em en o pi kiu ar es ti yu vi dabelyu eks wai zet",
     "fil": "ey bi si di i ef dyi eyts ay dyey key el em en o pi kyu ar es ti yu vi dobolyu eks way zi"}
 _CLUMP = re.compile("[B-DF-HJ-NP-TV-XZ]{3}|[A-Z]*[B-DF-HJ-NP-TV-XZ]{4}")
+# Names in capitals that are said as a word although they look spelled, or by their letters although they look like a word.
+CAPITALS = {"nl": {"PvdA": "pee vee dee aa", "BiH": "bee ie haa"}, "da": {"DR": "d r", "IT": "i te"}, "nb": {"NAV": "nav"}, "pl": {"VAT": "wat", "ZUS": "zus"},
+            "hu": {"MÁV": "máv"}, "hr": {"BiH": "be i ha"}}
 # The forms of 1 and 2 (and of some others) that a figure may stand for. The count gives one of them; the others are accepted.
 _FIGURE = "\x01"
 EITHER = {
@@ -296,7 +299,8 @@ class RuleG2P(G2P):
         """_tokens, with dates as if the month were written out, and the numbers that have a gender marked."""
         out, places = written_out(text, self.lang, self.decimal_comma)
         toks = back(self._tokens(out), places, text) if places else self._tokens(text)
-        either = EITHER.get(self.lang, {})
+        either, capitals = EITHER.get(self.lang, {}), CAPITALS.get(self.lang, {})
+        toks = [(t, span, capitals[t].split() if t in capitals else words) for t, span, words, *_ in toks]
         return [(t, span, [_FIGURE + w if w in either else w for w in words] if words and t[:1].isdecimal() else words) for t, span, words, *_ in toks]
 
     def __call__(self, text: str) -> Reference:

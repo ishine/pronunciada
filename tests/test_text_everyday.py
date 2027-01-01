@@ -371,3 +371,9 @@ def test_a_figure_stands_for_either_gender(lang, text, k, form):
                                                 ("ca", "col•legi", "kulɛʒi"), ("he", "י\"ב", "judbet")])
 def test_small_readings_of_the_added_languages(lang, name, sounds):
     assert "".join(said(lang, name)) == sounds
+
+
+@pytest.mark.parametrize("lang, text, other", [("nl", "PvdA", "pee vee dee aa"), ("pl", "ZUS", "zus"), ("hu", "MÁV", "máv"), ("da", "IT", "i te"), ("nb", "etc.", "etsetera"),
+                                               ("fi", "n. 50", "noin 50"), ("fi", "n", "n")])
+def test_names_in_capitals_and_short_forms(lang, text, other):
+    assert "".join(said(lang, text)) == "".join(said(lang, other))

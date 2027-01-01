@@ -87,8 +87,8 @@ class Finnish(RuleG2P):
              "ym": "ynnä muuta", "yms": "ynnä muuta sellaista", "tri": "tohtori", "prof": "professori", "ks": "katso",
              "vrt": "vertaa", "nro": "numero", "puh": "puhelin", "eaa": "ennen ajanlaskun alkua", "ts": "toisin sanoen",
              "st": "saint", "dr": "tohtori", "ekr": "ennen kristusta", "jkr": "jälkeen kristuksen",
-             "vs": "vastaan"}
-    WORDS = frozenset(("vs",))
+             "vs": "vastaan", "n": "noin"}
+    WORDS = frozenset(("vs", "n"))
 
     # ------------------------------------------------------------------ text
     def number(self, digits: str) -> list[str] | None:

@@ -480,7 +480,7 @@ _ENGLISH = {"ɹ": "ɾ", "l̴": "l", "ɜ˞": "øːɾ", "ə˞": "əɾ", "eɪ": "ɛ
 class Norwegian(RuleG2P):
     lang = "nb"
     SHORT = {"ca": "cirka", "kr": "kroner", "mrd": "milliarder", "mill": "millioner", "pga": "på grunn av", "dvs": "det vil si", "evt": "eventuelt",
-             "hhv": "henholdsvis", "jf": "jamfør", "mm": "med mer", "mfl": "med flere", "st": "sankt", "eks": "eksempel"}
+             "hhv": "henholdsvis", "jf": "jamfør", "mm": "med mer", "mfl": "med flere", "st": "sankt", "eks": "eksempel", "etc": "etsetera"}
     UNIT = {"mi": "miles", "mph": "miles i timen", "USD": "dollar", "mi2": "kvadratmiles", "mm2": "kvadratmillimeter", "cm2": "kvadratcentimeter"}
     SIGN = {"&": "og", "=": "er", "+": "pluss", "¥": "yen"}
 

@@ -319,7 +319,7 @@ _TRUE_AA = re.compile("kana?an|baal|isaa[ck]|saab|maas|transvaal|salaam|afrika|h
 class Danish(RuleG2P):
     lang = "da"
     SHORT = {"ca": "cirka", "kr": "kroner", "mia": "milliarder", "mio": "millioner", "pga": "på grund af", "dvs": "det vil sige", "evt": "eventuelt",
-             "hhv": "henholdsvis", "jf": "jævnfør", "mv": "med videre", "mm": "med mere", "mfl": "med flere", "skt": "sankt", "eks": "eksempel",
+             "hhv": "henholdsvis", "jf": "jævnfør", "mv": "med videre", "mm": "med mere", "mfl": "med flere", "skt": "sankt", "eks": "eksempel", "etc": "etsætra",
              "inkl": "inklusive", "ekskl": "eksklusive", "ift": "i forhold til", "ifm": "i forbindelse med", "vedr": "vedrørende", "tlf": "telefon", "stk": "styk"}
 
     PARTS = {"1/2": "en halv", "1/3": "en tredjedel", "2/3": "to tredjedele", "1/4": "en fjerdedel", "3/4": "tre fjerdedele"}
