@@ -56,14 +56,14 @@ LETTERS = {
 _CLUMP = re.compile("[B-DF-HJ-NP-TV-XZ]{3}|[A-Z]*[B-DF-HJ-NP-TV-XZ]{4}")
 # Names in capitals that are said as a word although they look spelled, or by their letters although they look like a word.
 CAPITALS = {"nl": {"PvdA": "pee vee dee aa", "BiH": "bee ie haa"}, "da": {"DR": "d r", "IT": "i te"}, "nb": {"NAV": "nav"}, "pl": {"VAT": "wat", "ZUS": "zus"},
-            "hu": {"MÁV": "máv"}, "hr": {"BiH": "be i ha"}}
+            "hu": {"MÁV": "máv"}, "hr": {"BiH": "be i ha"}, "sv": {"Karl": "karl_"}}
 # The hour after "half": its words before it, and 1 to 12 as they are said there.
 HALF = {"cs": (r"\bpůl $", "jedné druhé třetí čtvrté páté šesté sedmé osmé deváté desáté jedenácté dvanácté"),
         "sk": (r"\bpol $", "jednej druhej tretej štvrtej piatej šiestej siedmej ôsmej deviatej desiatej jedenástej dvanástej"),
-        "pl": (r"\bpół do $", "pierwszej drugiej trzeciej czwartej piątej szóstej siódmej ósmej dziewiątej dziesiątej jedenastej dwunastej"),
+        "pl": (r"\bw?pół do $", "pierwszej drugiej trzeciej czwartej piątej szóstej siódmej ósmej dziewiątej dziesiątej jedenastej dwunastej"),
         "uk": (r"\bпів на $", "першу другу третю четверту п'яту шосту сьому восьму дев'яту десяту одинадцяту дванадцяту")}
-KINGS = {"da": "første anden tredje fjerde femte sjette syvende ottende niende tiende ellevte tolvte trettende fjortende femtende sekstende syttende attende",
-         "nb": "første andre tredje fjerde femte sjette sjuende åttende niende tiende ellevte tolvte trettende fjortende femtende sekstende syttende attende"}
+KINGS = {"da": "første anden tredje fjerde femte sjette syvende ottende niende tiende ellevte tolvte trettende fjortende femtende sekstende syttende attende nittende",
+         "nb": "første andre tredje fjerde femte sjette sjuende åttende niende tiende ellevte tolvte trettende fjortende femtende sekstende syttende attende nittende"}
 _KING = frozenset("christian frederik fredrik harald olav håkon haakon margrethe elizabeth elisabeth karl gustav louis ludvig henrik henry georg george edward pius benedikt "
                   "johannes paul filip philip peter vilhelm".split())
 # The forms of 1 and 2 (and of some others) that a figure may stand for. The count gives one of them; the others are accepted.
@@ -332,9 +332,10 @@ class RuleG2P(G2P):
         for k in range(1, len(toks)):
             t, span, words = toks[k]
             before = text[:span[0]].lower()
-            if half and re.fullmatch("1[0-2]|[1-9]", t) and re.search(half[0], before) and not re.match(r"[.,:]\d| ?[%€$]", text[span[1]:]):
+            if half and re.fullmatch("1[0-2]|[1-9]", t) and re.search(half[0], before) and not re.match(r"[.,:]\d| ?(?:[%€$]|(?:kg|g|l|dl|km|m|cm|ml|kč|zł|rok\w*|minut\w*|hodin\w*|dn\w*)\b)|\. [a-zà-ž]", text[span[1]:], re.I):
                 toks[k] = (t, span, [half[1].split()[int(t) - 1]])          # půl 8 is půl osmé
-            elif nth and re.fullmatch("X{0,1}(?:IX|IV|V?I{0,3})", t) and t and toks[k - 1][0].lower() in _KING and toks[k - 1][0][:1].isupper():
+            elif nth and t != "I" and re.fullmatch("X{0,1}(?:IX|IV|V?I{0,3})", t) and t and toks[k - 1][0].lower() in _KING and toks[k - 1][0][:1].isupper() \
+                    and text[toks[k - 1][1][1]:span[0]] == " " and not re.match(r"\. ?\w", text[span[1]:]):
                 n = {"IX": 9, "IV": 4}.get(t.lstrip("X") if t != "IX" else t) or sum({"I": 1, "V": 5, "X": 0}[c] for c in t)
                 n += 10 * (t[0] == "X")
                 toks[k] = (t, span, ["den", nth.split()[n - 1]])            # Christian IV, Harald V

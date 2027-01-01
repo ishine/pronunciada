@@ -447,3 +447,24 @@ def test_for_the_country_or_is_the_country_s():
     y = get_g2p("zh")("大熊猫为国家一级保护动物").syllables[3]
     assert {y.tone, *(y.tone_alts or ())} >= {2, 4}
     assert "".join(said("zh", "他还给孩子们讲故事")).startswith("tʰaxaɪ") and "xwan" in "".join(said("zh", "把书还给他"))
+
+
+@pytest.mark.parametrize("lang, text, other", [
+    ("hr", "pogledajte sliku 1.1.", "pogledajte sliku 1.1"), ("cs", "Mám Windows 8.1.", "Mám Windows 8,1"), 
+    ("pl", "od 2.50 złotych", "od 2,50 złotych"), ("nl", "een afstand van 1.50 meter", "een afstand van 1,50 meter"), ("nl", "van 1.50 tot 2.25", "van 1,50 tot 2,25"),
+    ("uk", "від 2.50 гривень", "від 2,50 гривень"), ("cs", "půl 8 kg", "půl osm kilogramů"), ("sv", "en ung karl", "en ung Karl"),
+    ("cs", "Cena vzrostla o 1.50", "Cena vzrostla o 1,50"), ("pl", "Punkty 2.3. i 2.4. regulaminu", "Punkty 2,3 i 2,4 regulaminu"),
+    ("cs", "Číslo 612 345 678 je velké", "Číslo šest set dvanáct milionů tři sta čtyřicet pět tisíc šest set sedmdesát osm je velké")])
+def test_numbers_that_stay_numbers(lang, text, other):
+    a, b = "".join(said(lang, text)), "".join(said(lang, other))
+    assert (a != b) if lang == "sv" else a == b           # the noun karl has no l, the name has
+
+
+@pytest.mark.parametrize("lang, text, other", [
+    ("pl", "od 8.00 do 16.30", "od 8:00 do 16:30"), ("cs", "Dne 24.12. slavíme", "Dne 24. prosince slavíme"), ("cs", "v 6.10. večer", "v 6. října večer"), ("nl", "van 9.00 tot 17.30", "van 9:00 tot 17:30"),
+    ("pl", "wpół do 8", "wpół do ósmej"), ("da", "Christian IV byggede", "Christian den fjerde byggede"), ("da", "jeg så Peter. I dag", "jeg så Peter. i dag"), ("da", "Hej Peter, I skal", "Hej Peter, i skal"),
+    ("ro", "a fost designat", "a fost designat"), ("ro", "designul nou", "dizainul nou"), ("pl", "Numer telefonu 612 345 678", "Numer telefonu 612, 345, 678"),
+    ("pl", "dzwoniło 123 456 789 osób", "dzwoniło sto dwadzieścia trzy miliony czterysta pięćdziesiąt sześć tysięcy siedemset osiemdziesiąt dziewięć osób"), ("cs", "Telefonní číslo 612 345 678", "Telefonní číslo 612, 345, 678"),
+    ("es", "Mi teléfono es 612 345 678", "Mi teléfono es 6 1 2 3 4 5 6 7 8")])
+def test_dates_times_kings_and_telephones_that_are_such(lang, text, other):
+    assert "".join(said(lang, text)) == "".join(said(lang, other))

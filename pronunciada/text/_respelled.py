@@ -28,8 +28,8 @@ _WORLD = {
     "sk": "coca-cola=koka-kola cappuccin=kapučín mcdonald=mekdonald chips=čips",
     "pl": "coca-cola=koka-kola mcdonald=makdonald chips=czips",
     "hr": "coca-cola=koka-kola cappuccin=kapučin pizz=pic mcdonald=mekdonald online=onlajn design=dizajn sandwich=sendvič chips=čips",
-    "hu": "coca-cola=kóka-kóla cappuccino=kapucsínó pizz=picc mcdonald=mekdonald",
-    "ro": "cappuccin=capucin pizz=piț mcdonald=mecdonald design=dizain",
+    "hu": "coca-cola=kóka-kóla cappuccino=kapucsínó pizza=picca pizzá=piccá pizzé=piccé mcdonald=mekdonald",
+    "ro": "cappuccin=capucin pizz=piț mcdonald=mecdonald designer=dizainer",
     "bg": "coca-cola=кока-кола cappuccino=капучино pizza=пица mcdonald=макдоналд",
     "uk": "coca-cola=кока-кола cappuccino=капучино pizza=піца mcdonald=макдональд",
     "fi": "cappuccino=kaputsiino mcdonald=mäkdonald design=disain",
@@ -38,7 +38,7 @@ _WORLD = {
 }
 WORLD = {lang: [tuple(p.split("=")) for p in text.split()] for lang, text in _WORLD.items()}
 _TEXT |= {"nl": "cappuccino=/kɑputʃiːnoː mcdonald=/mɛkdɔnəlt mcdonald's=/mɛkdɔnəlts chips=/ʃɪps champignon=/ʃɑmpinjɔn champignons=/ʃɑmpinjɔns charme=/ʃɑrmə charmant=/ʃɑrmɑnt chic=/ʃik checken=tsjekken chatten=tsjetten check=tsjek",
-          "ca": "cappuccino=/kəputʃinu pizza=/pitsə pizzes=/pitsəs mcdonald=/məkdonal mcdonald's=/məkdonals", "ro": "job=/d͡ʒob joburi=/d͡ʒoburʲ", "sv": "karl=/kɑːɭ"}
+          "ca": "cappuccino=/kəputʃinu pizza=/pitsə pizzes=/pitsəs mcdonald=/məkdonal mcdonald's=/məkdonals", "ro": "design=dizain designul=dizainul designului=dizainului job=/d͡ʒob joburi=/d͡ʒoburʲ", "sv": "karl_=/kɑːɭ"}
 RESPELLED = {lang: dict(p.split("=", 1) for p in text.split()) for lang, text in _TEXT.items()}
 _ENDED = {lang: sorted((w for w in RESPELLED[lang] if len(w) > 5), key=len, reverse=True) for lang in ("fi", "hu")}
 
