@@ -203,16 +203,18 @@ Mandarin accepts Simplified and Traditional Chinese. Japanese adds about 300 MB 
 
 </details>
 
-## Forced alignment
-
-To find out only when each word was said, use **[Ciada](https://github.com/moglearn/ciada)**. It is a smaller install, it aligns 1,000+ languages (102 of them built in), and it has a [demo in the browser](https://ciada.dev/demo/).
+## Built on Ciada
 
 <a href="https://github.com/moglearn/ciada">
   <picture>
-    <source media="(max-width: 610px)" srcset="docs/assets/ciada-pair-compact.png">
-    <img src="docs/assets/ciada-pair.png" width="100%" alt="Ciada finds when each sound was said. Pronunciada scores how well each sound was said.">
+    <source media="(max-width: 610px)" srcset="docs/assets/ciada-addon-compact.png">
+    <img src="docs/assets/ciada-addon.png" width="100%" alt="Ciada, 10 MB, finds when each sound was said. Plus Pronunciada, 20 MB, scores how well each sound was said.">
   </picture>
 </a>
+
+Pronunciada is a 20 MB add-on to the 10 MB speech model of **[Ciada](https://github.com/moglearn/ciada)**, our forced aligner. Ciada finds every sound in the recording, and Pronunciada scores how well each one was said. `pip install pronunciada` brings both.
+
+To find out only when each word was said, use Ciada alone. It is a smaller install, it aligns 1,000+ languages, and it has a [demo in the browser](https://ciada.dev/demo/).
 
 Pronunciada gives the same times next to its scores, for ordinary text in the 35 languages above:
 
