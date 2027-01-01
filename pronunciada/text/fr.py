@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 from . import _eu_common as C
+from ._codes import as_number
 from ._es_fr_it_pt import CodeG2P
 from ._borrowed import adapted
 from ._eu_base import roman_value
@@ -154,6 +155,8 @@ class French(CodeG2P):
             return super()._roman(toks, text, low, i, out)
         out[i] = ("say", "première" if m[2] == "re" else "premier" if n == 1 else self.nth(n))
         return True
+
+    phone_group = staticmethod(as_number)
 
     def expand_token(self, tok, warnings):
         items = super().expand_token(tok, warnings)

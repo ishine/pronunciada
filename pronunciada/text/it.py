@@ -169,7 +169,8 @@ class Italian(CodeG2P):
         "diciassettesimo", "diciottesimo", "diciannovesimo", "ventesimo", "ventunesimo",
         "ventiduesimo", "ventitreesimo",
     )
-    roman = {"secolo": _century, "tipo": ("uno", "due", "tre", "quattro", "cinque")}
+    _ROMAN = tuple("uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici".split())
+    roman = {"secolo": _century, "capitolo": _ROMAN, "guerra": ("prima", "seconda"), "parte": _ROMAN, "volume": _ROMAN, "fase": _ROMAN, "tipo": ("uno", "due", "tre", "quattro", "cinque")}
     regnal = _century
     elided = tuple(ELIDED)
     www = "vu vu vu"

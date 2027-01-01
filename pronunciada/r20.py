@@ -206,7 +206,7 @@ OTHER = {"en": {"e.g": ["e, g"], "i.e": ["i, e"], "wwii": ["w. w. two"], "wwi": 
                 "who": ["w. h. o."], "gif": ["jif"], "kinda": ["kin da"], "faq": ["f. a. q.", "fack"], "asap": ["a. s. a. p."], "/|h": ["an hour"]},
          "ja": {"今日": ["こんにち"], "その他": ["そのほか"], "の|他": ["ほか"], "既存": ["きぞん"], "方": ["かた", "ほう"], "市場": ["いちば", "しじょう"], "辛い": ["つらい"], "明日": ["あす", "みょうにち"], "私": ["わたくし"],
                 "後": ["のち", "あと"], "昨日": ["さくじつ"], "一昨日": ["いっさくじつ"], "昨夜": ["ゆうべ"], "今朝": ["こんちょう"], "昨年": ["さくねん"],
-                "何で": ["なにで"], "依存": ["いぞん"], "共存": ["きょうぞん"], "早急": ["さっきゅう"], "重複": ["じゅうふく"],
+                "何で": ["なにで"], "依存": ["いぞん"], "共存": ["きょうぞん"], "早急": ["さっきゅう"], "重複": ["じゅうふく", "ちょうふく"],
                 "他": ["た"], "家": ["うち"], "良い": ["いい"], "良く": ["よく"], "描く": ["えがく"], "描い": ["えがい"], "皆": ["みな", "みんな"]}}
 # the same for the beginning of a word: 寂しい, 寂しく
 OTHER_START = {"ja": {"寂し": "さみし", "淋し": "さみし", "辛い": "からい", "辛か": "からか", "辛く": "からく", "辛さ": "からさ"}}
@@ -219,6 +219,11 @@ def other_readings(lang: str, text: str, before: str = "", after: str = "") -> l
     if lang == "en" and w in ("it", "la", "led", "who", "ai") and not text.isupper():
         return []                                          # it, led, who, la: only in capitals the letters of a short form
     out = [new + text[len(old):] for old, new in OTHER_START.get(lang, {}).items() if text.startswith(old)] + list(table.get(w, ())) + list(table.get(f"{before[-1:]}|{w}", ()))
+    m = re.fullmatch(r"(\d{1,2})\.(\d\d)", text) if lang == "en" and before.rstrip()[-1:] in ("$", "£", "€") else None
+    if m and m[2] != "00":                                # $3.50: three fifty
+        from .text.numbers import num2words
+
+        out.append(num2words(int(m[1]), "en") + (" oh " if m[2][0] == "0" else " ") + num2words(int(m[2]), "en").replace("-", " "))
     if lang == "en" and re.fullmatch(r"[12]?\d|3[01]", text) and int(text) and (
             re.search(rf"\b(?:{_MONTH})\.? $", before) or re.match(rf" (?:{_MONTH})\b", after)):       # July 1: first, the first
         from .text.numbers import num2words

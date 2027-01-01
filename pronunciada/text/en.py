@@ -117,7 +117,7 @@ class English(EuG2P):
              "ft": "feet", "mi": "miles", "mph": "miles per hour",
              "lb": "pounds", "lbs": "pounds", "oz": "ounces", "yd": "yards", "ml": "milliliters", "mg": "milligrams",
              "tbsp": "tablespoons", "tsp": "teaspoons", "gb": "gigabytes", "mb": "megabytes", "tb": "terabytes", "ghz": "gigahertz", "mhz": "megahertz", "kwh": "kilowatt hours",
-             "min": "minutes", "mins": "minutes", "sec": "seconds", "secs": "seconds", "hr": "hours", "hrs": "hours"}
+             "min": "minutes", "mins": "minutes", "sec": "seconds", "secs": "seconds", "hr": "hours", "hrs": "hours", "yr": "years", "yrs": "years"}
     one = {"1": "one", "kilometers": "kilometer", "kilograms": "kilogram", "centimeters": "centimeter",
            "millimeters": "millimeter", "meters": "meter", "grams": "gram", "liters": "liter", "feet": "foot", "miles": "mile", "pounds": "pound",
            "ounces": "ounce", "tablespoons": "tablespoon", "teaspoons": "teaspoon", "yards": "yard", "milliliters": "milliliter", "milligrams": "milligram", "gigabytes": "gigabyte",
@@ -156,6 +156,9 @@ class English(EuG2P):
                 for p in w.phones[at:at + n - 1]:
                     p.add_alt("", C.P_COMMON)
             at += n
+
+    def _cents(self, name):
+        return self.cents.replace("cents", "pence") if name.startswith("pound") else self.cents
 
     def _numeral(self, toks, text, i, k):
         """"Part I", "World War I", "type I diabetes", but "the part I like", "This book. I like it", "I book a flight"."""

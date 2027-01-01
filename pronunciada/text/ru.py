@@ -18,6 +18,7 @@ import unicodedata
 
 from . import _eu_common as C
 from ._eu_base import EuG2P
+from ._codes import as_number
 from ._ru_counted import cardinal, counting, roman
 from ._ru_latin import LETTER, NAMES, respelled, russian_letters
 
@@ -324,6 +325,7 @@ class Russian(EuG2P):
     ordinals = "[-–‐‑](?:ый|ий|ой|ей|й|ого|его|го|ому|ему|му|ым|им|ом|ем|м|ая|ья|я|ое|ее|ые|ие|е|ых|их|х|ыми|ими|ми|мя|ую|ю|ти|ью|и)|" \
                "й|го|му|я|е|х|ми|ю|ое|ая|ой"
     num_lang = "ru"
+    phone_group = staticmethod(as_number)
     months = tuple("января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split())
     stress_name = "ru_stress"
     letters = {"а": "а", "б": "бэ", "в": "вэ", "г": "гэ", "д": "дэ", "е": "е", "ж": "жэ", "з": "зэ", "и": "и",

@@ -80,7 +80,7 @@ FINAL_E = True
 LETTER_PRON = {"#aa": "ɑː1", "#ee": "eː1", "#ii": "iː1", "#oo": "oː1", "#uu": "uː1", "#be": "b eː1", "#ce": "ts eː1", "#de": "d eː1", "#ef": "ɛ1 f", "#ge": "g eː1", "#ha": "h ɑː1",
                "#jot": "j ɔ1 t", "#ka": "k ɑː1", "#el": "ɛ1 l", "#em": "ɛ1 m", "#en": "ɛ1 n", "#pe": "p eː1",
                "#ku": "k uː1", "#er": "ɛ1 ʀ", "#es": "ɛ1 s", "#te": "t eː1", "#vau": "f au1", "#we": "v eː1",
-               "#ix": "ɪ1 k s", "#zet": "ts ɛ1 t", "#ä": "ɛː1", "#ö": "øː1", "#ü": "yː1"}
+               "#uni": "ʊ1 n iː", "update": "a1 p d ɛɪ t", "updates": "a1 p d ɛɪ t s", "#ix": "ɪ1 k s", "#zet": "ts ɛ1 t", "#ä": "ɛː1", "#ö": "øː1", "#ü": "yː1"}
 
 
 class German(EuG2P):
@@ -154,6 +154,12 @@ class German(EuG2P):
                 if said:
                     bare = i > 0 and toks[i - 1].text.lower() in ("der", "das", "die")
                     out[i] = ("say", said[0] + ("" if bare else "n"))
+        for i, t in enumerate(toks):
+            m = re.fullmatch("([A-ZÄÖÜ][a-zäöüß]{2,})(str|strasse)", t.text.rstrip("."))               # Hauptstr. 12
+            if m and (text[t.span[1] - 1:t.span[1] + 1].count(".") or m[2] == "strasse"):
+                out[i] = ("say", m[1].lower() + "straße")
+            elif t.text == "Uni":                                   # the university; uni is a color
+                out[i] = ("say", "#uni")
         for i in range(len(toks) - 1):
             if toks[i].text == "New" and toks[i + 1].text.startswith("York"):
                 out[i] = ("say", "#new")

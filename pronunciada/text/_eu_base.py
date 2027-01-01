@@ -63,6 +63,7 @@ class EuG2P(G2P):
     times = ""                         # x or × between two numbers
     units: dict[str, str] = {}         # short units read in full after a number: "100 m"
     one: dict[str, str] = {}           # after 1: the word for 1 ("1": "un") and the singular of the unit
+    phone_group = None                 # how a group of a telephone number is divided into numbers; None: into its digits
     cents = ""                         # what follows the currency in 5.50: "and {} cents"
     amount_of = ""                     # between a scale and the currency: 5 millones de dólares
     own: dict[str, str] = {}           # entries that go before the word list (its notation), and capitals said as a word
@@ -470,10 +471,13 @@ class EuG2P(G2P):
             amount, name = [self.one.get("1", "1")], " ".join(self.one.get(x, x) for x in name.split())
         if amount:
             c = self.expand_token(C.Tok(str(c), toks[k].span, "num"), []) if c else None
-            out[k] = ("say", " ".join(amount + [name] + ([self.cents.format(" ".join(c))] if c else [])))
+            out[k] = ("say", " ".join(amount + [name] + ([self._cents(name).format(" ".join(c))] if c else [])))
             out[i] = ("drop", "")
         elif k > i:
             out[i], out[j] = ("drop", ""), ("add", self._after_scale(low[j], name) if j > k else name)
+
+    def _cents(self, name: str) -> str:
+        return self.cents
 
     def _after_scale(self, scale: str, name: str) -> str:
         """5 millones de dólares, but 5 mil dólares."""
@@ -496,9 +500,11 @@ class EuG2P(G2P):
             a, b = tok.span
             seen[a:b] = b"\x01" * (b - a)
             how = plan.get(k)
-            digits = tok.kind == "num" and (a, b) in ones and not tok.ordinal       # 555-1234, 0151: one digit after the other
+            runs = sorted(r for r in ones if a <= r[0] and r[1] <= b) if tok.kind == "num" and not tok.ordinal else []
+            digits = bool(runs) and sum(y - x for x, y in runs) == sum(c.isdecimal() for c in tok.text)       # 555-1234, 0151: one digit after the other
             if digits:
-                how = ("say", " ".join(w for d in tok.text for w in self.expand_token(C.Tok(str(int(d)), tok.span, "num"), []) or []))
+                said = [x for r in runs for x in (self.phone_group(text[slice(*r)]) if self.phone_group else text[slice(*r)])]
+                how = ("say", " ".join(w for d in said for w in self.expand_token(C.Tok(str(int(d)), tok.span, "num"), []) or []))
             if how is not None and how[0] == "drop":
                 continue
             if how is not None and how[0] == "word":     # not an abbreviation here: the full stop ends the sentence

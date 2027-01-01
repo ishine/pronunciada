@@ -161,7 +161,7 @@ _WORDS = {w: r.split() for w, r in (x.split("=") for x in """
 不得不=bu4 de2 bu4|所得税=suo3 de2 shui4|个人所得税=ge4 ren2 suo3 de2 shui4|情非得已=qing2 fei1 de2 yi3|不得了=bu4 de2 liao3|不得已=bu4 de2 yi3|肚子=du4 zi5|肚子疼=du4 zi5 teng2|大夫=dai4 fu5|多长=duo1 chang2|最长=zui4 chang2|全长=quan2 chang2|体长=ti3 chang2|长达=chang2 da2
 长距离=chang2 ju4 li2|长效=chang2 xiao4|长三角=chang2 san1 jiao3|长条形=chang2 tiao2 xing2|长治市=chang2 zhi4 shi4|染发=ran3 fa4|美发=mei3 fa4
 美发店=mei3 fa4 dian4|问卷=wen4 juan4|问卷调查=wen4 juan4 diao4 cha2|主题曲=zhu3 ti2 qu3|恋曲=lian4 qu3|一曲=yi1 qu3|进行曲=jin4 xing2 qu3
-投行=tou2 hang2|支行=zhi1 hang2|联行=lian2 hang2|登场=deng1 chang3|一场=yi1 chang3|处在=chu3 zai4|身处=shen1 chu3|着实=zhuo2 shi2|身着=shen1 zhuo2
+投行=tou2 hang2|用处=yong4 chu4|好处=hao3 chu4|坏处=huai4 chu4|长处=chang2 chu4|短处=duan3 chu4|难处=nan2 chu4|益处=yi4 chu4|削苹果=xiao1 ping2 guo3|削皮=xiao1 pi2|削铅笔=xiao1 qian1 bi3|缝衣服=feng2 yi1 fu5|缝补=feng2 bu3|缝纫=feng2 ren4|缝纫机=feng2 ren4 ji1|支行=zhi1 hang2|联行=lian2 hang2|登场=deng1 chang3|一场=yi1 chang3|处在=chu3 zai4|身处=shen1 chu3|着实=zhuo2 shi2|身着=shen1 zhuo2
 电子邮件=dian4 zi3 you2 jian4|接种=jie1 zhong4|弹奏=tan2 zou4|弹唱=tan2 chang4|上调=shang4 tiao2|下调=xia4 tiao2|空房=kong1 fang2
 数不清=shu3 bu5 qing1|数一数二=shu3 yi1 shu3 er4|还给=huan2 gei3|还清=huan2 qing1
 满头大汗=man3 tou2 da4 han4|大汗淋漓=da4 han4 lin2 li2|大汗=da4 han4|大都市=da4 du1 shi4|都市=du1 shi4|都市人=du1 shi4 ren2
@@ -481,7 +481,7 @@ class ZhG2P(G2P):
         """Characters with several readings that the words around them decide."""
         for i, s in enumerate(S):
             c, w = s["ch"], s["word"]
-            if c not in "得地率藏勒什塞长教朝为只还重数干行弹中种都调传片道":
+            if c not in "得地率藏勒什塞长教朝为只还重数干行弹中种都调传片道场":
                 continue
             p, x = S[i - 1]["ch"] if i else "", S[i + 1]["ch"] if i + 1 < len(S) else ""
             r, after = None, S[i + 2]["ch"] if i + 2 < len(S) else ""
@@ -554,6 +554,8 @@ class ZhG2P(G2P):
             elif c == "数" and (s["ci"] == 0 and x and x in "完着钱星一了" and (not p or p in "你我他她它们来再请去要能会不先也一在" or x in "完着钱星")
                                 or x == "到" and p not in tuple("悉无多人次总分岁系指函参整小多少点度个")):
                 r = ("shu", 3)                                     # 数到十, 数一数
+            elif c == "场" and w == "一场":
+                s["alts"].append(2)                                # 一场雨: both are in use
             elif w == "接种" and c == "种":
                 s["alts"].append(3)                                # many say zhǒng
             elif c == "种" and s["ci"] == s["wl"] - 1 and w not in self.neutral and x and (x in "了着下上过出在满" and p not in _ONE_OF or x == "的" and p and p in "你我他她它们家民己所亲"):

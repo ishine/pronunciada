@@ -17,7 +17,7 @@ def word(lang, text, k):
 @pytest.mark.parametrize("text, digits", [
     ("Call 555-1234 now", ["555", "1234"]), ("212-555-0187", ["212", "555", "0187"]), ("1-800-555-0199", ["1", "800", "555", "0199"]),
     ("(212) 555-0187", ["212", "555", "0187"]), ("+44 20 7946 0958", ["44", "20", "7946", "0958"]), ("code 0151", ["0151"]),
-    ("06 12 34 56 78", ["06"]), ("010-1234-5678입니다", ["010", "1234", "5678"]), ("电话13812345678。", ["13812345678"]),
+    ("06 12 34 56 78", ["06", "12", "34", "56", "78"]), ("010-1234-5678입니다", ["010", "1234", "5678"]), ("电话13812345678。", ["13812345678"]),
     ("612345678", ["612345678"]), ("Agent 007", ["007"]),
     # not codes
     ("1990-1995", []), ("100-1500 people", []), ("2020-01-15", []), ("21-15", []), ("10 000", []), ("1,000,000", []), ("08:30", []),
@@ -315,3 +315,22 @@ def test_dates_with_dots_are_dates():
         for text in ("2024.3.15", "2024/03/15", "2024-3-15"):
             assert "".join(said(lang, text)).startswith(year)
     assert "njɛn" not in "".join(said("zh", "3.15"))
+
+
+@pytest.mark.parametrize("lang, text, other", [
+    ("en", "on 03/25/2024 20 people", "on three twenty-five twenty twenty-four twenty people"), ("en", "960-1279", "nine hundred and sixty twelve seventy-nine"),
+    ("en", "call 345 6789", "call three four five six seven eight nine"), ("en", "£3.50", "three pounds and fifty pence"), ("de", "850-1020", "850 1020"),
+    ("de", "Hauptstr. 5", "Hauptstraße 5"), ("es", "la II Guerra Mundial", "la segunda guerra mundial"), ("es", "capítulo III", "capítulo tres"),
+    ("it", "la II Guerra Mondiale", "la seconda guerra mondiale"), ("pt", "capítulo III", "capítulo três"),
+    ("fr", "06.12.34.56.78", "zéro six, douze, trente-quatre, cinquante-six, soixante-dix-huit")])
+def test_dates_ranges_and_telephone_numbers(lang, text, other):
+    a, b = ("".join(said(lang, t)) for t in (text, other))
+    assert a == b
+
+
+def test_three_fifty():
+    assert "".join(said("en", "three fifty")) in readings("it is $3.50", 2)
+
+
+def test_russian_telephone_numbers_are_read_by_group():
+    assert word("ru", "+7 (912) 345-67-89", 2) == word("ru", "912", 0) and word("ru", "8 912 345 67 89", 1) == word("ru", "67", 0)

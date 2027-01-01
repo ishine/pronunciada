@@ -384,7 +384,8 @@ class Portuguese(CodeG2P):
         "décimo", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito",
         "dezenove", "vinte", "vinte e um", "vinte e dois", "vinte e três",
     )
-    roman = {"século": _century}
+    _ROMAN = tuple("um dois três quatro cinco seis sete oito nove dez onze doze treze quatorze quinze".split())
+    roman = {"século": _century, "capítulo": _ROMAN, "guerra": ("primeira", "segunda"), "parte": _ROMAN, "tomo": _ROMAN, "volume": _ROMAN, "fase": _ROMAN, "tipo": _ROMAN}
     regnal = _century
     own = OWN
     spelled = frozenset(("USA",))

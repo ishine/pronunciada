@@ -226,7 +226,8 @@ class Spanish(CodeG2P):
         "décimo", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho",
         "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés",
     )
-    roman = {"siglo": _century}
+    _ROMAN = tuple("uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince".split())
+    roman = {"siglo": _century, "capítulo": _ROMAN, "guerra": ("primera", "segunda"), "parte": _ROMAN, "tomo": _ROMAN, "volumen": _ROMAN, "fase": _ROMAN, "tipo": _ROMAN}
     regnal = _century
     own = EXCEPT
     plural_letter = "s"

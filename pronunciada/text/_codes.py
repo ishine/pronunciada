@@ -12,8 +12,19 @@ _DOTS = re.compile(r"(?<![0-9A-Za-z_.,/+-])\d{3}\.\d{3}\.\d{4}(?![0-9A-Za-z_/]|[
 _ZERO = re.compile(r"(?<![0-9A-Za-z_.,/+:-])\(?0\d{1,5}\)?(?:[ \u00a0./‑–-]\d{2,8}){1,5}(?![0-9A-Za-z_/]|[.,:-]\d)")
 # 333 1234567, 347 123 4567: Italian mobile numbers; 612 345 678: Spanish and Polish ones, which groups of three do not tell from a number
 _MOBILE = re.compile(r"(?<![0-9A-Za-z_.,/+:-])3[2-9]\d[ \u00a0./-](?:\d{6,7}|\d{3}[ \u00a0]\d{4}|\d{2}[ \u00a0]\d{2}[ \u00a0]\d{3})(?![0-9A-Za-z_/]|[.,:-]\d)")
-_DATE = re.compile(r"[0-3]?\d([ ./‑–-])[01]?\d\1(?:\d\d|[12]\d{3})")
-_PAIRS = re.compile(r"0\d(?:[ \u00a0.‑–-]\d\d){3,}")
+_DATE = re.compile(r"[0-3]?\d([./‑–-])[0-3]?\d\1(?:\d\d|[12]\d{3})(?![./‑–-]?\d)|[0-3]?\d [01]?\d [12]\d{3}(?! ?\d)")          # 03/25/2024, also with more numbers after it
+# a number of three or more groups, or of two, after a word for a telephone: call 345 6789, llámame al 612 345 678
+_CUE = re.compile(r"(?:phone|\bcall|dial|\btel\b|\bring\b|text me|hotline|telefon|telef|teléf|móvil|celular|llam|número|numero|número|cellulare|chiam|appel|portable|numéro|"
+                  r"ligu|ligar|handy|rufnummer|anruf|ruf|nummer|звон|телефон|номер|dzwo|numer|volej|telefón|전화|번호|電話|番号|电话|號碼|号码|拨打|致电|手机)[^\d.!?]{0,24}$", re.I)
+_GROUPS = re.compile(r"(?<![0-9A-Za-z_.,/+:-])\d{2,4}(?:[ \u00a0-]\d{2,4}){1,5}(?![0-9A-Za-z_/]|[.,:-]\d)")
+# +7 912 345-67-89, 8 (912) 345 67 89
+_RUSSIAN = re.compile(r"(?<![0-9A-Za-z_.,/+:-])8[ \u00a0-]?\(?\d{3}\)?[ \u00a0-]\d{3}[ \u00a0-]\d\d[ \u00a0-]\d\d(?![0-9A-Za-z_/]|[.,:-]\d)")
+
+
+def as_number(group: str) -> list[str]:
+    """A group of a telephone number as a number, with its zeros before it: 912, zéro six, douze."""
+    rest = group.lstrip("0")
+    return ["0"] * (len(group) - len(rest)) + ([rest] if rest else [])
 
 
 def _long_enough(s: str) -> bool:
@@ -23,7 +34,10 @@ def _long_enough(s: str) -> bool:
 def _hyphens(s: str) -> bool:
     groups = _RUN.findall(s)
     if len(groups) == 2 and s[0] != "(":                    # 1990-1995, 100-1500: from one to the other, unless it begins with 0
-        return groups[0][0] == "0" or len(groups[0]) in (3, 5) and groups[0][-2:] != "00" and groups[1][-2:] != "00"
+        a, b = groups
+        if len(a) == 3 and a != "555" and int(a) < int(b) < 3000:             # 960-1279, pages 985-1012
+            return a[0] == "0"
+        return a[0] == "0" or len(a) in (3, 5) and a[-2:] != "00" and b[-2:] != "00"
     return True
 
 
@@ -34,13 +48,13 @@ def codes(text: str) -> tuple[set[tuple[int, int]], list[tuple[int, int]]]:
     if not re.search(r"\d{3}|\b0\d", text):
         return runs, whole
     for pat, good in ((_PLUS, _long_enough), (_HYPHENS, lambda s: _long_enough(s) and _hyphens(s)), (_DOTS, _long_enough), (_MOBILE, _long_enough),
-                      (_ZERO, lambda s: _long_enough(s) and not _DATE.fullmatch(s))):
+                      (_ZERO, lambda s: _long_enough(s) and not _DATE.match(s)), (_RUSSIAN, _long_enough),
+                      (_GROUPS, lambda s: _long_enough(s) and not _DATE.match(s))):
         for m in pat.finditer(text):
-            if not good(m[0]) or any(a < m.end() and m.start() < b for a, b in whole):
+            if not good(m[0]) or pat is _GROUPS and not _CUE.search(text[:m.start()]) or any(a < m.end() and m.start() < b for a, b in whole):
                 continue
             whole.append(m.span())
-            pairs = _PAIRS.fullmatch(m[0])                  # in pairs each pair is a number, the first one with its zero: zéro six, douze
-            runs |= {(m.start() + r.start(), m.start() + r.end()) for r in _RUN.finditer(m[0]) if not pairs or r[0][0] == "0"}
+            runs |= {(m.start() + r.start(), m.start() + r.end()) for r in _RUN.finditer(m[0])}
     for m in _RUN.finditer(text):
         a, b = m.span()
         if any(x <= a and b <= y for x, y in whole) or re.search(r"\d[.,:/ \u00a0\u202f\u2009-]$", text[max(0, a - 2):a]) or re.match(r"[.,:/]\d", text[b:b + 2]):
